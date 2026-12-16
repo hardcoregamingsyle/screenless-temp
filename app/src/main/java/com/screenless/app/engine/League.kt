@@ -7,32 +7,32 @@ import kotlin.random.Random
  * Their XP is computed from a seeded formula, so it needs no server and is the same every time you look.
  */
 object League {
-    data class Tier(val name: String, val emoji: String, val base: Double)
+    data class Tier(val name: String, val base: Double)
 
     val TIERS = listOf(
-        Tier("Sprout", "🌱", 3000.0),
-        Tier("Fern", "🌿", 4000.0),
-        Tier("Oak", "🌳", 5200.0),
-        Tier("Redwood", "🌲", 6600.0),
-        Tier("Evergreen", "🏆", 8200.0),
+        Tier("Sprout", 3000.0),
+        Tier("Fern", 4000.0),
+        Tier("Oak", 5200.0),
+        Tier("Redwood", 6600.0),
+        Tier("Evergreen", 8200.0),
     )
 
     const val SIZE = 10
     const val PROMOTE = 3
     const val DEMOTE = 3
 
-    data class Rival(val name: String, val emoji: String)
+    data class Rival(val name: String)
 
     val ROSTER = listOf(
-        Rival("Captain Puddle", "🐸"), Rival("Dusk Fox", "🦊"), Rival("Prof. Pinecone", "🦉"),
-        Rival("Sir Snoozealot", "🐢"), Rival("Bramble Bee", "🐝"), Rival("Lady Lichen", "🦔"),
-        Rival("Grizzle", "🐻"), Rival("Count Midnight", "🦇"), Rival("Moonhop", "🐇"),
-        Rival("Gecko Gus", "🦎"), Rival("Inkwell", "🦑"), Rival("Stagwyn", "🦌"),
-        Rival("Ash Wolf", "🐺"), Rival("Skyra", "🦅"), Rival("Slow-Mo", "🐌"),
-        Rival("Quackers", "🦆"), Rival("Nutkin", "🐿️"), Rival("Leo Sol", "🦁"),
+        Rival("Captain Puddle"), Rival("Dusk Fox"), Rival("Prof. Pinecone"),
+        Rival("Sir Snoozealot"), Rival("Bramble Bee"), Rival("Lady Lichen"),
+        Rival("Grizzle"), Rival("Count Midnight"), Rival("Moonhop"),
+        Rival("Gecko Gus"), Rival("Inkwell"), Rival("Stagwyn"),
+        Rival("Ash Wolf"), Rival("Skyra"), Rival("Slow-Mo"),
+        Rival("Quackers"), Rival("Nutkin"), Rival("Leo Sol"),
     )
 
-    data class Row(val name: String, val emoji: String, val xp: Double, val you: Boolean)
+    data class Row(val name: String, val xp: Double, val you: Boolean)
 
     /** Weeks run Monday to Sunday. Epoch day 4 (1970-01-05) was a Monday. */
     fun weekId(dayId: Long): Long = Math.floorDiv(dayId + 3, 7L)
@@ -56,9 +56,9 @@ object League {
             for (d in 0 until whole) cum += weights[d]
             cum += weights[whole] * (p - whole).coerceIn(0.0, 1.0)
             if (p >= 7.0) cum = total
-            rows.add(Row(r.name, r.emoji, t.base * skill * (cum / total), false))
+            rows.add(Row(r.name, t.base * skill * (cum / total), false))
         }
-        rows.add(Row(yourName, "🙂", yourXp, true))
+        rows.add(Row(yourName, yourXp, true))
         return rows.sortedByDescending { it.xp }
     }
 

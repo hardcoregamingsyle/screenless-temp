@@ -10,17 +10,29 @@ Native Android, Kotlin + Jetpack Compose. Minimum Android 9 (API 28).
 | What you are doing | Charge |
 |---|---|
 | Phone locked or off | **+1 / min** |
-| Phone on but calm (home, lock screen, a whitelisted app) | **+0.5 / min** |
-| In a non-whitelisted app | **−2 / min** |
-| ...for more than 15 seconds | **Slip:** charge wipes to 0, tiers gone, and if you had little or none you drop at least **−30** into debt. Your streak resets. |
-| Sleep Shield: 10 PM until your first pick-up at or after 4 AM | Locked phone earns nothing. Phone on costs **−2 / min** (whitelisted or idle) or **−4 / min** (non-whitelisted app). |
+| Phone on but calm (home, lock screen, an allowed app) | **+0.5 / min** |
+| In a distracting app | **-2 / min** |
+| ...for more than 15 seconds | **Slip:** charge wipes to 0, tiers gone, and if you had little or none you drop at least **-30** into debt. Your streak resets. |
+| Sleep Shield: 10 PM until your first pick-up at or after 4 AM | Locked phone earns nothing. Phone on costs **-2 / min** (allowed or idle) or **-4 / min** (distracting app). |
 
-* **Packs:** 45 charge = Basic. Every +30 upgrades it: Rare (75), Epic (105), Mythic (135). Charge is capped at 135. Debt floors at −120.
-* **Hourly streak:** grows every full hour without a slip. Milestones pay gems. The streak sets an XP multiplier (up to ×2).
-* **Cards:** 63 cards across 7 powers (Solar, Wind, Hydro, Terra, Flora, Volt, Lunar), 4 rarities, 3 finishes (Standard, Foil, Holo). Rare and up carry a serial number. Own 3 / 6 / 9 of a power to unlock its perk.
-* **Gatekeeper:** reads an installed app's APK on the phone and whitelists it if it looks like a tool, not a time sink. It is a rule-based scorer, not a neural network, and nothing is uploaded.
-* **League:** weekly XP race against NPC rivals. Real online leagues need a server (not built yet).
-* **Shop:** Streak Freeze, Charge Guard, hats for Tuft. No real money anywhere. Packs can only be earned.
+* **Packs:** 45 charge = Basic. Every +30 upgrades it: Rare (75), Epic (105), Mythic (135). Charge is capped at 135. Debt floors at -120.
+* **Hourly streak:** grows every full hour without a slip. Milestones pay gems. The streak sets an XP multiplier (up to x2).
+* **Cards:** 63 creatures across 7 powers (Solar, Wind, Hydro, Terra, Flora, Volt, Lunar), 4 rarities, 3 finishes (Standard, Foil, Holo). Rare and up carry a serial number. Own 3 / 6 / 9 of a power to unlock its perk.
+* **App checker:** every launcher app is checked automatically, on the phone, with nothing uploaded. Well-known apps are matched by name (banks, Spotify, YouTube Music, AI assistants, messengers are allowed; YouTube, Instagram, TikTok, games are blocked). Everything else is read (declared category, the words in its name, its screens, its game engine) and each clue votes. A close call is marked "Not sure" and counts as distracting until the player decides in the Apps tab. It is a rule-based scorer, not a neural network. A plain "feed" or chat screen is **not** held against an app.
+* **League:** weekly XP race against characters (not real people). Real online leagues need a server.
+* **Shop:** Streak Freeze, Charge Guard, hats for Moss. No real money anywhere. Packs can only be earned.
+* **Moss** is the app's mascot (a sloth). The player's own profile picture is one of 12 separate characters.
+
+## Accounts
+
+* **Email:** sign up and log in work now. The account lives **on this phone only** (the password is stored as a salted PBKDF2 hash, never in plain text). There is no server, so it does not sync to a second phone.
+* **Google:** built on Android's Credential Manager, but it stays switched off until the owner adds a Google Cloud client. Four steps:
+  1. In Google Cloud Console, make a project and an **OAuth consent screen**.
+  2. Create an OAuth client of type **Android**: package `com.screenless.app`, SHA-1 `D1:A6:73:68:C9:38:F2:65:27:06:49:01:56:AA:76:AE:E2:CA:61:BB` (the committed debug key in `app/debug.keystore`, so every build has the same one).
+  3. Create a second OAuth client of type **Web application**. Copy its client ID.
+  4. Give that ID to the build: a GitHub repository **variable** named `GOOGLE_WEB_CLIENT_ID`, or `-PGOOGLE_WEB_CLIENT_ID=...` locally.
+
+  The Google ID token is trusted on the phone. Nothing verifies it on a server, because there is no server yet.
 
 ## How tracking works
 
@@ -38,22 +50,28 @@ gradle testDebugUnitTest assembleDebug
 
 The APK lands in `app/build/outputs/apk/debug/`. The debug build includes a **Test Lab** (You tab) to add charge, gems and shards without waiting. Release builds don't.
 
-GitHub Actions (`.github/workflows/build.yml`) runs the tests and builds the APK on every push.
+GitHub Actions (`.github/workflows/build.yml`) runs the tests, builds the APK, then starts a virtual phone and saves a screenshot of every screen (the `screenshots` artifact). A debug build started with `--es shot home|cards|apps|league|you|pack|onboard|auth` shows demo data for that screen.
+
+## Art
+
+All art is vector, drawn in code, with no image files and no emoji. The sources are in `design/` (Moss, 64 icons, 63 creatures, 12 avatars). `node design/emit.js` turns them into `ui/ArtData.kt`; `node design/emit_res.js` rebuilds the launcher icon.
 
 ## Layout
 
 ```
 app/src/main/java/com/screenless/app/
-  engine/   pure game logic (no Android): Rules, Engine, Packs, League, Quests, Actions, Gatekeeper
+  engine/   pure game logic (no Android): Rules, Engine, Packs, League, Quests, Actions, AppKnowledge, Gatekeeper
   data/     models, card catalog, JSON store
-  track/    usage log reader, service, worker, alarms, notifications
-  ui/       Compose screens, mascot, card art, pack opening, haptics
-app/src/test/  unit tests for the engine, packs and Gatekeeper
+  track/    usage log reader, service, worker, alarms, notifications, automatic app scan
+  auth/     email accounts, Google sign-in
+  ui/       Compose screens, Moss, card art, pack opening, haptics
+app/src/test/  unit tests for the engine, packs, app checker and accounts
+design/    the art sources
 ```
 
 ## Not done yet
 
-* Real online leagues and friends (needs a server).
+* Real online leagues, friends, and accounts that sync between phones (all need a server).
 * Card battles. The cards have Might and Calm stats, ready for it.
 * Sounds.
 * Play Store listing assets and a release signing key.

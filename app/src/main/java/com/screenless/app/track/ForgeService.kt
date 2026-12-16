@@ -44,6 +44,12 @@ class ForgeService : Service() {
         }
     }
 
+    private val pkgReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            AutoScan.run(this@ForgeService, force = false)
+        }
+    }
+
     override fun onCreate() {
         super.onCreate()
         Store.init(this)
@@ -54,6 +60,12 @@ class ForgeService : Service() {
             addAction(Intent.ACTION_USER_PRESENT)
         }
         ContextCompat.registerReceiver(this, receiver, f, ContextCompat.RECEIVER_NOT_EXPORTED)
+        val pf = IntentFilter().apply {
+            addAction(Intent.ACTION_PACKAGE_ADDED)
+            addAction(Intent.ACTION_PACKAGE_REPLACED)
+            addDataScheme("package")
+        }
+        ContextCompat.registerReceiver(this, pkgReceiver, pf, ContextCompat.RECEIVER_NOT_EXPORTED)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -84,6 +96,7 @@ class ForgeService : Service() {
 
     override fun onDestroy() {
         runCatching { unregisterReceiver(receiver) }
+        runCatching { unregisterReceiver(pkgReceiver) }
         scope.cancel()
         super.onDestroy()
     }

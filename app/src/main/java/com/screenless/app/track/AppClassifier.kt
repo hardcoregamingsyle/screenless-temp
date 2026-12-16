@@ -12,33 +12,33 @@ import com.screenless.app.engine.AppClass
  */
 object AppClassifier {
 
-    data class CoreApp(val label: String, val emoji: String, val pkgs: List<String>)
+    data class CoreApp(val label: String, val pkgs: List<String>)
 
     /** The essentials that never hurt you. */
     val CORE = listOf(
-        CoreApp("Phone", "📞", listOf(
+        CoreApp("Phone", listOf(
             "com.android.dialer", "com.google.android.dialer", "com.samsung.android.dialer", "com.android.phone",
             "com.android.incallui", "com.samsung.android.incallui", "com.android.server.telecom",
             "com.oneplus.dialer", "com.miui.voip",
         )),
-        CoreApp("Messages", "💬", listOf(
+        CoreApp("Messages", listOf(
             "com.google.android.apps.messaging", "com.android.mms", "com.samsung.android.messaging",
             "com.oneplus.mms", "com.android.messaging",
         )),
-        CoreApp("WhatsApp", "🟢", listOf("com.whatsapp", "com.whatsapp.w4b")),
-        CoreApp("Maps", "🗺️", listOf("com.google.android.apps.maps", "com.waze")),
-        CoreApp("Calculator", "🧮", listOf(
+        CoreApp("WhatsApp", listOf("com.whatsapp", "com.whatsapp.w4b")),
+        CoreApp("Maps", listOf("com.google.android.apps.maps", "com.waze")),
+        CoreApp("Calculator", listOf(
             "com.google.android.calculator", "com.android.calculator2", "com.sec.android.app.popupcalculator",
             "com.miui.calculator", "com.oneplus.calculator",
         )),
-        CoreApp("Camera", "📷", listOf(
+        CoreApp("Camera", listOf(
             "com.android.camera", "com.android.camera2", "com.google.android.GoogleCamera",
             "com.sec.android.app.camera", "com.oneplus.camera",
         )),
-        CoreApp("Clock", "⏰", listOf(
+        CoreApp("Clock", listOf(
             "com.google.android.deskclock", "com.android.deskclock", "com.sec.android.app.clockpackage",
         )),
-        CoreApp("Contacts", "👤", listOf(
+        CoreApp("Contacts", listOf(
             "com.google.android.contacts", "com.android.contacts", "com.samsung.android.app.contacts",
         )),
     )
@@ -86,15 +86,33 @@ object AppClassifier {
         return out
     }
 
-    fun build(ctx: Context, allow: Set<String>): (String) -> AppClass {
+    /**
+     * Decides how each app counts. Order matters:
+     * phone plumbing, then the essentials, then what the player pinned, then the checker's verdict.
+     * An app the checker has not looked at yet is judged by name alone, so a banking app is never
+     * punished just because the first scan has not finished.
+     */
+    fun build(ctx: Context, meta: com.screenless.app.data.Meta): (String) -> AppClass {
         val own = ctx.packageName
         val dyn = dynamicSystem(ctx)
+        val allow = meta.allow
+        val block = meta.block
+        val scans = meta.scans
         return { pkg ->
             when {
                 pkg == own || pkg in SYSTEM_SET || pkg in dyn -> AppClass.SYSTEM
                 pkg in CORE_SET -> AppClass.CORE
+                pkg in block -> AppClass.DISTRACTING
                 pkg in allow -> AppClass.ALLOWED
-                else -> AppClass.DISTRACTING
+                else -> {
+                    val rec = scans[pkg]
+                    if (rec != null && rec.ver >= com.screenless.app.engine.Gatekeeper.VERSION) {
+                        if (rec.side == "ALLOW") AppClass.ALLOWED else AppClass.DISTRACTING
+                    } else {
+                        val k = com.screenless.app.engine.Gatekeeper.known(pkg)
+                        if (k != null && k.side == com.screenless.app.engine.Side.ALLOW) AppClass.ALLOWED else AppClass.DISTRACTING
+                    }
+                }
             }
         }
     }

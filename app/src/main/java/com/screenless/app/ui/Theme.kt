@@ -1,78 +1,116 @@
 package com.screenless.app.ui
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.sp
 import kotlin.math.roundToInt
 
-/** The Screenless palette: deep forest at night, bright grass for rewards. */
+/** Screenless palette. Light, clean, with one confident green and a few bright accents. */
 object C {
-    val bg = Color(0xFF0E1A13)
-    val surface = Color(0xFF16271D)
-    val surface2 = Color(0xFF1F3727)
-    val outline = Color(0xFF2C4A36)
+    val bg = Color(0xFFFFFFFF)
+    val bgSoft = Color(0xFFF5F7FA)
+    val surface = Color(0xFFFFFFFF)
+    val line = Color(0xFFE3E8EE)
+    val lineDk = Color(0xFFCBD3DC)
 
-    val green = Color(0xFF5BE23B)
-    val greenDk = Color(0xFF38A624)
-    val gold = Color(0xFFFFC93C)
-    val goldDk = Color(0xFFD99A00)
-    val blue = Color(0xFF4CC9F0)
-    val blueDk = Color(0xFF2A8FB5)
+    val ink = Color(0xFF1E2A35)
+    val sub = Color(0xFF5E6B78)
+    val faint = Color(0xFF9AA6B2)
+
+    val green = Color(0xFF2EC27A)
+    val greenDk = Color(0xFF1C9A5C)
+    val greenTint = Color(0xFFDDF6EA)
+    val blue = Color(0xFF3D9BFF)
+    val blueDk = Color(0xFF1F78DB)
+    val blueTint = Color(0xFFE1F0FF)
+    val gold = Color(0xFFFFC21F)
+    val goldDk = Color(0xFFE09B00)
+    val goldTint = Color(0xFFFFF3CC)
     val red = Color(0xFFFF5A5F)
-    val redDk = Color(0xFFC73A40)
-    val purple = Color(0xFFB96BFF)
-    val purpleDk = Color(0xFF8A3FD6)
+    val redDk = Color(0xFFD73B42)
+    val redTint = Color(0xFFFFE3E4)
+    val purple = Color(0xFF8F6BFF)
+    val purpleDk = Color(0xFF6C47DE)
+    val purpleTint = Color(0xFFECE6FF)
+    val orange = Color(0xFFFF8A1F)
+    val orangeTint = Color(0xFFFFEBD6)
 
-    val text = Color(0xFFF2FBF4)
-    val dim = Color(0xFF9BB8A5)
-    val onGreen = Color(0xFF0B2A05)
-    val locked = Color(0xFF2A3A30)
-    val lockedDk = Color(0xFF1B271F)
+    val night = Color(0xFF1B2144)
+    val nightSoft = Color(0xFF2A3166)
+
+    val locked = Color(0xFFE5E9EE)
+    val lockedDk = Color(0xFFCBD2DA)
+}
+
+fun tierColor(tier: Int): Color = when (tier) {
+    0 -> C.green
+    1 -> C.blue
+    2 -> C.purple
+    else -> C.gold
+}
+
+fun tierDark(tier: Int): Color = when (tier) {
+    0 -> C.greenDk
+    1 -> C.blueDk
+    2 -> C.purpleDk
+    else -> C.goldDk
+}
+
+fun tierTint(tier: Int): Color = when (tier) {
+    0 -> C.greenTint
+    1 -> C.blueTint
+    2 -> C.purpleTint
+    else -> C.goldTint
 }
 
 @Composable
 fun ScreenlessTheme(content: @Composable () -> Unit) {
     MaterialTheme(
-        colorScheme = darkColorScheme(
+        colorScheme = lightColorScheme(
             primary = C.green,
-            onPrimary = C.onGreen,
+            onPrimary = Color.White,
             background = C.bg,
             surface = C.surface,
-            onSurface = C.text,
-            onBackground = C.text,
+            onSurface = C.ink,
+            onBackground = C.ink,
         ),
         content = content,
     )
 }
 
-/** Short text helper so screens stay readable. */
+/** Short text helper so screens stay readable. Headings use Black weight and slightly tight tracking. */
 @Composable
 fun T(
     text: String,
     size: Int = 14,
-    color: Color = C.text,
+    color: Color = C.ink,
     weight: FontWeight = FontWeight.Medium,
     modifier: Modifier = Modifier,
     align: TextAlign = TextAlign.Start,
     maxLines: Int = Int.MAX_VALUE,
+    spacing: Float = if (weight.weight >= 800) -0.2f else 0f,
 ) {
     Text(
         text = text,
         modifier = modifier,
         color = color,
-        fontSize = size.sp,
-        fontWeight = weight,
-        textAlign = align,
         maxLines = maxLines,
-        lineHeight = (size * 1.25f).sp,
+        overflow = if (maxLines == Int.MAX_VALUE) TextOverflow.Clip else TextOverflow.Ellipsis,
+        textAlign = align,
+        style = TextStyle(
+            fontSize = size.sp,
+            fontWeight = weight,
+            lineHeight = (size * 1.28f).sp,
+            letterSpacing = spacing.sp,
+        ),
     )
 }
 
@@ -83,7 +121,4 @@ fun fmtMin(m: Double): String {
 
 fun fmtHours(h: Int): String = if (h >= 48) "${h / 24}d ${h % 24}h" else "${h}h"
 
-@Composable
-fun SpaceRow(content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit) {
-    Row(horizontalArrangement = Arrangement.SpaceBetween, content = content)
-}
+fun levelOf(xp: Double): Int = (xp / 2500.0).toInt() + 1

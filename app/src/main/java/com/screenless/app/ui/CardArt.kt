@@ -5,15 +5,9 @@ import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -22,39 +16,46 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.State
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.screenless.app.data.CardDef
 import com.screenless.app.data.Power
 import com.screenless.app.data.Rarity
-import kotlin.math.PI
-import kotlin.math.cos
-import kotlin.math.sin
+
+fun Rarity.tint(): Color = Color(color)
+fun Power.main(): Color = Color(c1)
+fun Power.deep(): Color = Color(c2)
+
+private fun frameBrush(r: Rarity): Brush = when (r) {
+    Rarity.COMMON -> Brush.linearGradient(listOf(Color(0xFFD3DBE3), Color(0xFF9DAAB8)))
+    Rarity.RARE -> Brush.linearGradient(listOf(Color(0xFF8CCBFF), Color(0xFF2F7FE0)))
+    Rarity.EPIC -> Brush.linearGradient(listOf(Color(0xFFC4AEFF), Color(0xFF6A44E0)))
+    Rarity.MYTHIC -> Brush.linearGradient(listOf(Color(0xFFFFEA8A), Color(0xFFE59A00), Color(0xFFFFD04D)))
+}
 
 /** Phone tilt, -1..1 on each axis, smoothed. Makes foil and holo cards shimmer as you move. */
 @Composable
@@ -81,283 +82,160 @@ fun rememberTilt(enabled: Boolean = true): State<Offset> {
     return st
 }
 
-private fun Color.dark(f: Float) = Color(red * f, green * f, blue * f, alpha)
-
-private fun DrawScope.pattern(p: Power, t: Float, tilt: Offset) {
-    val w = size.width
-    val h = size.height
-    val ox = tilt.x * w * 0.05f
-    val oy = tilt.y * h * 0.04f
-    val faint = Color(0x24FFFFFF)
-    when (p) {
-        Power.SOLAR -> {
-            val c = Offset(w * 0.5f + ox, h * 0.42f + oy)
-            for (i in 0 until 16) {
-                val a = (i / 16f + t * 0.06f) * 2f * PI.toFloat()
-                drawLine(faint, c, Offset(c.x + cos(a) * w * 1.3f, c.y + sin(a) * w * 1.3f), strokeWidth = w * 0.045f)
-            }
-        }
-        Power.WIND -> {
-            for (i in 0 until 7) {
-                val y = h * (0.1f + i * 0.13f) + oy
-                val path = Path().apply {
-                    moveTo(-w * 0.1f, y)
-                    cubicTo(w * 0.25f, y - h * 0.07f, w * 0.6f + ox, y + h * 0.07f, w * 1.1f, y - h * 0.02f)
-                }
-                drawPath(path, faint, style = Stroke(w * 0.012f, cap = StrokeCap.Round))
-            }
-        }
-        Power.HYDRO -> {
-            for (i in 1..6) {
-                drawCircle(faint, w * 0.12f * i + t * w * 0.12f, Offset(w * 0.5f + ox, h * 0.45f + oy), style = Stroke(w * 0.009f))
-            }
-        }
-        Power.TERRA -> {
-            for (k in 0 until 3) {
-                val base = h * (0.62f + k * 0.12f)
-                val path = Path().apply {
-                    moveTo(0f, h)
-                    lineTo(0f, base)
-                    quadraticBezierTo(w * (0.25f + k * 0.1f) + ox, base - h * 0.16f, w * 0.55f, base - h * 0.02f)
-                    quadraticBezierTo(w * 0.8f, base + h * 0.06f, w, base - h * 0.08f)
-                    lineTo(w, h)
-                    close()
-                }
-                drawPath(path, Color(0x1F000000))
-            }
-        }
-        Power.FLORA -> {
-            for (i in 0 until 14) {
-                val rx = ((i * 37) % 100) / 100f
-                val ry = ((i * 53) % 100) / 100f
-                drawCircle(faint, w * (0.02f + (i % 4) * 0.012f), Offset(w * rx + ox * (1 + i % 3), h * ry + oy))
-            }
-        }
-        Power.VOLT -> {
-            for (k in 0 until 3) {
-                val x0 = w * (0.2f + k * 0.3f) + ox
-                val path = Path().apply {
-                    moveTo(x0, -h * 0.05f)
-                    lineTo(x0 - w * 0.08f, h * 0.22f)
-                    lineTo(x0 + w * 0.06f, h * 0.3f)
-                    lineTo(x0 - w * 0.1f, h * 0.58f)
-                    lineTo(x0 + w * 0.04f, h * 0.66f)
-                    lineTo(x0 - w * 0.06f, h * 1.05f)
-                }
-                drawPath(path, Color(0x30FFFFFF), style = Stroke(w * 0.014f, cap = StrokeCap.Round))
-            }
-        }
-        Power.LUNAR -> {
-            drawCircle(Color(0x22FFFFFF), w * 0.3f, Offset(w * 0.64f + ox, h * 0.3f + oy))
-            drawCircle(Color(0x33000000), w * 0.26f, Offset(w * 0.72f + ox, h * 0.27f + oy))
-            for (i in 0 until 18) {
-                val rx = ((i * 41) % 100) / 100f
-                val ry = ((i * 29) % 100) / 100f
-                val tw = 0.5f + 0.5f * sin((t + i * 0.13f) * 2f * PI.toFloat())
-                drawCircle(Color.White.copy(alpha = 0.15f + 0.3f * tw), w * 0.007f * (1 + i % 3), Offset(w * rx, h * ry))
-            }
-        }
-    }
-}
-
-private fun DrawScope.sheen(t: Float, tilt: Offset, holo: Boolean) {
-    val w = size.width
-    val h = size.height
-    val x = (t * 2.4f - 0.7f) * w + tilt.x * w * 0.5f
-    val colors = if (holo) {
-        listOf(Color(0x00FFFFFF), Color(0x77FF6AD5), Color(0x774CC9F0), Color(0x77FFE94D), Color(0x00FFFFFF))
-    } else {
-        listOf(Color(0x00FFFFFF), Color(0x55FFFFFF), Color(0x00FFFFFF))
-    }
-    drawRect(Brush.linearGradient(colors, Offset(x, 0f), Offset(x + w * 0.6f, h * 0.6f)), blendMode = BlendMode.Screen)
-    if (holo) {
-        drawRect(
-            Brush.linearGradient(
-                listOf(Color(0x22FF6AD5), Color(0x224CC9F0), Color(0x22FFE94D)),
-                Offset(0f, h * (0.3f + tilt.y * 0.3f)), Offset(w, h),
-            ),
-            blendMode = BlendMode.Screen,
-        )
-    }
-}
-
-fun finishName(finish: Int): String = when (finish) {
-    1 -> "FOIL"
-    2 -> "HOLO"
-    else -> ""
-}
-
-fun serialText(def: CardDef, serial: Int): String = when {
-    def.rarity.run == 0 -> ""
-    serial > 0 -> "No. ${serial.toString().padStart(3, '0')}/${def.rarity.run}"
-    else -> "Crafted"
-}
-
-/**
- * The card. Common is matte, Rare has a metal rim, Epic pulses, Mythic has an animated rainbow edge.
- * Foil and Holo add a moving shine that also follows how you tilt the phone.
- */
+/** A collectible card. Foil and Holo finishes shimmer with the phone's tilt. */
 @Composable
 fun CardFace(
     def: CardDef,
-    finish: Int,
-    serial: Int,
     modifier: Modifier = Modifier,
-    tilt: Offset = Offset.Zero,
-    compact: Boolean = false,
+    finish: Int = 0,
+    serial: Int = 0,
+    tilt: State<Offset>? = null,
+    isNew: Boolean = false,
 ) {
-    val rarity = def.rarity
-    val p = def.power
-    val c1 = Color(p.c1)
-    val c2 = Color(p.c2)
-    val rc = Color(rarity.color)
-    val tr = rememberInfiniteTransition(label = "card")
-    val shine by tr.animateFloat(
-        initialValue = 0f, targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(3400, easing = LinearEasing), RepeatMode.Restart),
-        label = "shine",
-    )
-    val pulse by tr.animateFloat(
-        initialValue = 0.5f, targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(1300), RepeatMode.Reverse),
-        label = "pulse",
-    )
-
+    val pc = def.power.main()
+    val deep = def.power.deep()
     BoxWithConstraints(modifier.aspectRatio(0.72f)) {
-        val s = maxWidth.value / 200f
-        val shape = RoundedCornerShape((16 * s).dp)
-        val borderBrush: Brush = when (rarity) {
-            Rarity.COMMON -> SolidColor(rc.copy(alpha = 0.7f))
-            Rarity.RARE -> Brush.linearGradient(listOf(rc, Color.White, rc))
-            Rarity.EPIC -> SolidColor(rc.copy(alpha = pulse))
-            Rarity.MYTHIC -> Brush.linearGradient(
-                listOf(Color(0xFFFFC93C), Color(0xFFFF6AD5), Color(0xFF4CC9F0), Color(0xFFFFC93C)),
-                Offset(shine * 400f, 0f), Offset(shine * 400f + 300f, 400f),
-            )
-        }
-        Box(
-            Modifier
-                .fillMaxSize()
-                .clip(shape)
-                .background(Brush.verticalGradient(listOf(c1.dark(0.6f), c2)))
-                .border((3.5f * s).dp, borderBrush, shape),
-        ) {
-            Canvas(Modifier.fillMaxSize()) { pattern(p, shine, tilt) }
-
-            if (compact) {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Canvas(Modifier.fillMaxSize()) {
-                        drawCircle(
-                            Brush.radialGradient(listOf(rc.copy(alpha = 0.5f), Color.Transparent)),
-                            radius = size.minDimension * 0.5f,
-                        )
+        val w = maxWidth.value
+        val corner = (w * 0.085f).dp
+        val inset = (w * 0.032f).dp
+        Box(Modifier.fillMaxSize().clip(RoundedCornerShape(corner)).background(frameBrush(def.rarity))) {
+            Column(
+                Modifier
+                    .fillMaxSize()
+                    .padding(inset)
+                    .clip(RoundedCornerShape(corner - inset / 2))
+                    .background(Color.White),
+            ) {
+                // art
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                        .background(Brush.verticalGradient(listOf(pc.lighten(0.6f), pc.lighten(0.15f)))),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    PowerEmblem(def.power, (w * 0.62f).dp, tint = Color.White, alpha = 0.32f)
+                    CreatureArt(def.id, Modifier.fillMaxWidth().aspectRatio(1f).padding((w * 0.04f).dp))
+                    Box(
+                        Modifier
+                            .align(Alignment.TopStart)
+                            .padding((w * 0.04f).dp)
+                            .size((w * 0.17f).dp)
+                            .background(Color.White.copy(alpha = 0.85f), CircleShape),
+                        contentAlignment = Alignment.Center,
+                    ) { PowerEmblem(def.power, (w * 0.11f).dp, tint = deep) }
+                    if (isNew) {
+                        Box(
+                            Modifier.align(Alignment.TopEnd).padding((w * 0.04f).dp)
+                                .background(C.red, RoundedCornerShape(50)).padding(horizontal = (w * 0.04f).dp, vertical = (w * 0.012f).dp),
+                        ) { T("NEW", (w * 0.062f).toInt().coerceAtLeast(8), Color.White, FontWeight.Black) }
                     }
-                    Text(def.emoji, fontSize = (74 * s).sp, modifier = Modifier.offset((tilt.x * 8 * s).dp, (tilt.y * 6 * s).dp))
                 }
-                Text(p.emoji, fontSize = (16 * s).sp, modifier = Modifier.padding((8 * s).dp))
-            } else {
-                Column(Modifier.fillMaxSize().padding((9 * s).dp)) {
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .background(Color(0x66000000), RoundedCornerShape((9 * s).dp))
-                            .padding(horizontal = (7 * s).dp, vertical = (4 * s).dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            def.name, color = Color.White, fontSize = (12.5f * s).sp, fontWeight = FontWeight.ExtraBold,
-                            maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
-                        )
-                        Text(p.emoji, fontSize = (13 * s).sp)
-                    }
-                    Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                        Canvas(Modifier.fillMaxSize()) {
-                            drawCircle(
-                                Brush.radialGradient(listOf(rc.copy(alpha = 0.55f), Color.Transparent)),
-                                radius = size.minDimension * 0.55f,
-                            )
+                // name plate
+                Column(
+                    Modifier.fillMaxWidth().padding(horizontal = (w * 0.05f).dp, vertical = (w * 0.035f).dp),
+                    verticalArrangement = Arrangement.spacedBy((w * 0.012f).dp),
+                ) {
+                    T(def.name, (w * 0.088f).toInt().coerceAtLeast(9), C.ink, FontWeight.Black, maxLines = 1)
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy((w * 0.02f).dp)) {
+                        T(def.rarity.label.uppercase(), (w * 0.055f).toInt().coerceAtLeast(7), def.rarity.tint().darken(0.15f), FontWeight.Black, spacing = 0.6f)
+                        Box(Modifier.size((w * 0.014f).dp).background(C.faint, CircleShape))
+                        T(def.power.label, (w * 0.055f).toInt().coerceAtLeast(7), C.sub, FontWeight.Bold)
+                        Spacer(Modifier.weight(1f))
+                        if (def.rarity.run > 0 && serial > 0) {
+                            T("#$serial/${def.rarity.run}", (w * 0.052f).toInt().coerceAtLeast(7), C.sub, FontWeight.Bold)
                         }
-                        Text(def.emoji, fontSize = (68 * s).sp, modifier = Modifier.offset((tilt.x * 9 * s).dp, (tilt.y * 7 * s).dp))
-                    }
-                    val tag = finishName(finish)
-                    Text(
-                        text = rarity.label.uppercase() + " · " + p.label.uppercase() + if (tag.isEmpty()) "" else " · $tag",
-                        color = rc, fontSize = (9.5f * s).sp, fontWeight = FontWeight.ExtraBold,
-                        maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    )
-                    Spacer(Modifier.padding(top = (3 * s).dp))
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .background(Color(0x66000000), RoundedCornerShape((9 * s).dp))
-                            .padding(horizontal = (7 * s).dp, vertical = (4 * s).dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text("⚔ ${def.might}", color = Color.White, fontSize = (11 * s).sp, fontWeight = FontWeight.ExtraBold)
-                        Text("  🛡 ${def.calm}", color = Color.White, fontSize = (11 * s).sp, fontWeight = FontWeight.ExtraBold)
-                        Box(Modifier.weight(1f))
-                        Text(
-                            serialText(def, serial), color = Color.White.copy(alpha = 0.85f),
-                            fontSize = (9.5f * s).sp, fontWeight = FontWeight.Bold, maxLines = 1,
-                        )
                     }
                 }
             }
-
-            if (finish > 0 || rarity == Rarity.MYTHIC) {
-                Canvas(Modifier.fillMaxSize()) { sheen(shine, tilt, finish == 2 || rarity == Rarity.MYTHIC) }
+            if (finish > 0) {
+                val t = tilt?.value ?: Offset.Zero
+                Canvas(Modifier.fillMaxSize()) {
+                    val cx = size.width * (0.5f + t.x * 0.7f)
+                    val cy = size.height * (0.5f + t.y * 0.5f)
+                    val span = size.width * 0.55f
+                    if (finish == 2) {
+                        drawRect(
+                            Brush.linearGradient(
+                                listOf(
+                                    Color(0x33FF6EC7), Color(0x33FFE66E), Color(0x336EFFB5), Color(0x336EC8FF), Color(0x33B66EFF),
+                                ),
+                                start = Offset(cx - span, cy - span), end = Offset(cx + span, cy + span),
+                            ),
+                        )
+                    }
+                    drawRect(
+                        Brush.linearGradient(
+                            listOf(Color.Transparent, Color.White.copy(alpha = if (finish == 2) 0.5f else 0.4f), Color.Transparent),
+                            start = Offset(cx - span * 0.5f, cy - span * 0.5f), end = Offset(cx + span * 0.5f, cy + span * 0.5f),
+                        ),
+                    )
+                }
             }
         }
     }
 }
 
-/** The back of a pack card. [glow] lights the edge in the rarity colour while a big card is about to flip. */
+/** The back of a card. */
 @Composable
 fun CardBack(modifier: Modifier = Modifier, glow: Color? = null) {
-    val tr = rememberInfiniteTransition(label = "back")
-    val pulse by tr.animateFloat(
-        initialValue = 0.4f, targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(420), RepeatMode.Reverse),
-        label = "backpulse",
-    )
     BoxWithConstraints(modifier.aspectRatio(0.72f)) {
-        val s = maxWidth.value / 200f
-        val shape = RoundedCornerShape((16 * s).dp)
-        val edge = if (glow != null) glow.copy(alpha = pulse) else C.green.copy(alpha = 0.8f)
+        val w = maxWidth.value
+        val corner = (w * 0.085f).dp
         Box(
-            Modifier
-                .fillMaxSize()
-                .clip(shape)
-                .background(Brush.verticalGradient(listOf(C.surface2, C.bg)))
-                .border((if (glow != null) 5f * s else 3f * s).dp, edge, shape),
+            Modifier.fillMaxSize().clip(RoundedCornerShape(corner))
+                .background(Brush.linearGradient(listOf(Color(0xFF3B4A8F), Color(0xFF1B2144)))),
             contentAlignment = Alignment.Center,
         ) {
+            Canvas(Modifier.fillMaxSize()) {
+                val step = size.width * 0.16f
+                var x = -size.height
+                while (x < size.width) {
+                    drawLine(Color.White.copy(alpha = 0.06f), Offset(x, size.height), Offset(x + size.height, 0f), strokeWidth = size.width * 0.04f)
+                    x += step
+                }
+                drawRoundRect(
+                    glow ?: Color.White.copy(alpha = 0.25f),
+                    Offset(size.width * 0.05f, size.width * 0.05f),
+                    Size(size.width * 0.9f, size.height - size.width * 0.1f),
+                    CornerRadius(size.width * 0.06f), style = Stroke(size.width * 0.015f),
+                )
+            }
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("🌱", fontSize = (58 * s).sp)
-                Text("SCREENLESS", color = C.green, fontSize = (12 * s).sp, fontWeight = FontWeight.ExtraBold)
+                Icon("gem", (w * 0.36f).dp)
+                Spacer(Modifier.height((w * 0.04f).dp))
+                T("SCREENLESS", (w * 0.075f).toInt().coerceAtLeast(8), Color.White.copy(alpha = 0.9f), FontWeight.Black, spacing = 1.5f)
             }
         }
     }
 }
 
-/** A card you don't own yet. */
+/** A card you don't own yet: its silhouette, so you know what you're hunting. */
 @Composable
 fun CardLocked(def: CardDef, modifier: Modifier = Modifier, craftable: Boolean = false) {
+    val ls = remember(def.id) { Art.creature(def.id) }
+    val tintFilter = remember { ColorFilter.tint(Color(0xFFC9D1DA), BlendMode.SrcIn) }
+    val res: (String) -> Color = { if (it.startsWith("#")) Art.hex(it) else Color.Gray }
     BoxWithConstraints(modifier.aspectRatio(0.72f)) {
-        val s = maxWidth.value / 200f
-        val shape = RoundedCornerShape((16 * s).dp)
-        val edge = if (craftable) C.gold else Color(def.rarity.color).copy(alpha = 0.35f)
+        val w = maxWidth.value
+        val corner = (w * 0.085f).dp
         Box(
-            Modifier
-                .fillMaxSize()
-                .clip(shape)
-                .background(C.surface)
-                .border((3 * s).dp, edge, shape),
+            Modifier.fillMaxSize().clip(RoundedCornerShape(corner))
+                .background(if (craftable) C.greenTint else C.bgSoft),
             contentAlignment = Alignment.Center,
         ) {
-            Text(def.emoji, fontSize = (60 * s).sp, color = Color.Black.copy(alpha = 0.9f), modifier = Modifier.background(Color.Transparent))
-            Box(Modifier.fillMaxSize().background(C.surface.copy(alpha = 0.72f)))
-            Text("?", fontSize = (36 * s).sp, color = C.dim, fontWeight = FontWeight.ExtraBold)
+            Canvas(Modifier.fillMaxWidth().aspectRatio(1f).padding((w * 0.1f).dp)) {
+                scale(size.width / 200f, Offset.Zero) { drawLayers(ls, res, 0.9f, tintFilter) }
+            }
+            Box(
+                Modifier.align(Alignment.TopStart).padding((w * 0.06f).dp).size((w * 0.16f).dp)
+                    .background(Color.White, CircleShape),
+                contentAlignment = Alignment.Center,
+            ) { PowerEmblem(def.power, (w * 0.1f).dp, tint = C.faint) }
+            Box(Modifier.align(Alignment.BottomCenter).padding(bottom = (w * 0.05f).dp)) {
+                if (craftable) Pill("Craft", C.green, size = (w * 0.07f).toInt().coerceAtLeast(9))
+                else T(def.rarity.label, (w * 0.065f).toInt().coerceAtLeast(8), C.faint, FontWeight.Bold, align = TextAlign.Center)
+            }
         }
     }
 }

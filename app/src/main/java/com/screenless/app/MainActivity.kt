@@ -11,25 +11,30 @@ import android.os.Bundle
 import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -39,27 +44,36 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import com.screenless.app.data.Rarity
 import com.screenless.app.data.Store
 import com.screenless.app.engine.Actions
 import com.screenless.app.engine.PackResult
 import com.screenless.app.engine.QuestDef
 import com.screenless.app.engine.Rules
+import com.screenless.app.track.AutoScan
 import com.screenless.app.track.Locator
 import com.screenless.app.track.ServiceStarter
 import com.screenless.app.track.Sync
 import com.screenless.app.track.UsageReader
 import com.screenless.app.track.Workers
+import com.screenless.app.ui.AppsScreen
+import com.screenless.app.ui.AuthScreen
+import com.screenless.app.ui.Avatar
 import com.screenless.app.ui.C
 import com.screenless.app.ui.CollectionScreen
-import com.screenless.app.ui.GatekeeperScreen
+import com.screenless.app.ui.DemoSeed
 import com.screenless.app.ui.Haptics
 import com.screenless.app.ui.HomeScreen
+import com.screenless.app.ui.Icon
 import com.screenless.app.ui.LeagueScreen
 import com.screenless.app.ui.Onboarding
 import com.screenless.app.ui.PackOpening
@@ -68,21 +82,32 @@ import com.screenless.app.ui.T
 import com.screenless.app.ui.ToastBanner
 import com.screenless.app.ui.YouActions
 import com.screenless.app.ui.YouScreen
+import com.screenless.app.ui.bouncy
+
+/** Debug builds only: `--es shot home|cards|apps|league|you|pack|onboard|auth` shows a demo state for screenshots. */
+private fun shotName(a: ComponentActivity): String? =
+    if (BuildConfig.DEBUG) a.intent?.getStringExtra("shot") else null
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
-            navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+            statusBarStyle = SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT),
         )
         Store.init(this)
-        setContent { ScreenlessTheme { Root() } }
+        val shot = shotName(this)
+        if (shot != null) {
+            val now = System.currentTimeMillis()
+            Store.update { DemoSeed.state(now, onboarded = shot != "onboard" && shot != "auth", charge = if (shot == "pack") 112.0 else 82.0) }
+        }
+        setContent { ScreenlessTheme { Root(shot) } }
     }
 
     override fun onResume() {
         super.onResume()
         val app = applicationContext
+        if (shotName(this) != null) return // demo screenshots: keep the seeded numbers
         if (Store.state.value.meta.onboarded) {
             ServiceStarter.start(app)
             Workers.ensure(app)
@@ -130,11 +155,12 @@ private fun openBatterySettings(ctx: Context) {
 }
 
 @Composable
-private fun Root() {
+private fun Root(shot: String?) {
     val ctx = LocalContext.current
     val s by Store.state.collectAsState()
-    var tab by rememberSaveable { mutableIntStateOf(0) }
+    var tab by rememberSaveable { mutableIntStateOf(DemoSeed.SHOTS[shot] ?: 0) }
     var pack by remember { mutableStateOf<PackResult?>(null) }
+    var authOpen by remember { mutableStateOf(false) }
     var usageOk by remember { mutableStateOf(UsageReader.hasPermission(ctx)) }
     var notifOk by remember { mutableStateOf(notificationsGranted(ctx)) }
     var locOk by remember { mutableStateOf(Locator.hasPermission(ctx)) }
@@ -143,6 +169,11 @@ private fun Root() {
         usageOk = UsageReader.hasPermission(ctx)
         notifOk = notificationsGranted(ctx)
         locOk = Locator.hasPermission(ctx)
+    }
+
+    // Every installed app gets checked on its own. Nothing for the player to start.
+    LaunchedEffect(s.meta.onboarded) {
+        if (s.meta.onboarded) AutoScan.run(ctx, false)
     }
 
     val notifLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { notifOk = it }
@@ -155,24 +186,6 @@ private fun Root() {
     }
     val askLoc = { locLauncher.launch(Manifest.permission.ACCESS_COARSE_LOCATION) }
 
-    if (!s.meta.onboarded) {
-        Onboarding(
-            usageOk = usageOk,
-            notifOk = notifOk,
-            locOk = locOk,
-            onOpenUsage = { openUsageSettings(ctx) },
-            onAskNotif = askNotif,
-            onAskLoc = askLoc,
-            onFinish = { baseline ->
-                Store.update { Actions.completeOnboarding(it, baseline) }
-                ServiceStarter.start(ctx)
-                Workers.ensure(ctx)
-                Thread { Sync.run(ctx, "onboarded") }.start()
-            },
-        )
-        return
-    }
-
     val onRip = {
         var res: PackResult? = null
         Store.tryUpdate { cur ->
@@ -184,11 +197,40 @@ private fun Root() {
         if (r != null) pack = r
     }
 
+    // A screenshot of the pack ceremony starts with the pack already open.
+    LaunchedEffect(shot) {
+        if (shot == "pack") onRip()
+    }
+
+    if (!s.meta.onboarded) {
+        Onboarding(
+            usageOk = usageOk,
+            notifOk = notifOk,
+            locOk = locOk,
+            onOpenUsage = { openUsageSettings(ctx) },
+            onAskNotif = askNotif,
+            onAskLoc = askLoc,
+            onAccount = { a -> Store.update { Actions.signIn(it, a) } },
+            onGuest = { Store.update { Actions.continueAsGuest(it) } },
+            onFinish = { baseline ->
+                Store.update { Actions.completeOnboarding(it, baseline) }
+                ServiceStarter.start(ctx)
+                Workers.ensure(ctx)
+                Thread { Sync.run(ctx, "onboarded") }.start()
+            },
+            startStep = if (shot == "auth") 4 else 0,
+        )
+        return
+    }
+
     val youActions = YouActions(
         buyFreeze = { if (Store.tryUpdate { Actions.buyFreeze(it) }) Haptics.success(ctx) else Haptics.error(ctx) },
         buyGuard = { if (Store.tryUpdate { Actions.buyGuard(it) }) Haptics.success(ctx) else Haptics.error(ctx) },
         hat = { id -> if (Store.tryUpdate { Actions.buyOrEquipHat(it, id) }) Haptics.click(ctx) else Haptics.error(ctx) },
+        setAvatar = { i -> Store.update { Actions.setAvatar(it, i) } },
         setNotify = { on -> Store.update { Actions.setNotify(it, on) } },
+        openAuth = { authOpen = true },
+        signOut = { Store.update { Actions.signOut(it) } },
         openUsage = { openUsageSettings(ctx) },
         askNotifications = askNotif,
         askLocation = askLoc,
@@ -207,6 +249,10 @@ private fun Root() {
         },
     )
 
+    val unsure = s.meta.scans.count { (pkg, rec) -> rec.side == "UNSURE" && pkg !in s.meta.allow && pkg !in s.meta.block }
+
+    BackHandler(enabled = authOpen) { authOpen = false }
+
     Box(Modifier.fillMaxSize().background(C.bg)) {
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
             Box(Modifier.weight(1f)) {
@@ -214,8 +260,11 @@ private fun Root() {
                     0 -> HomeScreen(
                         s = s,
                         hasUsage = usageOk,
+                        unsureApps = unsure,
                         onRip = onRip,
                         onOpenUsage = { openUsageSettings(ctx) },
+                        onOpenApps = { tab = 2 },
+                        onOpenProfile = { tab = 4 },
                         onClaimQuest = { q: QuestDef ->
                             Store.update { Actions.claimQuest(it, q) }
                             Haptics.success(ctx)
@@ -226,13 +275,13 @@ private fun Root() {
                         },
                     )
                     1 -> CollectionScreen(s) { id ->
-                        if (Store.tryUpdate { Actions.craft(it, id) }) Haptics.reveal(ctx, com.screenless.app.data.Rarity.EPIC) else Haptics.error(ctx)
+                        if (Store.tryUpdate { Actions.craft(it, id) }) Haptics.reveal(ctx, Rarity.EPIC) else Haptics.error(ctx)
                     }
-                    2 -> GatekeeperScreen(
+                    2 -> AppsScreen(
                         s = s,
-                        onAllow = { pkg, score -> Store.update { Actions.allow(it, pkg, score) } },
-                        onDeny = { pkg, score -> Store.update { Actions.deny(it, pkg, score) } },
-                        onRemove = { pkg -> Store.update { Actions.removeAllow(it, pkg) } },
+                        onAllow = { pkg -> Store.update { Actions.allow(it, pkg) } },
+                        onBlock = { pkg -> Store.update { Actions.block(it, pkg) } },
+                        onClear = { pkg -> Store.update { Actions.clearPin(it, pkg) } },
                     )
                     3 -> LeagueScreen(s)
                     else -> YouScreen(s, usageOk, locOk, notifOk, youActions)
@@ -244,40 +293,72 @@ private fun Root() {
                     )
                 }
             }
-            BottomNav(tab, ready = Rules.tierOf(s.forge.charge) >= 0) { tab = it }
+            BottomNav(tab, s.meta.avatar, ready = Rules.tierOf(s.forge.charge) >= 0) { tab = it }
+        }
+        if (authOpen) {
+            Box(Modifier.fillMaxSize().background(C.bg).statusBarsPadding().navigationBarsPadding()) {
+                AuthScreen(
+                    onAccount = { a ->
+                        Store.update { Actions.signIn(it, a) }
+                        authOpen = false
+                    },
+                    onGuest = null,
+                    onBack = { authOpen = false },
+                )
+            }
         }
         val p = pack
         if (p != null) PackOpening(p) { pack = null }
     }
 }
 
+private val NAV = listOf(
+    Triple("Home", "navHome", 0),
+    Triple("Cards", "navCards", 1),
+    Triple("Apps", "shield", 2),
+    Triple("League", "trophy", 3),
+    Triple("You", "", 4),
+)
+
 @Composable
-private fun BottomNav(selected: Int, ready: Boolean, onSelect: (Int) -> Unit) {
-    val items = listOf("🔥" to "Forge", "🃏" to "Cards", "🛡️" to "Gate", "🏆" to "League", "🙂" to "You")
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .background(C.surface)
-            .padding(top = 6.dp, bottom = 4.dp),
-        horizontalArrangement = Arrangement.SpaceAround,
-    ) {
-        for ((i, it) in items.withIndex()) {
-            val on = i == selected
-            Column(
-                Modifier
-                    .weight(1f)
-                    .clickable(indication = null, interactionSource = remember { MutableInteractionSource() }) { onSelect(i) }
-                    .padding(vertical = 4.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Box {
-                    T(it.first, if (on) 26 else 22, if (on) C.text else C.dim)
-                    if (i == 0 && ready) {
-                        Box(Modifier.align(Alignment.TopEnd).size(10.dp).background(C.red, CircleShape))
+private fun BottomNav(selected: Int, avatar: Int, ready: Boolean, onSelect: (Int) -> Unit) {
+    Column(Modifier.fillMaxWidth().background(C.bg)) {
+        Box(Modifier.fillMaxWidth().height(2.dp).background(C.line))
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.SpaceAround,
+        ) {
+            for ((label, icon, i) in NAV) {
+                val on = i == selected
+                val bg by animateColorAsState(if (on) C.greenTint else C.bg, label = "navbg")
+                val lift by animateFloatAsState(if (on) -3f else 0f, spring(dampingRatio = 0.45f, stiffness = 500f), label = "lift")
+                Box(
+                    Modifier
+                        .weight(1f)
+                        .padding(horizontal = 3.dp)
+                        .background(bg, RoundedCornerShape(16.dp))
+                        .bouncy({ onSelect(i) }, pressedScale = 0.92f)
+                        .padding(vertical = 7.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Box(Modifier.graphicsLayer { translationY = lift * density }) {
+                            if (icon.isEmpty()) {
+                                Avatar(avatar, 30.dp, ring = if (on) C.green else null)
+                            } else {
+                                Icon(icon, 30.dp, grey = !on, alpha = if (on) 1f else 0.7f)
+                            }
+                            if (i == 0 && ready) {
+                                Box(Modifier.align(Alignment.TopEnd).size(11.dp).background(C.red, CircleShape))
+                            }
+                        }
+                        T(label, 11, if (on) C.greenDk else C.faint, FontWeight.ExtraBold)
                     }
                 }
-                T(it.second, 11, if (on) C.green else C.dim, if (on) FontWeight.ExtraBold else FontWeight.Medium)
             }
         }
     }
 }
+
+@Suppress("unused")
+private val keepOffset = Offset.Zero

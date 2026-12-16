@@ -6,7 +6,7 @@ import android.content.pm.PackageManager
 import java.io.File
 import java.util.zip.ZipFile
 
-/** What the Gatekeeper learned by reading an app's APK on the phone. */
+/** What the checker learned by reading an app on the phone. */
 data class AppFacts(
     val pkg: String,
     val label: String,
@@ -20,55 +20,37 @@ data class AppFacts(
     val apkMb: Double,
 )
 
+/** One line of evidence. [delta] is positive when it points to "tool", negative when it points to "time sink". */
 data class Check(val title: String, val detail: String, val delta: Int)
 
-data class Verdict(val pass: Boolean, val score: Int, val checks: List<Check>, val hardFail: Boolean)
+data class Verdict(
+    val kind: Kind,
+    val side: Side,
+    val score: Int,
+    val checks: List<Check>,
+    /** True when the app was matched by name in the built-in list rather than guessed. */
+    val recognised: Boolean,
+) {
+    val pass: Boolean get() = side == Side.ALLOW
+    val headline: String get() = kind.label
+    /** One short sentence for the list row. */
+    val why: String get() = checks.firstOrNull()?.detail ?: kind.blurb
+}
 
 /**
- * The Gatekeeper decides whether an app is a tool (study, banking, utility) or a time sink (feeds, shorts, games).
+ * The app checker. It runs entirely on the phone and uploads nothing.
  *
- * It runs entirely on the phone: it reads the APK's manifest and file list, scores what it finds,
- * and nothing is uploaded. The scoring is a hand-tuned rule set, not a neural network.
+ * 1. Apps we know by name are decided straight away (see [AppKnowledge]).
+ * 2. Everything else is read: its declared category, the words in its name, its screens, its game engine.
+ *    Each clue votes for a kind of app. The kind with the most votes wins, but only when it wins clearly;
+ *    a close call is marked UNSURE so the player decides.
+ *
+ * Chat screens and "Discover" tabs are not penalised on their own. Almost every modern app has a feed-shaped screen,
+ * so only reels/shorts screens count, and only weakly.
  */
 object Gatekeeper {
-
-    private val TIME_SINKS = listOf(
-        "com.instagram", "com.zhiliaoapp.musically", "com.ss.android.ugc", "com.google.android.youtube",
-        "com.facebook.katana", "com.facebook.lite", "com.facebook.orca", "com.snapchat", "com.twitter.android",
-        "com.reddit", "com.pinterest", "com.netflix", "tv.twitch", "com.discord", "org.telegram",
-        "com.tumblr", "com.linkedin.android", "com.bereal", "com.threads", "in.mohalla", "com.next.innovation.takatak",
-        "com.roblox", "com.supercell", "com.mojang", "com.activision", "com.king.candycrush", "com.kiloo",
-        "com.amazon.avod", "com.disney", "com.hotstar", "in.startv.hotstar", "com.google.android.apps.youtube",
-    )
-
-    private val AD_SDKS = listOf(
-        "com.google.android.gms.ads" to "Google Ads",
-        "com.facebook.ads" to "Meta Audience Network",
-        "com.unity3d.ads" to "Unity Ads",
-        "com.applovin" to "AppLovin",
-        "com.ironsource" to "ironSource",
-        "com.chartboost" to "Chartboost",
-        "com.vungle" to "Vungle",
-        "com.mbridge" to "Mintegral",
-        "com.bytedance.sdk.openadsdk" to "Pangle",
-        "com.inmobi" to "InMobi",
-        "com.fyber" to "Fyber",
-        "com.adcolony" to "AdColony",
-        "com.mopub" to "MoPub",
-        "com.startapp" to "StartApp",
-        "com.tapjoy" to "Tapjoy",
-    )
-
-    private val FEED_WORDS = listOf("reel", "shorts", "stories", "story", "feed", "discover", "explore", "timeline", "swipe", "tiktok")
-
-    private val GAME_LIBS = listOf("libunity", "libue4", "libgodot", "libcocos", "libgdx", "libil2cpp")
-
-    private val TOOL_WORDS = listOf(
-        "bank", "pay", "wallet", "upi", "finance", "money", "study", "learn", "class", "school", "course",
-        "note", "docs", "drive", "pdf", "scan", "calc", "calendar", "dictionary", "translate", "auth", "otp",
-        "password", "vault", "health", "timer", "alarm", "weather", "transit", "metro", "train", "ride",
-        "taxi", "maps", "navigation", "office", "sheets", "slides", "meet", "zoom", "mail", "gmail", "outlook",
-    )
+    /** Bump when the rules change so every app is checked again. */
+    const val VERSION = 2
 
     const val CAT_GAME = 0
     const val CAT_AUDIO = 1
@@ -80,75 +62,174 @@ object Gatekeeper {
     const val CAT_PRODUCTIVITY = 7
     const val CAT_ACCESSIBILITY = 8
 
+    private enum class M { SUB, TOK, PFX }
+
+    private class Kw(val kind: Kind, val pts: Int, val m: M, val why: String, vararg val words: String)
+
+    private val KEYWORDS = listOf(
+        Kw(Kind.BANKING, 7, M.SUB, "Name says banking", "bank"),
+        Kw(Kind.BANKING, 6, M.PFX, "Name says UPI payments", "upi", "bhim"),
+        Kw(Kind.BANKING, 5, M.SUB, "Name says wallet or payments", "wallet", "payment", "paypal", "fintech"),
+        Kw(Kind.BANKING, 4, M.PFX, "Name points to payments or finance", "pay", "financ", "insur", "loan"),
+        Kw(Kind.BANKING, 3, M.PFX, "Name points to credit", "credit"),
+
+        Kw(Kind.AI, 7, M.SUB, "Name says AI assistant", "chatgpt", "claude", "gemini", "copilot", "perplexity", "deepseek", "anthropic", "openai"),
+        Kw(Kind.AI, 4, M.PFX, "Name says assistant or chatbot", "assistant", "chatbot", "gpt", "llm"),
+
+        Kw(Kind.WORK, 4, M.TOK, "Made for work and notes", "docs", "sheets", "slides", "notes", "note", "notepad", "calendar", "pdf", "office", "todo", "tasks", "planner", "scanner", "scan", "email", "mail", "notion", "trello", "jira", "slack"),
+        Kw(Kind.WORK, 3, M.TOK, "Looks like a work tool", "drive", "vault", "passwords", "password", "invoice", "resume"),
+        Kw(Kind.TOOLS, 4, M.TOK, "A phone tool", "camera", "calculator", "clock", "alarm", "timer", "stopwatch", "flashlight", "torch", "compass", "weather", "files", "recorder", "gallery", "keyboard", "battery", "contacts", "authenticator", "otp", "vpn"),
+        Kw(Kind.TOOLS, 4, M.SUB, "A phone tool", "filemanager", "fileexplorer"),
+
+        Kw(Kind.LEARN, 5, M.SUB, "Made for learning", "learn", "study", "school", "course", "academy", "tutor", "lesson", "quiz", "dictionary", "translat", "university", "college", "homework", "flashcard", "education", "vocab"),
+        Kw(Kind.LEARN, 3, M.TOK, "Made for learning", "math", "maths", "physics", "chemistry", "exam", "edu", "class", "classroom"),
+
+        Kw(Kind.HEALTH, 4, M.SUB, "Looks after your health", "health", "fitness", "workout", "yoga", "meditat", "sleep", "pedometer", "medic", "pharma", "doctor", "hospital", "diabetes", "calorie", "nutrition", "mindful"),
+
+        Kw(Kind.MUSIC, 5, M.SUB, "Plays music or podcasts", "music", "podcast", "radio", "audiobook", "spotify", "lyrics"),
+        Kw(Kind.MAPS, 4, M.SUB, "Helps you get around", "navigation", "transit", "railway", "airline", "flight", "taxi", "travel", "hotel"),
+        Kw(Kind.MAPS, 4, M.TOK, "Helps you get around", "maps", "map", "metro", "cab", "ride", "rides", "bus", "train", "trains", "uber", "ola"),
+
+        Kw(Kind.BROWSER, 5, M.SUB, "It's a web browser", "browser"),
+        Kw(Kind.SHOPPING, 4, M.SUB, "Shopping or food delivery", "shopping", "grocer", "coupon", "cashback", "restaurant", "delivery"),
+        Kw(Kind.SHOPPING, 3, M.TOK, "Shopping or food delivery", "shop", "store", "mart", "bazaar", "fashion", "deals", "food", "pizza"),
+        Kw(Kind.INVEST, 5, M.SUB, "Trading or crypto", "stock", "trading", "crypto", "invest", "mutualfund", "broker", "forex", "bitcoin"),
+        Kw(Kind.INVEST, 4, M.TOK, "Trading or crypto", "coin", "trade", "demat"),
+        Kw(Kind.COMMUNITY, 4, M.SUB, "Community chat", "community", "forum", "discord"),
+        Kw(Kind.NEWS, 5, M.SUB, "News", "news", "headline", "newspaper"),
+
+        Kw(Kind.SOCIAL, 5, M.SUB, "Name says social network", "social"),
+        Kw(Kind.SHORTS, 6, M.TOK, "Name says short videos", "shorts", "reels", "reel", "tiktok", "moj"),
+        Kw(Kind.VIDEO, 5, M.TOK, "Name says video streaming", "movies", "movie", "cinema", "anime", "tv", "ott", "streaming"),
+        Kw(Kind.VIDEO, 2, M.TOK, "Mentions video", "video", "videos"),
+        Kw(Kind.GAME, 6, M.SUB, "Name says game", "game", "gaming", "arcade", "casino", "slots", "ludo", "solitaire", "bingo", "poker", "tycoon"),
+        Kw(Kind.GAME, 3, M.SUB, "Name sounds like a game", "puzzle", "racing", "simulator", "royale", "saga", "legends", "heroes", "survival", "warrior", "clicker"),
+        Kw(Kind.BETTING, 7, M.TOK, "Betting or fantasy sports", "bet", "bets", "betting", "rummy", "fantasy", "lottery", "satta", "teenpatti", "dream11", "lotto", "sportsbook", "bet365", "1xbet"),
+        Kw(Kind.DATING, 7, M.SUB, "Dating", "dating", "tinder", "matchmak"),
+        Kw(Kind.ADULT, 10, M.SUB, "Adult content", "porn", "xxx", "nsfw", "hentai", "onlyfans", "erotic"),
+    )
+
+    private val AD_SDKS = listOf(
+        "com.google.android.gms.ads", "com.facebook.ads", "com.unity3d.ads", "com.applovin", "com.ironsource",
+        "com.chartboost", "com.vungle", "com.mbridge", "com.bytedance.sdk.openadsdk", "com.inmobi", "com.fyber",
+        "com.adcolony", "com.mopub", "com.startapp", "com.tapjoy",
+    )
+
+    private val GAME_LIBS = listOf("libunity", "libue4", "libgodot", "libcocos", "libgdx", "libil2cpp")
+
+    private val TRUSTED_STORES = setOf("com.android.vending", "com.sec.android.app.samsungapps", "com.amazon.venezia", "com.xiaomi.mipicks")
+
+    /** Name-only lookup. Fast, no Android needed. */
+    fun known(pkg: String): Kind? = AppKnowledge.lookup(pkg)
+
+    private fun words(s: String): List<String> =
+        s.replace(Regex("([a-z0-9])([A-Z])"), "$1 $2").lowercase().split(Regex("[^a-z0-9]+")).filter { it.isNotEmpty() }
+
+    private class Votes {
+        val pts = HashMap<Kind, Int>()
+        val why = HashMap<Kind, MutableList<Check>>()
+        fun add(k: Kind, n: Int, title: String, detail: String) {
+            pts[k] = (pts[k] ?: 0) + n
+            why.getOrPut(k) { ArrayList() }.add(Check(title, detail, if (k.side == Side.BLOCK) -n else if (k.side == Side.ALLOW) n else 0))
+        }
+    }
+
     /** Pure scoring. Android-free so it can be unit-tested. */
     fun evaluate(f: AppFacts): Verdict {
-        val checks = ArrayList<Check>()
-        var score = 0
+        val name = f.label.ifBlank { f.pkg }
 
-        val sink = TIME_SINKS.firstOrNull { f.pkg.startsWith(it) }
-        if (sink != null) {
-            checks.add(Check("Known time sink", "This app is built around endless feeds, videos or games.", -10))
-            return Verdict(false, -10, checks, true)
+        known(f.pkg)?.let { k ->
+            val d = when (k.side) { Side.ALLOW -> 10; Side.BLOCK -> -10; Side.UNSURE -> 0 }
+            val title = when (k.side) {
+                Side.ALLOW -> "Recognised and allowed"
+                Side.BLOCK -> "Recognised time sink"
+                Side.UNSURE -> "Recognised, your call"
+            }
+            return Verdict(k, k.side, d, listOf(Check(title, "$name is a well-known ${k.label.lowercase()} app. ${k.blurb}", d)), true)
+        }
+
+        val v = Votes()
+        val hay = (f.pkg + " " + f.label).lowercase()
+        val toks = words(f.pkg) + words(f.label)
+        val tokSet = toks.toSet()
+
+        for (kw in KEYWORDS) {
+            val hit = kw.words.firstOrNull { w ->
+                when (kw.m) {
+                    M.SUB -> hay.contains(w)
+                    M.TOK -> w in tokSet
+                    M.PFX -> toks.any { it.startsWith(w) }
+                }
+            }
+            if (hit != null) v.add(kw.kind, kw.pts, kw.why, "${kw.why} (\"$hit\").")
         }
 
         when (f.category) {
-            CAT_GAME -> { score -= 6; checks.add(Check("Category: Game", "Games are designed to keep you playing.", -6)) }
-            CAT_VIDEO -> { score -= 5; checks.add(Check("Category: Video", "Video apps autoplay the next thing.", -5)) }
-            CAT_SOCIAL -> { score -= 5; checks.add(Check("Category: Social", "Social apps run on infinite feeds.", -5)) }
-            CAT_NEWS -> { score -= 3; checks.add(Check("Category: News", "News apps are built for endless scrolling.", -3)) }
-            CAT_PRODUCTIVITY -> { score += 4; checks.add(Check("Category: Productivity", "Made to help you get something done.", 4)) }
-            CAT_MAPS -> { score += 3; checks.add(Check("Category: Maps & Navigation", "Gets you somewhere, then lets you go.", 3)) }
-            CAT_AUDIO -> { score += 1; checks.add(Check("Category: Audio", "Works with the screen off.", 1)) }
-            CAT_ACCESSIBILITY -> { score += 2; checks.add(Check("Category: Accessibility", "Helps people use their phone.", 2)) }
-            CAT_IMAGE -> checks.add(Check("Category: Photos", "Neutral on its own.", 0))
-            else -> checks.add(Check("Category", "The app doesn't say what it is.", 0))
+            CAT_GAME -> v.add(Kind.GAME, 7, "Declared category: Game", "The app itself says it is a game.")
+            CAT_VIDEO -> v.add(Kind.VIDEO, 4, "Declared category: Video", "The app says it is a video app.")
+            CAT_SOCIAL -> v.add(Kind.SOCIAL, 5, "Declared category: Social", "The app says it is a social network.")
+            CAT_NEWS -> v.add(Kind.NEWS, 4, "Declared category: News", "The app says it is a news app.")
+            CAT_AUDIO -> v.add(Kind.MUSIC, 4, "Declared category: Audio", "The app says it plays audio.")
+            CAT_MAPS -> v.add(Kind.MAPS, 5, "Declared category: Maps", "The app says it is for maps and travel.")
+            CAT_PRODUCTIVITY -> v.add(Kind.WORK, 5, "Declared category: Productivity", "The app says it is for getting things done.")
+            CAT_ACCESSIBILITY -> v.add(Kind.TOOLS, 4, "Declared category: Accessibility", "Helps people use their phone.")
+            CAT_IMAGE -> v.add(Kind.TOOLS, 1, "Declared category: Photos", "Photo apps are neutral on their own.")
         }
 
-        val adHits = AD_SDKS.filter { (prefix, _) -> f.components.any { it.startsWith(prefix) } }
-        if (adHits.isEmpty()) {
-            checks.add(Check("Ad networks", "None found in the manifest.", 0))
-        } else {
-            val d = -(adHits.size * 2).coerceAtMost(6)
-            score += d
-            checks.add(Check("Ad networks", "Found ${adHits.joinToString { it.second }}. Ads fuel the scroll.", d))
+        // Only reels/shorts screens count. Plain "feed", "discover" or chat screens appear in nearly every app.
+        val screenWords = f.components.flatMap { words(it.substringAfterLast('.')) }.toSet()
+        if ("reels" in screenWords || "reel" in screenWords || "shorts" in screenWords) {
+            v.add(Kind.SHORTS, 3, "Reels or Shorts screens", "Has screens built for swiping through short videos.")
         }
-
-        val feedHit = f.components.firstOrNull { c -> FEED_WORDS.any { c.lowercase().contains(it) } }
-        if (feedHit != null) {
-            score -= 2
-            checks.add(Check("Feed screens", "Has screens named like feeds or reels.", -2))
-        } else {
-            checks.add(Check("Feed screens", "No reels, shorts or feed screens spotted.", 0))
+        if ("stories" in screenWords && "feed" in screenWords) {
+            v.add(Kind.SOCIAL, 2, "Stories and feed screens", "Has both a stories bar and a feed.")
         }
 
         val lib = f.nativeLibs.firstOrNull { l -> GAME_LIBS.any { l.lowercase().contains(it) } }
-        if (lib != null) {
-            score -= 4
-            checks.add(Check("Game engine", "Ships a game engine (${lib.removeSuffix(".so")}).", -4))
-        } else {
-            checks.add(Check("Game engine", "No game engine inside.", 0))
+        if (lib != null) v.add(Kind.GAME, 3, "Game engine inside", "Ships a game engine (${lib.removeSuffix(".so")}).")
+
+        val ads = AD_SDKS.count { p -> f.components.any { it.startsWith(p) } }
+        if (ads >= 2 && ((v.pts[Kind.GAME] ?: 0) > 0)) {
+            v.add(Kind.GAME, 2, "Ad networks", "Several ad networks fuel the play loop.")
         }
 
-        val hay = (f.label + " " + f.pkg).lowercase()
-        val word = TOOL_WORDS.firstOrNull { hay.contains(it) }
-        if (word != null) {
-            score += 3
-            checks.add(Check("Purpose", "Name points to a tool (\"$word\").", 3))
+        if (f.isSystem && v.pts.isEmpty()) {
+            v.add(Kind.TOOLS, 3, "Came with your phone", "Built-in apps are tools unless they say otherwise.")
         }
 
-        if (f.permissions.contains("android.permission.SYSTEM_ALERT_WINDOW")) {
-            score -= 1
-            checks.add(Check("Draws over other apps", "Can float on top of what you're doing.", -1))
+        val ranked = v.pts.entries.sortedByDescending { it.value }
+        val top = ranked.firstOrNull()
+        val checks = ArrayList<Check>()
+
+        if (top == null || top.value < 3) {
+            checks.add(Check("Not enough clues", "Nothing in this app clearly says tool or time sink. You decide.", 0))
+            if (f.installer == null && !f.isSystem) checks.add(Check("Source", "Not installed from a known store.", 0))
+            return Verdict(Kind.UNKNOWN, Side.UNSURE, 0, checks, false)
         }
 
-        when {
-            f.isSystem -> { score += 1; checks.add(Check("Source", "Came with your phone.", 1)) }
-            f.installer == "com.android.vending" || f.installer == "com.sec.android.app.samsungapps" ->
-                { score += 1; checks.add(Check("Source", "Installed from a trusted store.", 1)) }
-            else -> { score -= 1; checks.add(Check("Source", "Not from a known store.", -1)) }
+        val winner = top.key
+        val rival = ranked.firstOrNull { (k, _) ->
+            k != winner && winner.side != Side.UNSURE && k.side != Side.UNSURE && k.side != winner.side
         }
+        val allowPts = ranked.filter { it.key.side == Side.ALLOW }.maxOfOrNull { it.value } ?: 0
+        val blockPts = ranked.filter { it.key.side == Side.BLOCK }.maxOfOrNull { it.value } ?: 0
+        val score = allowPts - blockPts
 
-        return Verdict(score >= 1, score, checks, false)
+        v.why[winner]?.let { checks.addAll(it) }
+        rival?.let { r -> v.why[r.key]?.let { checks.addAll(it) } }
+
+        if (rival != null && rival.value >= top.value - 1) {
+            checks.add(0, Check("Mixed signals", "Some clues say tool, others say time sink. You decide.", 0))
+            return Verdict(Kind.UNKNOWN, Side.UNSURE, score, checks, false)
+        }
+        if (winner.side == Side.ALLOW && ads >= 3 && top.value < 6) {
+            checks.add(0, Check("Heavy on ads", "Looks like a tool, but it loads $ads ad networks. You decide.", -1))
+            return Verdict(winner, Side.UNSURE, score, checks, false)
+        }
+        if (f.installer != null && f.installer in TRUSTED_STORES) {
+            checks.add(Check("Source", "Installed from a trusted store.", 0))
+        }
+        return Verdict(winner, winner.side, score, checks, false)
     }
 
     /** Reads the app off the phone. */

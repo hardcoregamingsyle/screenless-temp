@@ -30,6 +30,7 @@ object Sync {
                 return Store.state.value
             }
 
+            AutoScan.maybeRun(app, now)
             val zone = Zones.resolve(s0.meta.lon)
 
             // First run, or Usage Access just came back: start fresh from now. No backfill, so it can't be gamed.
@@ -47,7 +48,7 @@ object Sync {
             } catch (_: Exception) {
                 emptyList()
             }
-            val engine = Engine(AppClassifier.build(app, s0.meta.allow), zone)
+            val engine = Engine(AppClassifier.build(app, s0.meta), zone)
 
             var before: GameState = s0
             var after: GameState = s0

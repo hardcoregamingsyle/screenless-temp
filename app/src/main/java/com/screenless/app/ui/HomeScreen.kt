@@ -1,24 +1,30 @@
 package com.screenless.app.ui
 
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -28,34 +34,31 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.screenless.app.data.GameState
-import com.screenless.app.engine.Quests
 import com.screenless.app.engine.QuestDef
+import com.screenless.app.engine.Quests
 import com.screenless.app.engine.Rules
-import kotlin.math.PI
 import kotlin.math.abs
-import kotlin.math.cos
 import kotlin.math.max
-import kotlin.math.min
 import kotlin.math.roundToInt
-import kotlin.math.sin
-
-fun levelOf(xp: Double): Int = (xp / 2500.0).toInt() + 1
 
 @Composable
 fun HomeScreen(
     s: GameState,
     hasUsage: Boolean,
+    unsureApps: Int,
     onRip: () -> Unit,
     onOpenUsage: () -> Unit,
+    onOpenApps: () -> Unit,
+    onOpenProfile: () -> Unit,
     onClaimQuest: (QuestDef) -> Unit,
     onClaimChest: () -> Unit,
 ) {
@@ -67,246 +70,288 @@ fun HomeScreen(
             .padding(horizontal = 16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Spacer(Modifier.height(8.dp))
-        TopBar(s, now)
+        Spacer(Modifier.height(6.dp))
+        TopBar(s, now, onOpenProfile)
         if (!hasUsage) {
-            Panel(border = C.gold) {
-                T("Turn on Usage Access", 17, C.gold, FontWeight.ExtraBold)
-                Spacer(Modifier.height(4.dp))
-                T(
-                    "Android keeps a log of which app is open. Screenless reads it on your phone to charge your Forge. Nothing is uploaded.",
-                    13, C.dim,
-                )
-                Spacer(Modifier.height(10.dp))
-                Chunky("OPEN SETTINGS", onOpenUsage, Modifier.fillMaxWidth(), C.gold, C.goldDk)
+            Card(Modifier.appear(0), color = C.goldTint, border = C.gold, edge = C.goldDk) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Icon("shieldWarn", 44.dp)
+                    Column(Modifier.weight(1f)) {
+                        T("Turn on Usage Access", 17, C.ink, FontWeight.Black)
+                        T("Android keeps a log of which app is open. Screenless reads it on your phone to charge you up. Nothing is uploaded.", 13, C.sub)
+                    }
+                }
+                Spacer(Modifier.height(12.dp))
+                Chunky("OPEN SETTINGS", onOpenUsage, Modifier.fillMaxWidth(), C.gold, C.goldDk, C.ink)
             }
         }
-        if (s.track.shield) ShieldBanner()
-        TuftSays(s, now)
-        ForgeCard(s, onRip)
-        TierLadder(s)
-        StreakCard(s, now)
-        TodayCard(s)
-        QuestsCard(s, onClaimQuest, onClaimChest)
-        RulesCard()
-        Spacer(Modifier.height(20.dp))
+        if (unsureApps > 0) {
+            Card(Modifier.appear(1), color = C.blueTint, border = C.blue.copy(alpha = 0.4f), edge = C.blue.copy(alpha = 0.5f), pad = 12.dp, onClick = onOpenApps) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Icon("shieldWarn", 36.dp)
+                    Column(Modifier.weight(1f)) {
+                        T("$unsureApps ${if (unsureApps == 1) "app needs" else "apps need"} your call", 15, C.ink, FontWeight.Black)
+                        T("The checker couldn't tell. Until you decide, they count as distracting.", 12, C.sub)
+                    }
+                    Glyph("chevR", 22.dp, C.blueDk)
+                }
+            }
+        }
+        Hero(s, now, Modifier.appear(2))
+        ChargeCard(s, onRip, Modifier.appear(3))
+        StreakCard(s, now, Modifier.appear(4))
+        TodayCard(s, Modifier.appear(5))
+        QuestsCard(s, onClaimQuest, onClaimChest, Modifier.appear(6))
+        RulesCard(Modifier.appear(7))
+        Spacer(Modifier.height(24.dp))
     }
 }
 
 @Composable
-private fun TopBar(s: GameState, now: Long) {
+private fun TopBar(s: GameState, now: Long, onOpenProfile: () -> Unit) {
     val h = Rules.streakHours(s.meta.cleanSince, now)
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-        Pill("🔥 ${fmtHours(h)}", C.gold)
-        Pill("⭐ Level ${levelOf(s.meta.xp)}", C.blue)
-        Pill("💎 ${s.meta.gems}", C.purple, Color.White)
+        TopStat("flame", fmtHours(h), C.orange, grey = h == 0)
+        TopStat("bolt", Math.round(s.forge.charge).toString(), if (s.forge.charge < 0) C.red else C.goldDk)
+        TopStat("gem", s.meta.gems.toString(), C.blueDk)
+        Avatar(s.meta.avatar, 36.dp, Modifier.bouncy(onOpenProfile), ring = C.line)
     }
 }
 
 @Composable
-private fun ShieldBanner() {
-    Panel(color = Color(0xFF1A1A3D), border = C.purple) {
-        T("🌙 Sleep Shield is on", 16, C.purple, FontWeight.ExtraBold)
-        Spacer(Modifier.height(2.dp))
-        T(
-            "Sleeping earns nothing. Until your first pick-up after 4 AM, phone time costs −2 a minute (−4 in non-whitelisted apps).",
-            13, C.dim,
-        )
-    }
-}
-
-@Composable
-private fun TuftSays(s: GameState, now: Long) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Tuft(Voice.mood(s, now), 86.dp, hat = s.meta.hat)
-        Box(
-            Modifier
-                .weight(1f)
-                .background(C.surface, RoundedCornerShape(18.dp))
-                .border(BorderStroke(2.dp, C.outline), RoundedCornerShape(18.dp))
-                .padding(12.dp),
-        ) {
-            T(Voice.line(s, now), 14, C.text)
-        }
-    }
-}
-
-@Composable
-private fun ForgeRing(charge: Double, modifier: Modifier) {
-    val frac by animateFloatAsState(
-        targetValue = (abs(charge) / (if (charge < 0) 120.0 else Rules.MAX_CHARGE)).toFloat().coerceIn(0f, 1f),
-        animationSpec = tween(600, easing = FastOutSlowInEasing),
-        label = "ring",
-    )
-    val tier = Rules.tierOf(charge)
-    val fill = when {
-        charge < 0 -> C.red
-        tier < 0 -> C.dim
-        else -> tierColor(tier)
-    }
-    Canvas(modifier) {
-        val stroke = size.minDimension * 0.07f
-        val r = size.minDimension / 2f - stroke
-        val c = center
-        val topLeft = Offset(c.x - r, c.y - r)
-        val sz = Size(r * 2f, r * 2f)
-        drawArc(C.surface2, 135f, 270f, false, topLeft, sz, style = Stroke(stroke, cap = StrokeCap.Round))
-        if (frac > 0.001f) drawArc(fill, 135f, 270f * frac, false, topLeft, sz, style = Stroke(stroke, cap = StrokeCap.Round))
-        for (i in Rules.TIER_AT.indices) {
-            val f = (Rules.TIER_AT[i] / Rules.MAX_CHARGE).toFloat()
-            val a = (135f + 270f * f) * (PI.toFloat() / 180f)
-            val reached = charge >= Rules.TIER_AT[i]
-            val p = Offset(c.x + cos(a) * r, c.y + sin(a) * r)
-            drawCircle(C.bg, stroke * 0.75f, p)
-            drawCircle(if (reached) tierColor(i) else C.outline, stroke * 0.5f, p)
-        }
-    }
-}
-
-@Composable
-private fun ForgeCard(s: GameState, onRip: () -> Unit) {
-    val c = s.forge.charge
-    val tier = Rules.tierOf(c)
-    Panel(border = if (tier >= 0) tierColor(tier) else C.outline) {
-        Box(Modifier.fillMaxWidth().height(250.dp), contentAlignment = Alignment.Center) {
-            ForgeRing(c, Modifier.size(250.dp))
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                T(
-                    if (c < 0) "IN DEBT" else if (tier >= 0) Rules.TIER_NAMES[tier].uppercase() + " PACK" else "PACK FORGE",
-                    12, if (c < 0) C.red else C.dim, FontWeight.ExtraBold,
-                )
-                T(c.roundToInt().toString(), 56, if (c < 0) C.red else C.text, FontWeight.ExtraBold)
-                T("charge", 13, C.dim)
+private fun Bubble(text: String, color: Color, textColor: Color, modifier: Modifier = Modifier) {
+    Box(
+        modifier
+            .drawBehind {
+                val d = density
+                val p = Path().apply {
+                    moveTo(1f, 30f * d); lineTo(-11f * d, 40f * d); lineTo(1f, 52f * d); close()
+                }
+                drawPath(p, color)
             }
+            .background(color, RoundedCornerShape(20.dp))
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+    ) { T(text, 15, textColor, FontWeight.Bold) }
+}
+
+@Composable
+private fun Hero(s: GameState, now: Long, modifier: Modifier) {
+    val mood = Voice.mood(s, now)
+    val night = s.track.shield
+    val debt = s.forge.charge < 0
+    val bg = when {
+        night -> C.night
+        debt -> C.redTint
+        else -> C.greenTint
+    }
+    Box(
+        modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(bg).padding(14.dp),
+    ) {
+        if (night) {
+            Icon("moon", 56.dp, Modifier.align(Alignment.TopEnd).offset(x = (-4).dp), alpha = 0.9f)
         }
-        val next = Rules.TIER_AT.firstOrNull { it > c }
-        val hint = when {
-            c < 0 -> "Lock your phone to climb back to 0. You need ${(-c).roundToInt()} more minutes."
-            next == null -> "Fully charged. Rip it, or you're wasting time!"
-            tier < 0 -> "${(next - c).roundToInt().coerceAtLeast(1)} min until your first pack"
-            else -> "${(next - c).roundToInt().coerceAtLeast(1)} min until it upgrades to ${Rules.TIER_NAMES[tier + 1]}"
-        }
-        T(hint, 13, C.dim, align = TextAlign.Center, modifier = Modifier.fillMaxWidth())
-        Spacer(Modifier.height(12.dp))
-        Chunky(
-            if (tier >= 0) "RIP ${Rules.TIER_NAMES[tier].uppercase()} PACK" else "LOCK YOUR PHONE TO CHARGE",
-            onRip,
-            Modifier.fillMaxWidth(),
-            color = if (tier >= 0) tierColor(tier) else C.green,
-            dark = when (tier) {
-                1 -> C.blueDk
-                2 -> C.purpleDk
-                3 -> C.goldDk
-                else -> C.greenDk
-            },
-            enabled = tier >= 0,
-        )
-        if (tier >= 0) {
-            Spacer(Modifier.height(4.dp))
-            T(
-                "Slip into a scroll app for 15 seconds and this pack is gone. Rip it to lock it in.",
-                12, C.dim, align = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            Moss(mood, 118.dp, hat = s.meta.hat, leaf = leafFor(s.forge.charge))
+            Bubble(
+                Voice.line(s, now),
+                color = if (night) C.nightSoft else Color.White,
+                textColor = if (night) Color.White else C.ink,
+                modifier = Modifier.weight(1f),
             )
         }
     }
 }
 
 @Composable
-private fun TierLadder(s: GameState) {
-    val c = s.forge.charge
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        for (i in 0 until 4) {
-            val reached = c >= Rules.TIER_AT[i]
-            val col = tierColor(i)
-            Column(
-                Modifier
-                    .weight(1f)
-                    .background(if (reached) col.copy(alpha = 0.18f) else C.surface, RoundedCornerShape(14.dp))
-                    .border(BorderStroke(2.dp, if (reached) col else C.outline), RoundedCornerShape(14.dp))
-                    .padding(vertical = 10.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                T(Rules.TIER_NAMES[i], 12, if (reached) col else C.dim, FontWeight.ExtraBold)
-                T("${Rules.TIER_AT[i].roundToInt()}m", 15, if (reached) C.text else C.dim, FontWeight.ExtraBold)
+private fun TierTrack(charge: Double, modifier: Modifier = Modifier) {
+    val debt = charge < 0
+    val frac = if (debt) abs(charge) / 120.0 else charge / Rules.MAX_CHARGE
+    val tier = Rules.tierOf(charge)
+    val fillColor = if (debt) C.red else if (tier < 0) C.green else tierColor(tier)
+    Column(modifier) {
+        BoxWithConstraints(Modifier.fillMaxWidth().height(40.dp)) {
+            val w = maxWidth
+            Bar(frac.toFloat(), fillColor, Modifier.align(Alignment.CenterStart), height = 18.dp)
+            if (!debt) {
+                for (i in Rules.TIER_AT.indices) {
+                    val f = (Rules.TIER_AT[i] / Rules.MAX_CHARGE).toFloat()
+                    val reached = charge >= Rules.TIER_AT[i]
+                    val x = w * f - 17.dp
+                    Box(
+                        Modifier
+                            .offset(x = x)
+                            .align(Alignment.CenterStart)
+                            .size(34.dp)
+                            .background(if (reached) tierColor(i) else Color.White, CircleShape)
+                            .border(3.dp, if (reached) tierDark(i) else C.line, CircleShape),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        if (reached) Glyph("check", 18.dp, Color.White, width = 3.2f)
+                        else Icon("lock", 16.dp, alpha = 0.7f)
+                    }
+                }
+            }
+        }
+        if (!debt) {
+            BoxWithConstraints(Modifier.fillMaxWidth().height(20.dp)) {
+                val w = maxWidth
+                for (i in Rules.TIER_AT.indices) {
+                    val f = (Rules.TIER_AT[i] / Rules.MAX_CHARGE).toFloat()
+                    Box(Modifier.offset(x = w * f - 30.dp).width(60.dp)) {
+                        T(Rules.TIER_NAMES[i], 11, if (charge >= Rules.TIER_AT[i]) tierDark(i) else C.faint, FontWeight.ExtraBold, Modifier.fillMaxWidth(), TextAlign.Center)
+                    }
+                }
             }
         }
     }
 }
 
 @Composable
-private fun StreakCard(s: GameState, now: Long) {
+private fun ChargeCard(s: GameState, onRip: () -> Unit, modifier: Modifier) {
+    val c = s.forge.charge
+    val tier = Rules.tierOf(c)
+    val inf = rememberInfiniteTransition(label = "pack")
+    val bob by inf.animateFloat(0f, 1f, infiniteRepeatable(tween(1300), RepeatMode.Reverse), label = "bob")
+    Card(modifier, color = if (tier >= 0) tierTint(tier) else C.surface, border = if (tier >= 0) tierColor(tier).copy(alpha = 0.5f) else C.line, edge = if (tier >= 0) tierColor(tier).copy(alpha = 0.6f) else C.lineDk) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            Box(Modifier.size(84.dp).offset(y = if (tier >= 0) (-4f * bob).dp else 0.dp), contentAlignment = Alignment.Center) {
+                if (tier >= 0) PackIcon(tier, 84.dp) else Icon("pack", 74.dp, grey = true, alpha = 0.55f)
+            }
+            Column(Modifier.weight(1f)) {
+                T(
+                    when {
+                        c < 0 -> "IN DEBT"
+                        tier >= 0 -> "${Rules.TIER_NAMES[tier].uppercase()} PACK READY"
+                        else -> "CHARGING"
+                    },
+                    12, if (c < 0) C.red else if (tier >= 0) tierDark(tier) else C.sub, FontWeight.Black, spacing = 0.8f,
+                )
+                Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    CountText(c.roundToInt(), 48, if (c < 0) C.red else C.ink)
+                    T("charge", 15, C.sub, FontWeight.Bold, Modifier.padding(bottom = 8.dp))
+                }
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+        TierTrack(c)
+        Spacer(Modifier.height(6.dp))
+        val next = Rules.TIER_AT.firstOrNull { it > c }
+        val hint = when {
+            c < 0 -> "Lock your phone to climb back to zero. You need ${(-c).roundToInt()} more minutes."
+            next == null -> "Fully charged. Open it, or you're wasting time."
+            tier < 0 -> "${(next - c).roundToInt().coerceAtLeast(1)} min until your first pack"
+            else -> "${(next - c).roundToInt().coerceAtLeast(1)} min until it upgrades to ${Rules.TIER_NAMES[tier + 1]}"
+        }
+        T(hint, 13, C.sub, align = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+        Spacer(Modifier.height(14.dp))
+        Chunky(
+            if (tier >= 0) "OPEN ${Rules.TIER_NAMES[tier].uppercase()} PACK" else "LOCK YOUR PHONE TO CHARGE",
+            onRip,
+            Modifier.fillMaxWidth(),
+            color = if (tier >= 0) tierColor(tier) else C.green,
+            dark = if (tier >= 0) tierDark(tier) else C.greenDk,
+            enabled = tier >= 0,
+        )
+        if (tier >= 0) {
+            Spacer(Modifier.height(2.dp))
+            T("Slip into a scroll app for 15 seconds and this pack is gone. Open it to lock it in.", 12, C.sub, align = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+        }
+    }
+}
+
+@Composable
+private fun StreakCard(s: GameState, now: Long, modifier: Modifier) {
     val since = s.meta.cleanSince
     val hf = if (since <= 0L) 0.0 else ((now - since) / 3_600_000.0).coerceAtLeast(0.0)
     val h = hf.toInt()
     val next = Rules.MILESTONES.firstOrNull { it > h } ?: (h + 24)
     val prev = Rules.MILESTONES.lastOrNull { it <= h } ?: 0
     val progress = ((hf - prev) / max(1, next - prev)).toFloat()
-    Panel {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            T("🔥", 36)
-            Spacer(Modifier.size(10.dp))
+    Card(modifier) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Icon("flame", 56.dp, grey = h == 0)
             Column(Modifier.weight(1f)) {
-                T("${fmtHours(h)} clean streak", 20, C.gold, FontWeight.ExtraBold)
-                T("Best ${fmtHours(max(s.meta.bestStreakH, h))}  ·  XP ×${Rules.streakMult(h)}", 12, C.dim)
+                T("${fmtHours(h)} clean streak", 22, C.orange, FontWeight.Black)
+                T("Best ${fmtHours(max(s.meta.bestStreakH, h))}  ·  XP ×${Rules.streakMult(h)}", 13, C.sub)
             }
         }
+        Spacer(Modifier.height(12.dp))
+        Bar(progress, C.orange)
+        Spacer(Modifier.height(8.dp))
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            T("Next reward at ${next}h:", 13, C.sub, FontWeight.Bold)
+            T("+${Rules.milestoneGems(next)}", 13, C.blueDk, FontWeight.Black)
+            Icon("gem", 16.dp)
+        }
         Spacer(Modifier.height(10.dp))
-        Bar(progress, C.gold)
-        Spacer(Modifier.height(6.dp))
-        T("Next reward at ${next}h: +${Rules.milestoneGems(next)} 💎", 12, C.dim)
-        Spacer(Modifier.height(6.dp))
-        T(
-            "A streak grows every hour you avoid scrolling. Opening a non-whitelisted app for 15 seconds breaks it.",
-            12, C.dim,
-        )
-        Spacer(Modifier.height(8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Pill("❄️ ${s.meta.streakFreezes} Freeze", C.blue)
-            Pill("🛡️ ${s.meta.guards} Guard", C.green)
+            Chip("snow", "${s.meta.streakFreezes} Streak Freeze", C.blueTint, C.blueDk)
+            Chip("shield", "${s.meta.guards} Charge Guard", C.greenTint, C.greenDk)
         }
     }
 }
 
 @Composable
-private fun TodayCard(s: GameState) {
+fun Chip(icon: String, text: String, bg: Color, fg: Color, modifier: Modifier = Modifier) {
+    Row(
+        modifier.background(bg, RoundedCornerShape(50)).padding(start = 8.dp, end = 12.dp, top = 5.dp, bottom = 5.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
+    ) {
+        Icon(icon, 20.dp)
+        T(text, 12, fg, FontWeight.ExtraBold)
+    }
+}
+
+@Composable
+private fun TodayCard(s: GameState, modifier: Modifier) {
     val d = s.day
-    Panel {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
         SectionTitle("Today")
-        Spacer(Modifier.height(6.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            StatTile("⚡", fmtMin(d.charged), "charged", Modifier.weight(1f), C.green)
-            StatTile("📱", fmtMin(d.screenOn), "phone on", Modifier.weight(1f))
-            StatTile("🚫", fmtMin(d.distract), "scrolling", Modifier.weight(1f), if (d.distract > 0) C.red else C.text)
-            StatTile("💥", d.slips.toString(), "slips", Modifier.weight(1f), if (d.slips > 0) C.red else C.text)
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            StatTile("bolt", fmtMin(d.charged), "charged", Modifier.weight(1f))
+            StatTile("lock", fmtMin(d.screenOn), "phone on", Modifier.weight(1f))
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            StatTile("shieldWarn", fmtMin(d.distract), "scrolling", Modifier.weight(1f), if (d.distract > 0) C.red else C.ink)
+            StatTile("flameOff", d.slips.toString(), "slips", Modifier.weight(1f), if (d.slips > 0) C.red else C.ink)
+        }
+        T("You said you usually spend about ${s.meta.baselineHours}h a day on your phone.", 12, C.faint)
+    }
+}
+
+@Composable
+private fun QuestsCard(s: GameState, onClaim: (QuestDef) -> Unit, onChest: () -> Unit, modifier: Modifier) {
+    val qs = Quests.forDay(s.day.id)
+    Card(modifier) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            T("Daily quests", 20, C.ink, FontWeight.Black, Modifier.weight(1f))
+            val done = qs.count { it.id in s.day.claimed }
+            T("$done/${qs.size}", 14, C.sub, FontWeight.Black)
         }
         Spacer(Modifier.height(8.dp))
-        T("You said you usually spend about ${s.meta.baselineHours}h a day on your phone.", 12, C.dim)
-    }
-}
-
-@Composable
-private fun QuestsCard(s: GameState, onClaim: (QuestDef) -> Unit, onChest: () -> Unit) {
-    val qs = Quests.forDay(s.day.id)
-    Panel {
-        SectionTitle("Daily quests")
-        Spacer(Modifier.height(6.dp))
         for (q in qs) {
             val prog = Quests.progress(q, s.day)
             val done = prog >= q.target
             val claimed = q.id in s.day.claimed
-            Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                T(q.emoji, 24)
-                Spacer(Modifier.size(10.dp))
+            Row(Modifier.fillMaxWidth().padding(vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(44.dp).background(if (claimed) C.greenTint else C.bgSoft, CircleShape), contentAlignment = Alignment.Center) {
+                    Icon(q.icon, 28.dp, grey = claimed, alpha = if (claimed) 0.6f else 1f)
+                }
+                Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
-                    T(q.title, 14, if (claimed) C.dim else C.text, FontWeight.Bold)
-                    Spacer(Modifier.height(4.dp))
+                    T(q.title, 14, if (claimed) C.faint else C.ink, FontWeight.Bold)
+                    Spacer(Modifier.height(5.dp))
                     Bar((prog / q.target).toFloat(), if (done) C.green else C.blue, height = 10.dp)
                 }
-                Spacer(Modifier.size(10.dp))
+                Spacer(Modifier.width(12.dp))
                 when {
-                    claimed -> T("✓", 20, C.green, FontWeight.ExtraBold)
-                    done -> Chunky("+${q.reward}💎", { onClaim(q) }, color = C.gold, dark = C.goldDk, size = 13)
-                    else -> T("+${q.reward}💎", 13, C.dim, FontWeight.Bold)
+                    claimed -> Glyph("check", 24.dp, C.green, width = 3f)
+                    done -> Chunky("+${q.reward}", { onClaim(q) }, color = C.blue, dark = C.blueDk, size = 13, icon = "gem", padV = 8.dp)
+                    else -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                        T("+${q.reward}", 13, C.faint, FontWeight.Black)
+                        Icon("gem", 16.dp, grey = true, alpha = 0.7f)
+                    }
                 }
             }
         }
@@ -314,34 +359,44 @@ private fun QuestsCard(s: GameState, onClaim: (QuestDef) -> Unit, onChest: () ->
         if (allClaimed) {
             val chestDone = Quests.CHEST_ID in s.day.claimed
             Spacer(Modifier.height(6.dp))
-            if (chestDone) T("🎁 Chest opened. Come back tomorrow!", 13, C.dim)
-            else Chunky("🎁 OPEN QUEST CHEST  +${Quests.CHEST_REWARD}💎", onChest, Modifier.fillMaxWidth(), C.purple, C.purpleDk, Color.White, size = 14)
+            if (chestDone) {
+                T("Chest opened. Come back tomorrow.", 13, C.sub)
+            } else {
+                Chunky("OPEN QUEST CHEST  +${Quests.CHEST_REWARD}", onChest, Modifier.fillMaxWidth(), C.purple, C.purpleDk, size = 14, icon = "chest")
+            }
         }
     }
 }
 
 @Composable
-private fun RulesCard() {
+private fun RulesCard(modifier: Modifier) {
     var open by remember { mutableStateOf(false) }
-    Panel(Modifier.clickable { open = !open }) {
+    Card(modifier, onClick = { open = !open }) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            T("How the Forge works", 16, C.text, FontWeight.ExtraBold, Modifier.weight(1f))
-            T(if (open) "▲" else "▼", 14, C.dim)
+            T("How charging works", 17, C.ink, FontWeight.Black, Modifier.weight(1f))
+            Glyph(if (open) "chevD" else "chevR", 22.dp, C.sub)
         }
-        if (open) {
-            Spacer(Modifier.height(8.dp))
-            val lines = listOf(
-                "🔒 Phone locked or off: +1 charge every minute",
-                "📱 Phone on but calm (home, lock screen, a whitelisted app): +0.5 a minute",
-                "🚫 A non-whitelisted app: −2 a minute. After 15 seconds your charge wipes to 0, and if you had little or none you drop at least −30 into debt",
-                "📦 45 charge = Basic pack. Every +30 upgrades it: Rare, Epic, Mythic",
-                "🌙 Sleep Shield: 10 PM until your first pick-up after 4 AM. Sleeping earns nothing. Phone on costs −2 a minute (−4 in non-whitelisted apps)",
-                "🔥 Your streak grows each hour with no slip",
-                "🛡️ Whitelist useful apps in the Gatekeeper tab",
-            )
-            for (l in lines) {
-                T(l, 13, C.dim, modifier = Modifier.padding(vertical = 3.dp))
+        AnimatedVisibility(open, enter = expandVertically(), exit = shrinkVertically()) {
+            Column(Modifier.padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Rule("lock", "Phone locked or off: +1 charge every minute")
+                Rule("star", "Phone on but calm (home, lock screen, an allowed app): +0.5 a minute")
+                Rule("shieldWarn", "A distracting app: -2 a minute. After 15 seconds your charge wipes to 0, and if you had little or none you drop at least -30 into debt")
+                Rule("pack", "45 charge is a Basic pack. Every +30 upgrades it: Rare, Epic, Mythic")
+                Rule("moon", "Sleep Shield, 10 PM until your first pick-up after 4 AM: sleeping earns nothing, phone on costs -2 a minute (-4 in distracting apps)")
+                Rule("flame", "Your streak grows each hour with no slip")
+                Rule("shield", "Allowed apps are checked automatically. Review them in the Apps tab")
             }
         }
     }
 }
+
+@Composable
+private fun Rule(icon: String, text: String) {
+    Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Icon(icon, 24.dp)
+        T(text, 13, C.sub, modifier = Modifier.weight(1f))
+    }
+}
+
+@Suppress("unused")
+private val keep: Dp = 0.dp

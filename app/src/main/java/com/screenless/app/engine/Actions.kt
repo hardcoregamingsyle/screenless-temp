@@ -4,7 +4,6 @@ import com.screenless.app.data.CardRec
 import com.screenless.app.data.Cards
 import com.screenless.app.data.GameState
 import com.screenless.app.data.Rarity
-import com.screenless.app.data.ScanRec
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -18,13 +17,13 @@ object Actions {
     const val MAX_FREEZES = 3
     const val MAX_GUARDS = 3
 
-    data class Hat(val id: String, val name: String, val emoji: String, val price: Int)
+    data class Hat(val id: String, val name: String, val price: Int)
 
     val HATS = listOf(
-        Hat("none", "No hat", "🚫", 0),
-        Hat("flower", "Flower", "🌸", 40),
-        Hat("shades", "Shades", "😎", 80),
-        Hat("crown", "Crown", "👑", 150),
+        Hat("none", "Bare", 0),
+        Hat("flower", "Daisy", 40),
+        Hat("shades", "Shades", 80),
+        Hat("crown", "Crown", 150),
     )
 
     fun completeOnboarding(s: GameState, baselineHours: Int): GameState =
@@ -120,23 +119,32 @@ object Actions {
         )
     }
 
-    fun allow(s: GameState, pkg: String, score: Int, now: Long = System.currentTimeMillis()): GameState =
+    /** The player pins an app as allowed. Beats the checker. */
+    fun allow(s: GameState, pkg: String, now: Long = System.currentTimeMillis()): GameState =
         s.copy(
-            meta = s.meta.copy(
-                allow = s.meta.allow + pkg,
-                scans = s.meta.scans + (pkg to ScanRec(true, score, now)),
-            ),
+            meta = s.meta.copy(allow = s.meta.allow + pkg, block = s.meta.block - pkg),
             day = s.day.copy(scans = s.day.scans + 1),
         )
 
-    fun deny(s: GameState, pkg: String, score: Int, now: Long = System.currentTimeMillis()): GameState =
+    /** The player pins an app as blocked. Beats the checker. */
+    fun block(s: GameState, pkg: String, now: Long = System.currentTimeMillis()): GameState =
         s.copy(
-            meta = s.meta.copy(scans = s.meta.scans + (pkg to ScanRec(false, score, now))),
+            meta = s.meta.copy(block = s.meta.block + pkg, allow = s.meta.allow - pkg),
             day = s.day.copy(scans = s.day.scans + 1),
         )
 
-    fun removeAllow(s: GameState, pkg: String): GameState =
-        s.copy(meta = s.meta.copy(allow = s.meta.allow - pkg))
+    /** Back to whatever the checker says. */
+    fun clearPin(s: GameState, pkg: String): GameState =
+        s.copy(meta = s.meta.copy(allow = s.meta.allow - pkg, block = s.meta.block - pkg))
+
+    fun signIn(s: GameState, acct: com.screenless.app.data.Account): GameState =
+        s.copy(meta = s.meta.copy(account = acct, guest = false))
+
+    fun setAvatar(s: GameState, i: Int): GameState = s.copy(meta = s.meta.copy(avatar = Math.floorMod(i, 12)))
+
+    fun signOut(s: GameState): GameState = s.copy(meta = s.meta.copy(account = null))
+
+    fun continueAsGuest(s: GameState): GameState = s.copy(meta = s.meta.copy(guest = true))
 
     fun clearToasts(s: GameState): GameState = if (s.toasts.isEmpty()) s else s.copy(toasts = emptyList())
 

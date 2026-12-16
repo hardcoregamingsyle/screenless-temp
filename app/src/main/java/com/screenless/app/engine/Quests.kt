@@ -6,7 +6,7 @@ import kotlin.random.Random
 data class QuestDef(
     val id: String,
     val title: String,
-    val emoji: String,
+    val icon: String,
     val target: Double,
     val reward: Int,
 )
@@ -16,12 +16,12 @@ object Quests {
     const val CHEST_REWARD = 10
 
     val POOL = listOf(
-        QuestDef("streak3", "Reach a 3-hour clean streak", "🔥", 3.0, 5),
-        QuestDef("rip1", "Rip a pack", "📦", 1.0, 4),
-        QuestDef("new3", "Pull 3 new cards", "🃏", 3.0, 5),
-        QuestDef("rare1", "Pull a Rare or better", "💠", 1.0, 5),
-        QuestDef("charge180", "Charge 180 minutes", "⚡", 180.0, 8),
-        QuestDef("scan1", "Scan an app with the Gatekeeper", "🛡️", 1.0, 3),
+        QuestDef("streak3", "Reach a 3-hour clean streak", "flame", 3.0, 5),
+        QuestDef("rip1", "Rip a pack", "pack", 1.0, 4),
+        QuestDef("new3", "Pull 3 new cards", "cards", 3.0, 5),
+        QuestDef("rare1", "Pull a Rare or better", "gem", 1.0, 5),
+        QuestDef("charge180", "Charge 180 minutes", "bolt", 180.0, 8),
+        QuestDef("scan1", "Review an app in the Apps tab", "shield", 1.0, 3),
     )
 
     fun forDay(dayId: Long): List<QuestDef> = POOL.shuffled(Random(dayId)).take(3)

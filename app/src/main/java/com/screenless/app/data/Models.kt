@@ -27,8 +27,17 @@ data class Meta(
     val cleanSince: Long = 0,
     val rewardedH: Int = 0,
     val bestStreakH: Int = 0,
+    /** Apps the player pinned as allowed, whatever the checker thinks. */
     val allow: Set<String> = emptySet(),
+    /** Apps the player pinned as blocked. */
+    val block: Set<String> = emptySet(),
+    /** The checker's verdict for every app on the phone. Filled in automatically. */
     val scans: Map<String, ScanRec> = emptyMap(),
+    val scanAt: Long = 0,
+    val account: Account? = null,
+    val guest: Boolean = false,
+    /** Which profile character (see ui.Avatar). Different from Moss, the mascot. */
+    val avatar: Int = 0,
     val hat: String = "none",
     val hats: Set<String> = setOf("none"),
     val notifyOn: Boolean = true,
@@ -42,10 +51,26 @@ data class Meta(
 )
 
 @Serializable
+data class Account(
+    val name: String,
+    val email: String,
+    /** "email" or "google" */
+    val provider: String,
+    val createdAt: Long = 0,
+)
+
+@Serializable
 data class ScanRec(
     val pass: Boolean,
     val score: Int,
     val at: Long,
+    /** engine.Kind name, e.g. BANKING */
+    val kind: String = "",
+    /** engine.Side name: ALLOW, UNSURE or BLOCK */
+    val side: String = "",
+    val label: String = "",
+    val why: String = "",
+    val ver: Int = 0,
 )
 
 /** The raw state machine of the phone as of [cursor]. */

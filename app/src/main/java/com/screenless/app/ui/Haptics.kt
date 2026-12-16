@@ -5,6 +5,8 @@ import android.os.Build
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
+import android.view.HapticFeedbackConstants
+import android.view.View
 import com.screenless.app.data.Rarity
 
 /**
@@ -37,6 +39,24 @@ object Haptics {
             }
         } catch (_: Exception) {
         }
+    }
+
+    /** The tiny tap under every button. Uses the phone's own tuned effect, so it feels native. */
+    fun tap(view: View) {
+        view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+    }
+
+    /** A crisp tick for scrubbing, counting and selection changes. */
+    fun detent(view: View) {
+        view.performHapticFeedback(if (Build.VERSION.SDK_INT >= 34) HapticFeedbackConstants.SEGMENT_FREQUENT_TICK else HapticFeedbackConstants.CLOCK_TICK)
+    }
+
+    fun confirm(view: View) {
+        view.performHapticFeedback(if (Build.VERSION.SDK_INT >= 30) HapticFeedbackConstants.CONFIRM else HapticFeedbackConstants.KEYBOARD_TAP)
+    }
+
+    fun reject(view: View) {
+        view.performHapticFeedback(if (Build.VERSION.SDK_INT >= 30) HapticFeedbackConstants.REJECT else HapticFeedbackConstants.LONG_PRESS)
     }
 
     /** One short pulse. [amp] 1..255. */

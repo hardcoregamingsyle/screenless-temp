@@ -9,7 +9,11 @@ import com.screenless.app.data.Meta
 import com.screenless.app.engine.Actions
 import com.screenless.app.engine.AppClass
 import com.screenless.app.engine.Engine
+import com.screenless.app.auth.Auth
+import com.screenless.app.engine.AppKnowledge
 import com.screenless.app.engine.Gatekeeper
+import com.screenless.app.engine.Kind as AppKind
+import com.screenless.app.engine.Side
 import com.screenless.app.engine.AppFacts
 import com.screenless.app.engine.League
 import com.screenless.app.engine.Packs
@@ -374,30 +378,134 @@ class EngineTest {
         assertEquals(1, a.count { it.you })
     }
 
-    // ---- gatekeeper ----
+    // ---- app checker ----
 
-    private fun facts(pkg: String, cat: Int = -1, comps: List<String> = emptyList(), libs: List<String> = emptyList(), installer: String? = "com.android.vending") =
-        AppFacts(pkg, pkg, cat, false, installer, comps, libs, emptyList(), 20.0)
+    private fun facts(
+        pkg: String,
+        label: String = pkg,
+        cat: Int = -1,
+        comps: List<String> = emptyList(),
+        libs: List<String> = emptyList(),
+        installer: String? = "com.android.vending",
+    ) = AppFacts(pkg, label, cat, false, installer, comps, libs, emptyList(), 20.0)
+
+    private fun sideOf(pkg: String, label: String = pkg, cat: Int = -1, comps: List<String> = emptyList(), libs: List<String> = emptyList()) =
+        Gatekeeper.evaluate(facts(pkg, label, cat, comps, libs)).side
 
     @Test
-    fun gatekeeperDeniesKnownTimeSinks() {
-        val v = Gatekeeper.evaluate(facts("com.instagram.android"))
-        assertFalse(v.pass)
-        assertTrue(v.hardFail)
+    fun knownTimeSinksAreBlocked() {
+        for (p in listOf("com.instagram.android", "com.zhiliaoapp.musically", "com.google.android.youtube", "com.snapchat.android", "com.netflix.mediaclient")) {
+            assertEquals(p, Side.BLOCK, sideOf(p))
+        }
+        assertFalse(Gatekeeper.evaluate(facts("com.instagram.android")).pass)
     }
 
     @Test
-    fun gatekeeperApprovesProductivityTools() {
-        val v = Gatekeeper.evaluate(facts("com.example.studynotes", Gatekeeper.CAT_PRODUCTIVITY))
+    fun musicAndBankingAppsAreAllowed() {
+        val allowed = listOf(
+            "com.spotify.music", "com.google.android.apps.youtube.music",
+            "com.snapwork.hdfc", "com.sbi.SBIFreedomPlus", "net.one97.paytm", "com.phonepe.app", "com.chase.sig.android",
+        )
+        for (p in allowed) assertEquals(p, Side.ALLOW, sideOf(p))
+    }
+
+    @Test
+    fun youtubeMusicIsAllowedEvenThoughYoutubeIsBlocked() {
+        assertEquals(AppKind.MUSIC, AppKnowledge.lookup("com.google.android.apps.youtube.music.foo"))
+        assertEquals(AppKind.VIDEO, AppKnowledge.lookup("com.google.android.youtube"))
+        assertEquals(Side.ALLOW, sideOf("com.google.android.apps.youtube.music"))
+        assertEquals(Side.BLOCK, sideOf("com.google.android.youtube"))
+    }
+
+    @Test
+    fun unknownBankingAppsAreAllowedByName() {
+        assertEquals(Side.ALLOW, sideOf("com.fancy.regionalbank.app", "Regional Bank"))
+        assertEquals(Side.ALLOW, sideOf("com.example.xyz", "Super UPI Wallet"))
+    }
+
+    @Test
+    fun aiAssistantsAreNotPunishedForHavingFeedScreens() {
+        assertEquals(Side.ALLOW, sideOf("com.anthropic.claude"))
+        assertEquals(Side.ALLOW, sideOf("com.openai.chatgpt"))
+        // An AI app we have never heard of, with feed-shaped and discover-shaped screens.
+        val screens = listOf("com.example.ui.FeedActivity", "com.example.ui.DiscoverFragment", "com.example.ui.ChatActivity")
+        assertEquals(Side.ALLOW, sideOf("com.example.assistant", "Claude", comps = screens))
+        assertEquals(Side.ALLOW, sideOf("com.example.assistant2", "ChatGPT", comps = screens))
+        assertEquals(Side.ALLOW, sideOf("com.example.assistant3", "Gemini", comps = screens))
+    }
+
+    @Test
+    fun messengersAreAllowed() {
+        assertEquals(Side.ALLOW, sideOf("com.whatsapp"))
+        assertEquals(Side.ALLOW, sideOf("org.telegram.messenger"))
+    }
+
+    @Test
+    fun browsersCommunitiesAndDeliveryAreLeftToThePlayer() {
+        assertEquals(Side.UNSURE, sideOf("com.android.chrome"))
+        assertEquals(Side.UNSURE, sideOf("com.discord"))
+        assertEquals(Side.UNSURE, sideOf("com.application.zomato"))
+    }
+
+    @Test
+    fun productivityToolsAreAllowed() {
+        val v = Gatekeeper.evaluate(facts("com.example.studynotes", cat = Gatekeeper.CAT_PRODUCTIVITY))
         assertTrue(v.pass)
     }
 
     @Test
-    fun gatekeeperDeniesAdLoadedGames() {
+    fun adLoadedGamesAreBlocked() {
         val v = Gatekeeper.evaluate(
-            facts("com.studio.runner", Gatekeeper.CAT_GAME, listOf("com.applovin.adview.AppLovinFullscreenActivity", "com.unity3d.ads.adunit.AdUnitActivity"), listOf("libunity.so")),
+            facts("com.studio.runner", cat = Gatekeeper.CAT_GAME, comps = listOf("com.applovin.adview.AppLovinFullscreenActivity", "com.unity3d.ads.adunit.AdUnitActivity"), libs = listOf("libunity.so")),
         )
+        assertEquals(Side.BLOCK, v.side)
         assertFalse(v.pass)
+    }
+
+    @Test
+    fun appsWithNoCluesAreUnsureNotBlocked() {
+        val v = Gatekeeper.evaluate(facts("com.zzz.qwerty", "Qwerty"))
+        assertEquals(Side.UNSURE, v.side)
+        assertEquals(AppKind.UNKNOWN, v.kind)
+    }
+
+    @Test
+    fun everyVerdictExplainsItself() {
+        for (p in listOf("com.instagram.android", "com.spotify.music", "com.zzz.qwerty", "com.android.chrome")) {
+            val v = Gatekeeper.evaluate(facts(p))
+            assertTrue(p, v.checks.isNotEmpty())
+            assertTrue(p, v.why.isNotBlank())
+        }
+    }
+
+    // ---- email accounts ----
+
+    @Test
+    fun emailValidation() {
+        assertTrue(Auth.validEmail("  Alex@Example.com "))
+        assertFalse(Auth.validEmail("alex@"))
+        assertFalse(Auth.validEmail("alex@example"))
+        assertFalse(Auth.validEmail("a b@example.com"))
+        assertFalse(Auth.validEmail("a@@example.com"))
+        assertEquals("alex@example.com", Auth.cleanEmail("  Alex@Example.com "))
+    }
+
+    @Test
+    fun passwordRules() {
+        assertNotNull(Auth.passwordProblem("short1"))
+        assertNotNull(Auth.passwordProblem("123456789"))
+        assertNotNull(Auth.passwordProblem("password1"))
+        assertEquals(null, Auth.passwordProblem("moss-eats-leaves"))
+    }
+
+    @Test
+    fun passwordHashIsSaltedAndChecks() {
+        val salt = ByteArray(16) { it.toByte() }
+        val other = ByteArray(16) { (it + 1).toByte() }
+        val h = Auth.makeHash("moss-eats-leaves", salt)
+        assertTrue(Auth.matches("moss-eats-leaves", Auth.makeSalt(salt), h))
+        assertFalse(Auth.matches("moss-eats-leaf", Auth.makeSalt(salt), h))
+        assertFalse(h == Auth.makeHash("moss-eats-leaves", other))
     }
 
     @Test

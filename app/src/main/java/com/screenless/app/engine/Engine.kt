@@ -370,7 +370,7 @@ private class Work(
         if (guards > 0) {
             guards -= 1
             guarded = true
-            toast("🛡️ Charge Guard soaked up the slip. Your charge is safe.")
+            toast("Charge Guard soaked up the slip. Your charge is safe.")
         } else {
             val before = charge
             // Wipe to zero, but never less than a -30 hit when you had little or no charge.
@@ -378,15 +378,15 @@ private class Work(
             lost = before - charge
             d.drain += lost
             val tierMsg = if (tierBefore >= 0) " Your ${Rules.TIER_NAMES[tierBefore]} pack is gone." else ""
-            toast("💥 Slip! Charge reset.$tierMsg")
+            toast("Slip! Charge reset.$tierMsg")
         }
 
         if (freezes > 0 && hours >= 1) {
             freezes -= 1
-            toast("❄️ Streak Freeze saved your ${hours}h streak.")
+            toast("Streak Freeze saved your ${hours}h streak.")
         } else {
             if (hours > bestH) bestH = hours
-            if (hours >= 1) toast("💔 Your ${hours}h streak ended.")
+            if (hours >= 1) toast("Your ${hours}h streak ended.")
             cleanSince = t
             rewardedH = 0
         }
@@ -402,7 +402,7 @@ private class Work(
                 rewardedH = m
                 val g = (Rules.milestoneGems(m) * perks.gemMult).roundToInt()
                 gems += g
-                toast("🔥 $m-hour streak! +$g 💎")
+                toast("$m-hour streak! +$g gems")
             }
         }
     }
@@ -426,7 +426,7 @@ private class Work(
         val msg: String
         if (rank <= League.PROMOTE && tier < League.TIERS.size - 1) {
             tier += 1
-            msg = "Finished #$rank. Promoted to ${League.TIERS[tier].name}! 🎉"
+            msg = "Finished #$rank. Promoted to ${League.TIERS[tier].name}!"
         } else if (rank > League.SIZE - League.DEMOTE && tier > 0) {
             tier -= 1
             msg = "Finished #$rank. Dropped to ${League.TIERS[tier].name}."
@@ -435,7 +435,7 @@ private class Work(
         }
         val g = League.rewardForRank(rank)
         if (g > 0) gems += g
-        toast("🏆 League week over. $msg" + if (g > 0) " +$g 💎" else "")
+        toast("League week over. $msg" + if (g > 0) " +$g gems" else "")
         league = LeagueState(tier = tier, weekId = newWeek, weekXp = 0.0, lastResult = msg)
         leagueXp = 0.0
     }

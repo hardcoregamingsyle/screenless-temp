@@ -18,7 +18,7 @@ import com.screenless.app.data.Store
 import com.screenless.app.engine.Rules
 import kotlin.math.roundToInt
 
-/** Tuft's voice: caring, a little dramatic. */
+/** Moss's voice: caring, a little dramatic. */
 object Notifier {
     const val CH_FORGE = "forge"
     const val CH_ALERT = "alerts"
@@ -26,11 +26,11 @@ object Notifier {
 
     fun createChannels(ctx: Context) {
         val nm = ctx.getSystemService(NotificationManager::class.java) ?: return
-        val forge = NotificationChannel(CH_FORGE, "Forge status", NotificationManager.IMPORTANCE_LOW).apply {
+        val forge = NotificationChannel(CH_FORGE, "Charge status", NotificationManager.IMPORTANCE_LOW).apply {
             description = "Quiet live status while Screenless watches your screen time"
             setShowBadge(false)
         }
-        val alerts = NotificationChannel(CH_ALERT, "Tuft alerts", NotificationManager.IMPORTANCE_HIGH).apply {
+        val alerts = NotificationChannel(CH_ALERT, "Moss alerts", NotificationManager.IMPORTANCE_HIGH).apply {
             description = "Packs ready, slips, streak milestones"
             enableVibration(true)
         }
@@ -51,20 +51,20 @@ object Notifier {
         val c = s.forge.charge
         val t = Rules.tierOf(c)
         val h = Rules.streakHours(s.meta.cleanSince, System.currentTimeMillis())
-        val streak = " · 🔥 ${h}h"
+        val streak = " · ${h}h streak"
         return when {
             !s.track.permitted -> "Turn on Usage Access so I can see your screen time"
-            s.track.shield -> "🌙 Sleep Shield on · nothing counts until your first pick-up after 4 AM$streak"
+            s.track.shield -> "Sleep Shield on · nothing counts until your first pick-up after 4 AM$streak"
             c < 0 -> "In debt ${c.roundToInt()} · lock your phone to earn it back$streak"
-            t >= 0 -> "⚡ ${c.roundToInt()} · ${Rules.TIER_NAMES[t]} pack ready$streak"
-            else -> "⚡ ${c.roundToInt()} / 45 to your next pack$streak"
+            t >= 0 -> "${c.roundToInt()} charge · ${Rules.TIER_NAMES[t]} pack ready$streak"
+            else -> "${c.roundToInt()} / 45 to your next pack$streak"
         }
     }
 
     fun forgeNotification(ctx: Context, s: GameState): Notification =
         NotificationCompat.Builder(ctx, CH_FORGE)
             .setSmallIcon(R.drawable.ic_stat_tuft)
-            .setContentTitle("Screenless is charging your Forge")
+            .setContentTitle("Screenless is charging your packs")
             .setContentText(statusText(s))
             .setStyle(NotificationCompat.BigTextStyle().bigText(statusText(s)))
             .setOngoing(true)
@@ -110,24 +110,24 @@ object Notifier {
     fun packReady(ctx: Context, tier: Int) {
         val name = Rules.TIER_NAMES[tier]
         val next = if (tier < 3) "Keep it locked and it upgrades to ${Rules.TIER_NAMES[tier + 1]} in 30 min." else "That's the best it gets. Rip it!"
-        val title = if (tier == 0) "📦 Your Basic pack is ready" else "⬆️ Pack upgraded to $name"
+        val title = if (tier == 0) "Your Basic pack is ready" else "Pack upgraded to $name"
         fire(ctx, "tier$tier", 10 + tier, title, next + " One slip and it's gone.", 5_000L)
     }
 
     fun slip(ctx: Context, lost: Double, guarded: Boolean) {
-        val text = if (guarded) "Your Charge Guard took the hit. Close the app, I'm watching 👀"
+        val text = if (guarded) "Your Charge Guard took the hit. Close the app, I'm watching."
         else "Charge reset (−${lost.roundToInt()}). Put the phone down and we start again."
-        fire(ctx, "slip", 20, "💥 Slip! Tuft saw that.", text, 30_000L)
+        fire(ctx, "slip", 20, "Slip! Moss saw that.", text, 30_000L)
     }
 
     fun streak(ctx: Context, hours: Int) {
-        fire(ctx, "streak$hours", 30, "🔥 $hours-hour streak!", "You've stayed clean for $hours hours. Don't blow it now.", 5_000L)
+        fire(ctx, "streak$hours", 30, "$hours-hour streak!", "You've stayed clean for $hours hours. Don't blow it now.", 5_000L)
     }
 
     fun shieldWarning(ctx: Context) {
         fire(
-            ctx, "shieldwarn", 40, "🌙 Sleep Shield starts at 10 PM",
-            "After 10, phone-on time costs −2/min (−4 in non-whitelisted apps) and sleeping earns nothing. Wind down!",
+            ctx, "shieldwarn", 40, "Sleep Shield starts at 10 PM",
+            "After 10, phone-on time costs −2/min (−4 in distracting apps) and sleeping earns nothing. Wind down!",
             20 * 3_600_000L,
         )
     }

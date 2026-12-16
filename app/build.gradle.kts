@@ -13,8 +13,26 @@ android {
         applicationId = "com.screenless.app"
         minSdk = 28
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.2.0"
+
+        // Google sign-in needs a "Web application" OAuth client ID from Google Cloud.
+        // Pass it with -PGOOGLE_WEB_CLIENT_ID=... or the GOOGLE_WEB_CLIENT_ID env var. Blank = sign-in explains what is missing.
+        val googleClient = (project.findProperty("GOOGLE_WEB_CLIENT_ID") as String?)
+            ?: System.getenv("GOOGLE_WEB_CLIENT_ID") ?: ""
+        buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"" + googleClient.trim() + "\"")
+    }
+
+    signingConfigs {
+        // A fixed debug key, committed on purpose. Every build then has the same SHA-1,
+        // which Google sign-in needs. It is a debug key: it signs nothing but test builds.
+        getByName("debug") {
+            storeFile = file("debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+            storeType = "pkcs12"
+        }
     }
 
     buildTypes {
@@ -58,6 +76,10 @@ dependencies {
     implementation("androidx.work:work-runtime-ktx:2.9.1")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
+
+    implementation("androidx.credentials:credentials:1.3.0")
+    implementation("androidx.credentials:credentials-play-services-auth:1.3.0")
+    implementation("com.google.android.libraries.identity.googleid:googleid:1.1.1")
 
     testImplementation("junit:junit:4.13.2")
 }
