@@ -51,6 +51,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalView
@@ -321,7 +322,7 @@ fun Confetti(trigger: Int, modifier: Modifier = Modifier, colors: List<Color> = 
             val rot = p[2] + p[3] * t
             val col = colors[p[4].toInt()].copy(alpha = al)
             val s = p[5] * density / 2.4f
-            androidx.compose.ui.graphics.drawscope.rotate(rot, Offset(x, y)) {
+            rotate(rot, Offset(x, y)) {
                 drawRoundRect(col, Offset(x - s, y - s * 0.55f), Size(s * 2f, s * 1.1f), CornerRadius(s * 0.25f))
             }
         }
