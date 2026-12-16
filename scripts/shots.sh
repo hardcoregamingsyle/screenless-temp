@@ -23,13 +23,25 @@ shot() {
   adb logcat -d | grep -E "AndroidRuntime|FATAL EXCEPTION|com\.screenless" | tail -n 80 > "$OUT/log_$name.txt" || true
 }
 
+snap() { adb exec-out screencap -p > "$OUT/$1.png"; }
+tap() { adb shell input tap "$1" "$2"; sleep "$3"; }
+
 shot onboard 6
+tap 540 2240 2; snap onboard_how
+tap 540 2240 2; snap onboard_baseline
+tap 540 2240 2; snap onboard_perms
 shot auth 6
+tap 540 1855 2; snap auth_error
 shot home 7
+shot debt 6
+shot night 6
 shot cards 6
+tap 198 1215 2; snap cards_sheet
 shot apps 14
+tap 540 1170 2; snap apps_sheet
 shot league 6
 shot you 6
+tap 153 290 2; snap you_avatars
 
 # The pack ceremony: show the pack, hold it to rip, then flip the first card.
 shot pack 6

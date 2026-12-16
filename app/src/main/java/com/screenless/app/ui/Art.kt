@@ -73,8 +73,13 @@ internal fun DrawScope.drawLayers(
     }
 }
 
+private val DEFAULT_SLOTS = mapOf(
+    "main" to Color(0xFF3D9BFF), "mainDk" to Color(0xFF1F78DB), "mainLt" to Color(0xFFA8D4FF),
+    "glyph" to Color.White, "glyph2" to Color(0xFF1E2A35),
+)
+
 private fun slotResolver(slots: Map<String, Color>): (String) -> Color = { c ->
-    slots[c] ?: if (c.startsWith("#")) Art.hex(c) else Color.Magenta
+    slots[c] ?: DEFAULT_SLOTS[c] ?: if (c.startsWith("#")) Art.hex(c) else Color.Magenta
 }
 
 /** A full-colour illustrated icon from the design set. */

@@ -19,9 +19,9 @@ import java.time.ZoneId
  * `--es shot <name>`. It never runs for a normal launch.
  */
 object DemoSeed {
-    val SHOTS = mapOf("home" to 0, "cards" to 1, "apps" to 2, "league" to 3, "you" to 4)
+    val SHOTS = mapOf("home" to 0, "debt" to 0, "night" to 0, "cards" to 1, "apps" to 2, "league" to 3, "you" to 4)
 
-    fun state(now: Long, onboarded: Boolean = true, charge: Double = 82.0): GameState {
+    fun state(now: Long, onboarded: Boolean = true, charge: Double = 82.0, shield: Boolean = false): GameState {
         val zone = ZoneId.systemDefault()
         val dayId = Engine.dayId(now, zone)
         val owned = HashMap<String, CardRec>()
@@ -53,7 +53,7 @@ object DemoSeed {
                 createdAt = now - 9 * 86_400_000L,
                 totalSlips = 4,
             ),
-            track = Track(permitted = true, cursor = now, lastEventTs = now),
+            track = Track(permitted = true, cursor = now, lastEventTs = now, shield = shield),
             forge = Forge(charge = charge, totalPacks = 11),
             day = Day(
                 id = dayId, charged = 212.0, screenOn = 64.0, distract = 9.0, drain = 18.0,

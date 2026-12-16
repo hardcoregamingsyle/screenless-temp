@@ -99,7 +99,8 @@ class MainActivity : ComponentActivity() {
         val shot = shotName(this)
         if (shot != null) {
             val now = System.currentTimeMillis()
-            Store.update { DemoSeed.state(now, onboarded = shot != "onboard" && shot != "auth", charge = if (shot == "pack") 112.0 else 82.0) }
+            val charge = when (shot) { "pack" -> 112.0; "debt" -> -40.0; "night" -> 18.0; else -> 82.0 }
+            Store.update { DemoSeed.state(now, onboarded = shot != "onboard" && shot != "auth", charge = charge, shield = shot == "night") }
         }
         setContent { ScreenlessTheme { Root(shot) } }
     }

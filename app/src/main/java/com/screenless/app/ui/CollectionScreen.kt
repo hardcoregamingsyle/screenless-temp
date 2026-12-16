@@ -99,7 +99,7 @@ fun CollectionScreen(s: GameState, onCraft: (String) -> Unit) {
                                 CardFace(d, Modifier.fillMaxWidth(), finish = rec?.bestFinish ?: 0, serial = rec?.bestSerial ?: 0)
                                 if ((rec?.count ?: 0) > 1) {
                                     Box(
-                                        Modifier.align(Alignment.BottomEnd).padding(5.dp).background(C.ink, RoundedCornerShape(50)).padding(horizontal = 7.dp, vertical = 2.dp),
+                                        Modifier.align(Alignment.TopEnd).padding(7.dp).background(C.ink, RoundedCornerShape(50)).padding(horizontal = 7.dp, vertical = 2.dp),
                                     ) { T("x${rec?.count}", 11, Color.White, FontWeight.Black) }
                                 }
                             } else {

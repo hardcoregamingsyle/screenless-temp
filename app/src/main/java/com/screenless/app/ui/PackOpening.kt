@@ -330,7 +330,7 @@ private fun RevealStage(result: PackResult, onFinish: () -> Unit) {
             }
             Spacer(Modifier.height(18.dp))
             if (flipped) {
-                if (pull.isNew) Pill("NEW CARD", C.green) else Pill("Duplicate  +${pull.shards} shards", C.bgSoft, C.sub)
+                if (pull.isNew) Pill("NEW CARD", C.green) else Pill("Duplicate  +${pull.shards} ${if (pull.shards == 1) "shard" else "shards"}", C.bgSoft, C.sub)
                 Spacer(Modifier.height(6.dp))
                 T(def.name, 22, C.ink, FontWeight.Black, align = TextAlign.Center)
                 T(def.flavor, 13, C.sub, align = TextAlign.Center, modifier = Modifier.padding(horizontal = 12.dp))
@@ -377,7 +377,7 @@ private fun SummaryStage(result: PackResult, onDone: () -> Unit) {
                             Column(Modifier.weight(1f).padding(4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                                 CardFace(Cards.byId.getValue(pull.cardId), Modifier.fillMaxWidth(), finish = pull.finish, serial = pull.serial, isNew = pull.isNew)
                                 Spacer(Modifier.height(4.dp))
-                                if (!pull.isNew) T("+${pull.shards} shards", 11, C.sub, FontWeight.Bold)
+                                if (!pull.isNew) T("+${pull.shards} ${if (pull.shards == 1) "shard" else "shards"}", 11, C.sub, FontWeight.Bold)
                             }
                         }
                         repeat(3 - row.size) { Spacer(Modifier.weight(1f).padding(4.dp)) }

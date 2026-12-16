@@ -168,7 +168,7 @@ private fun TierTrack(charge: Double, modifier: Modifier = Modifier) {
     val frac = if (debt) abs(charge) / 120.0 else charge / Rules.MAX_CHARGE
     val tier = Rules.tierOf(charge)
     val fillColor = if (debt) C.red else if (tier < 0) C.green else tierColor(tier)
-    Column(modifier) {
+    Column(modifier.padding(horizontal = 20.dp)) {
         BoxWithConstraints(Modifier.fillMaxWidth().height(40.dp)) {
             val w = maxWidth
             Bar(frac.toFloat(), fillColor, Modifier.align(Alignment.CenterStart), height = 18.dp)
