@@ -16,6 +16,10 @@ jobs:
           java-version: 17
 
       - uses: android-actions/setup-android@v3
+        with:
+          # The action's default list includes the retired "tools" package,
+          # which makes sdkmanager exit 1. Name the packages we need instead.
+          packages: "platform-tools platforms;android-35 build-tools;35.0.0"
 
       - uses: gradle/actions/setup-gradle@v4
         with:
