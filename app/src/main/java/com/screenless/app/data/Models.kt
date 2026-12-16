@@ -1,0 +1,136 @@
+package com.screenless.app.data
+
+import kotlinx.serialization.Serializable
+
+/** Everything the app remembers. One JSON file, written by [Store]. */
+@Serializable
+data class GameState(
+    val meta: Meta = Meta(),
+    val track: Track = Track(),
+    val forge: Forge = Forge(),
+    val day: Day = Day(),
+    val history: List<DayRec> = emptyList(),
+    val col: Col = Col(),
+    val league: LeagueState = LeagueState(),
+    val toasts: List<String> = emptyList(),
+)
+
+@Serializable
+data class Meta(
+    val onboarded: Boolean = false,
+    val baselineHours: Int = 4,
+    val gems: Int = 10,
+    val xp: Double = 0.0,
+    val streakFreezes: Int = 0,
+    val guards: Int = 0,
+    /** Epoch ms when the current clean streak began. Streak hours = (now - cleanSince) / 1h. */
+    val cleanSince: Long = 0,
+    val rewardedH: Int = 0,
+    val bestStreakH: Int = 0,
+    val allow: Set<String> = emptySet(),
+    val scans: Map<String, ScanRec> = emptyMap(),
+    val hat: String = "none",
+    val hats: Set<String> = setOf("none"),
+    val notifyOn: Boolean = true,
+    /** Last known longitude from coarse location. Only used to sanity-check the phone's timezone. */
+    val lon: Double? = null,
+    val lonAt: Long = 0,
+    val createdAt: Long = 0,
+    /** notification key -> last time it fired (ms). Keeps pings from spamming. */
+    val notified: Map<String, Long> = emptyMap(),
+    val totalSlips: Int = 0,
+)
+
+@Serializable
+data class ScanRec(
+    val pass: Boolean,
+    val score: Int,
+    val at: Long,
+)
+
+/** The raw state machine of the phone as of [cursor]. */
+@Serializable
+data class Track(
+    val permitted: Boolean = false,
+    val cursor: Long = 0,
+    val lastEventTs: Long = 0,
+    val lastKeys: Set<String> = emptySet(),
+    val screenOn: Boolean = true,
+    val keyguard: Boolean = false,
+    val resumed: Set<String> = emptySet(),
+    /** Sleep Shield: starts 10 PM, ends at the first phone-on at/after 4 AM. */
+    val shield: Boolean = false,
+    /** Minutes of distracting use in the current "episode". */
+    val burstMin: Double = 0.0,
+    val quietMin: Double = 0.0,
+    /** True once the 15-second slip has fired for this episode. */
+    val penalized: Boolean = false,
+    val lastSyncAt: Long = 0,
+)
+
+@Serializable
+data class Forge(
+    /** Charge in minutes. Can be negative (debt). */
+    val charge: Double = 0.0,
+    val notifiedTier: Int = -1,
+    val packsSinceEpic: Int = 0,
+    val packsSinceMythic: Int = 0,
+    val totalPacks: Int = 0,
+    val lastSlipAt: Long = 0,
+    val lastSlipLost: Double = 0.0,
+    val lastSlipGuarded: Boolean = false,
+)
+
+@Serializable
+data class Day(
+    val id: Long = 0,
+    val charged: Double = 0.0,
+    val screenOn: Double = 0.0,
+    val distract: Double = 0.0,
+    val drain: Double = 0.0,
+    val nightScreen: Double = 0.0,
+    val slips: Int = 0,
+    val bestStreakH: Int = 0,
+    val packs: Int = 0,
+    val newCards: Int = 0,
+    val rareFinds: Int = 0,
+    val scans: Int = 0,
+    val claimed: Set<String> = emptySet(),
+    val perApp: Map<String, Double> = emptyMap(),
+)
+
+@Serializable
+data class DayRec(
+    val id: Long,
+    val charged: Double,
+    val screenOn: Double,
+    val distract: Double,
+    val slips: Int,
+    val drain: Double,
+    val top: Map<String, Double> = emptyMap(),
+)
+
+@Serializable
+data class Col(
+    val cards: Map<String, CardRec> = emptyMap(),
+    val shards: Int = 0,
+    val totalPulled: Int = 0,
+)
+
+@Serializable
+data class CardRec(
+    val count: Int = 0,
+    /** Lowest serial number you own for this card. 0 = no serial (Common or crafted). */
+    val bestSerial: Int = 0,
+    /** 0 Standard, 1 Foil, 2 Holo */
+    val bestFinish: Int = 0,
+    val first: Long = 0,
+)
+
+@Serializable
+data class LeagueState(
+    val tier: Int = 0,
+    val weekId: Long = 0,
+    val weekXp: Double = 0.0,
+    val lastResult: String = "",
+)
