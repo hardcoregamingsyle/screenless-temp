@@ -1,6 +1,7 @@
 package com.screenless.app.engine
 
-enum class Side { ALLOW, UNSURE, BLOCK }
+/** Every app is one or the other. There is no "maybe": the checker always makes the call. */
+enum class Side { ALLOW, BLOCK }
 
 /** What an app is for. The side decides whether it charges you up (calm) or drains you. */
 enum class Kind(val label: String, val side: Side, val blurb: String) {
@@ -14,13 +15,15 @@ enum class Kind(val label: String, val side: Side, val blurb: String) {
     HEALTH("Health", Side.ALLOW, "Looks after you."),
     TOOLS("Phone tools", Side.ALLOW, "Camera, files, clock and friends."),
 
-    BROWSER("Browser", Side.UNSURE, "Can open anything, so only you know."),
-    SHOPPING("Shopping & food", Side.UNSURE, "Useful once, a time sink if you browse."),
-    INVEST("Trading & crypto", Side.UNSURE, "Checking prices all day is a habit."),
-    COMMUNITY("Communities", Side.UNSURE, "Chat that can swallow an evening."),
-    NEWS("News", Side.UNSURE, "Headlines never end."),
-    UNKNOWN("Unknown", Side.UNSURE, "Not enough clues to tell."),
+    BROWSER("Browser", Side.ALLOW, "A way to look things up. Block it if it is your weak spot."),
+    FOOD("Food & groceries", Side.ALLOW, "Order it, then put the phone down."),
+    PLAIN("Everyday app", Side.ALLOW, "No ads, feeds or game engine found. Looks like a plain tool."),
 
+    SHOPPING("Shopping", Side.BLOCK, "Endless browsing, built to make you buy."),
+    INVEST("Trading & crypto", Side.BLOCK, "Checking prices all day is a habit."),
+    COMMUNITY("Communities", Side.BLOCK, "Chat that can swallow an evening."),
+    NEWS("News", Side.BLOCK, "Headlines never end."),
+    HOOKY("Built to hook you", Side.BLOCK, "Ads and in-app purchases, with nothing saying it is a tool."),
     SOCIAL("Social feed", Side.BLOCK, "Built around an endless scroll."),
     SHORTS("Short videos", Side.BLOCK, "One more swipe, forever."),
     VIDEO("Video streaming", Side.BLOCK, "Autoplays the next thing."),
@@ -134,7 +137,8 @@ object AppKnowledge {
             "com.google.android.apps.chromecast.app", "com.android.camera", "com.android.camera2",
             "com.google.android.GoogleCamera", "com.sec.android.app.camera", "com.google.android.calculator",
             "com.android.calculator2", "com.sec.android.app.popupcalculator", "org.zwanoo.android.speedtest",
-            "com.google.android.apps.wellbeing", "com.mi.android.globalFileexplorer", "com.sec.android.app.clockpackage")
+            "com.google.android.apps.wellbeing", "com.mi.android.globalFileexplorer", "com.sec.android.app.clockpackage",
+            "com.sec.android.app.samsungapps")
 
         k(Kind.BROWSER,
             "com.android.chrome", "org.mozilla.firefox", "org.mozilla.fenix", "com.brave.browser",
@@ -145,10 +149,14 @@ object AppKnowledge {
         k(Kind.SHOPPING,
             "com.amazon.mShop.android.shopping", "in.amazon.mShop.android.shopping", "com.flipkart.android",
             "com.myntra.android", "com.meesho.supply", "com.ebay.mobile", "com.walmart.android", "com.target.ui",
-            "com.einnovation.temu", "com.zzkko", "com.alibaba.aliexpresshd", "com.application.zomato",
-            "in.swiggy.android", "com.ubercab.eats", "com.dd.doordash", "com.grubhub.android",
-            "com.bigbasket.mobileapp", "com.grofers.customerapp", "com.zeptoconsumerapp", "com.nykaa",
-            "com.ril.ajio", "com.olx.southasia", "com.etsy.android", "com.sec.android.app.samsungapps")
+            "com.einnovation.temu", "com.zzkko", "com.alibaba.aliexpresshd", "com.nykaa",
+            "com.ril.ajio", "com.olx.southasia", "com.etsy.android")
+
+        // Errands: you open them to get one thing done.
+        k(Kind.FOOD,
+            "com.application.zomato", "in.swiggy.android", "com.ubercab.eats", "com.dd.doordash",
+            "com.grubhub.android", "com.bigbasket.mobileapp", "com.grofers.customerapp", "com.zeptoconsumerapp",
+            "com.dominos", "com.mcdonalds", "com.starbucks", "com.instacart")
 
         k(Kind.INVEST,
             "com.zerodha.kite3", "com.nextbillion.groww", "com.upstox", "in.upstox", "com.robinhood.android",

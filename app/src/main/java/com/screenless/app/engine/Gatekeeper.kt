@@ -1,6 +1,7 @@
 package com.screenless.app.engine
 
 import android.content.Context
+import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import java.io.File
@@ -18,6 +19,16 @@ data class AppFacts(
     val nativeLibs: List<String>,
     val permissions: List<String>,
     val apkMb: Double,
+    /** The app's own screen titles, as a person would read them ("Transfer money"). */
+    val screens: List<String> = emptyList(),
+    /** Packages found inside the app's compiled code. Only filled when [codeRead] is true. */
+    val sdks: Set<String> = emptySet(),
+    /** True when the app offers a media player the lock screen can control (Spotify, podcast apps). */
+    val mediaService: Boolean = false,
+    /** How many sound files are packed inside the app. Games ship lots. */
+    val rawAudio: Int = 0,
+    /** True when the second, deeper read of the app's code was done. */
+    val codeRead: Boolean = false,
 )
 
 /** One line of evidence. [delta] is positive when it points to "tool", negative when it points to "time sink". */
@@ -25,11 +36,14 @@ data class Check(val title: String, val detail: String, val delta: Int)
 
 data class Verdict(
     val kind: Kind,
+    /** Always ALLOW or BLOCK. */
     val side: Side,
     val score: Int,
     val checks: List<Check>,
     /** True when the app was matched by name in the built-in list rather than guessed. */
     val recognised: Boolean,
+    /** False for a close call: the checker still picked a side, but a deeper read is worth doing. */
+    val sure: Boolean = true,
 ) {
     val pass: Boolean get() = side == Side.ALLOW
     val headline: String get() = kind.label
@@ -38,19 +52,22 @@ data class Verdict(
 }
 
 /**
- * The app checker. It runs entirely on the phone and uploads nothing.
+ * The app checker. It runs entirely on the phone and uploads nothing. Every app ends up ALLOW or BLOCK.
  *
  * 1. Apps we know by name are decided straight away (see [AppKnowledge]).
- * 2. Everything else is read: its declared category, the words in its name, its screens, its game engine.
- *    Each clue votes for a kind of app. The kind with the most votes wins, but only when it wins clearly;
- *    a close call is marked UNSURE so the player decides.
+ * 2. Everything else is read: its declared category, the words in its name and screen titles, its permissions,
+ *    its game engine. Each clue votes for a kind of app, and the kind with the most votes wins when it wins clearly.
+ * 3. A close call, or an app with almost no clues, gets a deeper read: the checker opens the app's own code
+ *    and lists the kits it is built from (game engines, ad networks, banking security, maps, video players).
+ * 4. If it is still too close to call, the side with the stronger evidence wins. A tie goes to ALLOW, because
+ *    wrongly blocking a tool wipes a player's charge, while wrongly allowing an app only costs them a little.
  *
  * Chat screens and "Discover" tabs are not penalised on their own. Almost every modern app has a feed-shaped screen,
  * so only reels/shorts screens count, and only weakly.
  */
 object Gatekeeper {
     /** Bump when the rules change so every app is checked again. */
-    const val VERSION = 2
+    const val VERSION = 3
 
     const val CAT_GAME = 0
     const val CAT_AUDIO = 1
@@ -91,8 +108,10 @@ object Gatekeeper {
         Kw(Kind.MAPS, 4, M.TOK, "Helps you get around", "maps", "map", "metro", "cab", "ride", "rides", "bus", "train", "trains", "uber", "ola"),
 
         Kw(Kind.BROWSER, 5, M.SUB, "It's a web browser", "browser"),
-        Kw(Kind.SHOPPING, 4, M.SUB, "Shopping or food delivery", "shopping", "grocer", "coupon", "cashback", "restaurant", "delivery"),
-        Kw(Kind.SHOPPING, 3, M.TOK, "Shopping or food delivery", "shop", "store", "mart", "bazaar", "fashion", "deals", "food", "pizza"),
+        Kw(Kind.FOOD, 4, M.SUB, "Food or grocery delivery", "restaurant", "delivery", "grocer"),
+        Kw(Kind.FOOD, 3, M.TOK, "Food or grocery delivery", "food", "pizza", "dine", "kitchen"),
+        Kw(Kind.SHOPPING, 4, M.SUB, "A shopping app", "shopping", "coupon", "cashback"),
+        Kw(Kind.SHOPPING, 3, M.TOK, "A shopping app", "shop", "store", "mart", "bazaar", "fashion", "deals"),
         Kw(Kind.INVEST, 5, M.SUB, "Trading or crypto", "stock", "trading", "crypto", "invest", "mutualfund", "broker", "forex", "bitcoin"),
         Kw(Kind.INVEST, 4, M.TOK, "Trading or crypto", "coin", "trade", "demat"),
         Kw(Kind.COMMUNITY, 4, M.SUB, "Community chat", "community", "forum", "discord"),
@@ -108,6 +127,36 @@ object Gatekeeper {
         Kw(Kind.DATING, 7, M.SUB, "Dating", "dating", "tinder", "matchmak"),
         Kw(Kind.ADULT, 10, M.SUB, "Adult content", "porn", "xxx", "nsfw", "hentai", "onlyfans", "erotic"),
     )
+
+    /** Words that appear in an app's own screen titles and class names. Matched whole-word. */
+    private val SCREEN_WORDS = listOf(
+        Kw(Kind.BANKING, 3, M.TOK, "Has screens for moving money", "transfer", "beneficiary", "beneficiaries", "ifsc", "passbook", "cheque", "billpay", "neft", "imps", "statement", "statements"),
+        Kw(Kind.GAME, 3, M.TOK, "Has game screens", "leaderboard", "leaderboards", "achievements", "lobby", "gacha", "battlepass", "skins"),
+        Kw(Kind.WORK, 3, M.TOK, "Has screens for documents", "invoice", "invoices", "spreadsheet", "pdf", "documents", "scanner"),
+        Kw(Kind.MAPS, 3, M.TOK, "Has screens for getting around", "navigation", "directions", "route", "routes", "pnr", "timetable"),
+        Kw(Kind.LEARN, 3, M.TOK, "Has study screens", "lesson", "lessons", "quiz", "flashcards", "homework"),
+        Kw(Kind.HEALTH, 3, M.TOK, "Has health screens", "workout", "workouts", "calories", "steps", "medication", "prescription"),
+        Kw(Kind.MUSIC, 3, M.TOK, "Has music screens", "lyrics", "podcast", "podcasts", "album", "albums"),
+    )
+
+    /** Kits that give away what an app is. Matched against the packages found inside its code. */
+    private class Sig(val kind: Kind, val pts: Int, val why: String, vararg val pkgs: String)
+
+    private val SDK_SIGS = listOf(
+        Sig(Kind.GAME, 3, "Built on a game engine", "com.unity3d.player", "org.cocos2dx", "com.badlogic.gdx", "org.godotengine", "com.epicgames", "org.libsdl"),
+        Sig(Kind.GAME, 3, "Uses Google Play Games or a game back end", "com.google.android.gms.games", "com.playfab", "com.gameanalytics"),
+        Sig(Kind.BANKING, 5, "Has a UPI payments library", "org.npci"),
+        Sig(Kind.BANKING, 4, "Has bank software inside", "com.backbase", "com.temenos", "com.finastra", "com.fiserv", "com.jackhenry", "com.plaid", "com.yodlee", "com.konylabs"),
+        Sig(Kind.BANKING, 3, "Has bank-grade security inside", "com.scottyab.rootbeer", "com.guardsquare", "com.promon", "com.appdome", "com.arxan", "com.zimperium", "com.whitecryption", "com.cardinalcommerce", "com.threatmetrix"),
+        Sig(Kind.MAPS, 3, "Has its own map", "com.mapbox", "org.osmdroid", "com.here.sdk", "com.tomtom", "org.maplibre"),
+        Sig(Kind.HEALTH, 3, "Reads health data", "androidx.health", "com.google.android.gms.fitness", "com.samsung.android.sdk.healthdata"),
+        Sig(Kind.TOOLS, 3, "Scans codes or documents", "com.journeyapps.barcodescanner", "com.google.zxing", "com.google.mlkit.vision.barcode", "com.google.mlkit.vision.documentscanner"),
+        Sig(Kind.WORK, 3, "Opens or edits documents", "org.apache.poi", "com.itextpdf", "com.shockwave.pdfium", "com.github.barteksc.pdfviewer", "io.noties.markwon", "org.commonmark"),
+        Sig(Kind.AI, 3, "Talks to an AI model", "com.aallam.openai", "com.google.ai.client.generativeai", "com.openai", "com.anthropic"),
+        Sig(Kind.VIDEO, 2, "Streams live or on-demand video", "com.google.android.exoplayer2.source.hls", "androidx.media3.exoplayer.hls", "com.google.android.exoplayer2.source.dash", "androidx.media3.exoplayer.dash"),
+    )
+
+    private val VIDEO_PLAYERS = listOf("com.google.android.exoplayer2", "androidx.media3.exoplayer")
 
     private val AD_SDKS = listOf(
         "com.google.android.gms.ads", "com.facebook.ads", "com.unity3d.ads", "com.applovin", "com.ironsource",
@@ -130,7 +179,7 @@ object Gatekeeper {
         val why = HashMap<Kind, MutableList<Check>>()
         fun add(k: Kind, n: Int, title: String, detail: String) {
             pts[k] = (pts[k] ?: 0) + n
-            why.getOrPut(k) { ArrayList() }.add(Check(title, detail, if (k.side == Side.BLOCK) -n else if (k.side == Side.ALLOW) n else 0))
+            why.getOrPut(k) { ArrayList() }.add(Check(title, detail, if (k.side == Side.BLOCK) -n else n))
         }
     }
 
@@ -139,12 +188,8 @@ object Gatekeeper {
         val name = f.label.ifBlank { f.pkg }
 
         known(f.pkg)?.let { k ->
-            val d = when (k.side) { Side.ALLOW -> 10; Side.BLOCK -> -10; Side.UNSURE -> 0 }
-            val title = when (k.side) {
-                Side.ALLOW -> "Recognised and allowed"
-                Side.BLOCK -> "Recognised time sink"
-                Side.UNSURE -> "Recognised, your call"
-            }
+            val d = if (k.side == Side.ALLOW) 10 else -10
+            val title = if (k.side == Side.ALLOW) "Recognised and allowed" else "Recognised time sink"
             return Verdict(k, k.side, d, listOf(Check(title, "$name is a well-known ${k.label.lowercase()} app. ${k.blurb}", d)), true)
         }
 
@@ -176,21 +221,64 @@ object Gatekeeper {
             CAT_IMAGE -> v.add(Kind.TOOLS, 1, "Declared category: Photos", "Photo apps are neutral on their own.")
         }
 
-        // Only reels/shorts screens count. Plain "feed", "discover" or chat screens appear in nearly every app.
-        val screenWords = f.components.flatMap { words(it.substringAfterLast('.')) }.toSet()
+        // Screens: class names plus the titles a person would read. Only reels/shorts count against an app.
+        // Plain "feed", "discover" or chat screens appear in nearly every app.
+        val screenWords = (f.components.flatMap { words(it.substringAfterLast('.')) } + f.screens.flatMap { words(it) }).toSet()
         if ("reels" in screenWords || "reel" in screenWords || "shorts" in screenWords) {
             v.add(Kind.SHORTS, 3, "Reels or Shorts screens", "Has screens built for swiping through short videos.")
         }
         if ("stories" in screenWords && "feed" in screenWords) {
             v.add(Kind.SOCIAL, 2, "Stories and feed screens", "Has both a stories bar and a feed.")
         }
+        for (kw in SCREEN_WORDS) {
+            val hit = kw.words.firstOrNull { it in screenWords }
+            if (hit != null) v.add(kw.kind, kw.pts, kw.why, "${kw.why} (\"$hit\").")
+        }
+
+        // Permissions the app asks for.
+        val perms = f.permissions.map { it.substringAfterLast('.') }.toSet()
+        val billing = "BILLING" in perms
+        if ("READ_SMS" in perms || "RECEIVE_SMS" in perms) {
+            v.add(Kind.BANKING, 2, "Reads text messages", "Reads texts, like the one-time codes banks send.")
+        }
+        if ("ACTIVITY_RECOGNITION" in perms || "BODY_SENSORS" in perms || f.permissions.any { it.startsWith("android.permission.health.") }) {
+            v.add(Kind.HEALTH, 3, "Reads steps or health data", "Asks to read your steps or health data.")
+        }
+        if ("READ_CALENDAR" in perms || "WRITE_CALENDAR" in perms) {
+            v.add(Kind.WORK, 2, "Works with your calendar", "Reads or writes your calendar.")
+        }
+        if ("MANAGE_EXTERNAL_STORAGE" in perms) {
+            v.add(Kind.TOOLS, 3, "Manages your files", "Asks for full access to your files, like a file manager.")
+        }
+        if ("FOREGROUND_SERVICE_MEDIA_PLAYBACK" in perms) {
+            v.add(Kind.MUSIC, 2, "Plays audio in the background", "Keeps playing when the screen is off.")
+        }
+        if (f.mediaService) {
+            v.add(Kind.MUSIC, 4, "Has a media player service", "The lock screen can control its player, like a music or podcast app.")
+        }
 
         val lib = f.nativeLibs.firstOrNull { l -> GAME_LIBS.any { l.lowercase().contains(it) } }
         if (lib != null) v.add(Kind.GAME, 3, "Game engine inside", "Ships a game engine (${lib.removeSuffix(".so")}).")
+        if (f.rawAudio >= 12) v.add(Kind.GAME, 2, "Packed with sound effects", "Ships ${f.rawAudio} sound files, which is what games do.")
+        if (f.apkMb >= 120.0 && billing) v.add(Kind.GAME, 2, "Huge download with purchases", "A very large app that also sells in-app purchases.")
 
-        val ads = AD_SDKS.count { p -> f.components.any { it.startsWith(p) } }
-        if (ads >= 2 && ((v.pts[Kind.GAME] ?: 0) > 0)) {
-            v.add(Kind.GAME, 2, "Ad networks", "Several ad networks fuel the play loop.")
+        // Ads. Counted from the screens that show them and, once the code is read, from the kits inside.
+        fun inside(p: String) = f.sdks.any { it == p || it.startsWith("$p.") }
+        val ads = AD_SDKS.count { p -> f.components.any { it.startsWith(p) } || inside(p) }
+        if (ads >= 2 && (v.pts[Kind.GAME] ?: 0) > 0) v.add(Kind.GAME, 2, "Ad networks", "Several ad networks fuel the play loop.")
+        if (ads >= 1) v.add(Kind.HOOKY, 1, "Shows ads", "Loads ${if (ads == 1) "an ad network" else "$ads ad networks"}.")
+        if (ads >= 3) v.add(Kind.HOOKY, 1, "Heavy on ads", "Loads $ads different ad networks.")
+        if (billing) v.add(Kind.HOOKY, 1, "Sells in-app purchases", "Asks for Google Play billing.")
+
+        // The deeper read: kits found in the app's own code.
+        if (f.codeRead) {
+            for (s in SDK_SIGS) {
+                val hit = s.pkgs.firstOrNull { inside(it) }
+                if (hit != null) v.add(s.kind, s.pts, s.why, "${s.why} ($hit).")
+            }
+            if (ads >= 1 && VIDEO_PLAYERS.any { inside(it) }) {
+                v.add(Kind.HOOKY, 2, "Plays video and shows ads", "Has a video player and loads ads, the recipe for autoplay feeds.")
+            }
         }
 
         if (f.isSystem && v.pts.isEmpty()) {
@@ -199,42 +287,67 @@ object Gatekeeper {
 
         val ranked = v.pts.entries.sortedByDescending { it.value }
         val top = ranked.firstOrNull()
-        val checks = ArrayList<Check>()
-
-        if (top == null || top.value < 3) {
-            checks.add(Check("Not enough clues", "Nothing in this app clearly says tool or time sink. You decide.", 0))
-            if (f.installer == null && !f.isSystem) checks.add(Check("Source", "Not installed from a known store.", 0))
-            return Verdict(Kind.UNKNOWN, Side.UNSURE, 0, checks, false)
-        }
+        if (top == null || top.value < 3) return settle(f, v, ranked)
 
         val winner = top.key
-        val rival = ranked.firstOrNull { (k, _) ->
-            k != winner && winner.side != Side.UNSURE && k.side != Side.UNSURE && k.side != winner.side
-        }
+        val rival = ranked.firstOrNull { it.key.side != winner.side }
+        if (rival != null && rival.value >= top.value - 1) return settle(f, v, ranked)
+
         val allowPts = ranked.filter { it.key.side == Side.ALLOW }.maxOfOrNull { it.value } ?: 0
         val blockPts = ranked.filter { it.key.side == Side.BLOCK }.maxOfOrNull { it.value } ?: 0
-        val score = allowPts - blockPts
-
+        val checks = ArrayList<Check>()
         v.why[winner]?.let { checks.addAll(it) }
         rival?.let { r -> v.why[r.key]?.let { checks.addAll(it) } }
-
-        if (rival != null && rival.value >= top.value - 1) {
-            checks.add(0, Check("Mixed signals", "Some clues say tool, others say time sink. You decide.", 0))
-            return Verdict(Kind.UNKNOWN, Side.UNSURE, score, checks, false)
-        }
-        if (winner.side == Side.ALLOW && ads >= 3 && top.value < 6) {
-            checks.add(0, Check("Heavy on ads", "Looks like a tool, but it loads $ads ad networks. You decide.", -1))
-            return Verdict(winner, Side.UNSURE, score, checks, false)
-        }
-        if (f.installer != null && f.installer in TRUSTED_STORES) {
-            checks.add(Check("Source", "Installed from a trusted store.", 0))
-        }
-        return Verdict(winner, winner.side, score, checks, false)
+        if (f.installer != null && f.installer in TRUSTED_STORES) checks.add(Check("Source", "Installed from a trusted store.", 0))
+        return Verdict(winner, winner.side, allowPts - blockPts, checks, false)
     }
 
-    /** Reads the app off the phone. */
+    /**
+     * The tie-break for close calls and for apps with almost no clues. It always picks a side.
+     * A time sink must have clearly stronger evidence than a tool to be blocked; a tie is allowed.
+     */
+    private fun settle(f: AppFacts, v: Votes, ranked: List<Map.Entry<Kind, Int>>): Verdict {
+        val bestBlock = ranked.firstOrNull { it.key.side == Side.BLOCK }
+        val bestAllow = ranked.firstOrNull { it.key.side == Side.ALLOW }
+        val b = bestBlock?.value ?: 0
+        val a = bestAllow?.value ?: 0
+        val block = b >= 2 && b > a
+        val kind = if (block) bestBlock!!.key else bestAllow?.key ?: Kind.PLAIN
+        val reading = if (f.codeRead) "its files and code" else "its name, settings and screens"
+
+        val checks = ArrayList<Check>()
+        when {
+            block -> checks.add(Check("Best guess", "Reading $reading, the signs of a time sink are stronger than the signs of a tool. Counted as distracting. Tap Allow if you need it.", -1))
+            a == 0 && b == 0 -> checks.add(Check("No red flags", "Reading $reading found no ads, game engine, feeds or autoplay. Treated as a plain tool.", 1))
+            a == 0 -> checks.add(Check("Best guess", "Reading $reading found only weak signs of a time sink, not enough to block it. Allowed. Tap Block if it eats your time.", 1))
+            else -> checks.add(Check("Best guess", "Reading $reading, the clues point both ways and the tool side is at least as strong. Allowed. Tap Block if it eats your time.", 1))
+        }
+        val first = if (block) bestBlock else bestAllow
+        val second = if (block) bestAllow else bestBlock
+        first?.let { v.why[it.key]?.let { c -> checks.addAll(c) } }
+        second?.let { v.why[it.key]?.let { c -> checks.addAll(c) } }
+        if (f.installer == null && !f.isSystem) checks.add(Check("Source", "Not installed from a known store.", 0))
+        return Verdict(kind, if (block) Side.BLOCK else Side.ALLOW, a - b, checks, false, sure = false)
+    }
+
+    /**
+     * Checks one app on the phone. A light read first; a close call or a no-clue app then gets the deeper read
+     * of its code. Used by the automatic scan and by the Apps screen so they always agree.
+     */
+    fun check(ctx: Context, pkg: String, label: String): Verdict {
+        val light = inspect(ctx, pkg, deep = false)
+            ?: AppFacts(pkg, label, -1, false, null, emptyList(), emptyList(), emptyList(), 0.0)
+        val first = evaluate(light.copy(label = label))
+        if (first.sure) return first
+        val deep = inspect(ctx, pkg, deep = true) ?: return first
+        return evaluate(deep.copy(label = label))
+    }
+
+    private const val MAX_DEX_BYTES = 40L * 1024 * 1024
+
+    /** Reads the app off the phone. With [deep] it also reads the app's compiled code. */
     @Suppress("DEPRECATION")
-    fun inspect(ctx: Context, pkg: String): AppFacts? {
+    fun inspect(ctx: Context, pkg: String, deep: Boolean = false): AppFacts? {
         val pm = ctx.packageManager
         val flags = PackageManager.GET_ACTIVITIES or PackageManager.GET_SERVICES or
             PackageManager.GET_RECEIVERS or PackageManager.GET_PROVIDERS or PackageManager.GET_PERMISSIONS
@@ -248,13 +361,25 @@ object Gatekeeper {
             return null
         }
         val ai = pi.applicationInfo ?: return null
+        val appLabel = pm.getApplicationLabel(ai).toString()
         val comps = ArrayList<String>()
-        pi.activities?.forEach { comps.add(it.name) }
+        val screens = LinkedHashSet<String>()
+        pi.activities?.forEach { a ->
+            comps.add(a.name)
+            try {
+                val t = a.loadLabel(pm).toString()
+                if (t.isNotBlank() && t != appLabel) screens.add(t)
+            } catch (_: Exception) {
+            }
+        }
         pi.services?.forEach { comps.add(it.name) }
         pi.receivers?.forEach { comps.add(it.name) }
         pi.providers?.forEach { comps.add(it.name) }
 
         val libs = ArrayList<String>()
+        val sdks = HashSet<String>()
+        var audio = 0
+        var codeRead = false
         val paths = ArrayList<String>()
         ai.sourceDir?.let { paths.add(it) }
         ai.splitSourceDirs?.let { paths.addAll(it) }
@@ -265,8 +390,21 @@ object Gatekeeper {
                 ZipFile(p).use { z ->
                     val en = z.entries()
                     while (en.hasMoreElements()) {
-                        val n = en.nextElement().name
-                        if (n.startsWith("lib/") && n.endsWith(".so")) libs.add(n.substringAfterLast('/'))
+                        val e = en.nextElement()
+                        val n = e.name
+                        if (n.startsWith("lib/") && n.endsWith(".so")) {
+                            libs.add(n.substringAfterLast('/'))
+                        } else if ((n.startsWith("res/") || n.startsWith("assets/")) &&
+                            (n.endsWith(".ogg") || n.endsWith(".wav") || n.endsWith(".mp3") || n.endsWith(".m4a") || n.endsWith(".opus"))
+                        ) {
+                            audio++
+                        } else if (deep && n.startsWith("classes") && n.endsWith(".dex") && !n.contains('/') && e.size in 1..MAX_DEX_BYTES) {
+                            val found = DexReader.packages(z.getInputStream(e).use { it.readBytes() })
+                            if (found.isNotEmpty()) {
+                                sdks.addAll(found)
+                                codeRead = true
+                            }
+                        }
                     }
                 }
             } catch (_: Exception) {
@@ -278,10 +416,15 @@ object Gatekeeper {
         } catch (_: Exception) {
             null
         }
+        val media = try {
+            pm.queryIntentServices(Intent("android.media.browse.MediaBrowserService").setPackage(pkg), 0).isNotEmpty()
+        } catch (_: Exception) {
+            false
+        }
         val cat = if (android.os.Build.VERSION.SDK_INT >= 26) ai.category else -1
         return AppFacts(
             pkg = pkg,
-            label = pm.getApplicationLabel(ai).toString(),
+            label = appLabel,
             category = cat,
             isSystem = (ai.flags and ApplicationInfo.FLAG_SYSTEM) != 0,
             installer = installer,
@@ -289,6 +432,11 @@ object Gatekeeper {
             nativeLibs = libs.distinct(),
             permissions = pi.requestedPermissions?.toList() ?: emptyList(),
             apkMb = bytes / 1_048_576.0,
+            screens = screens.toList(),
+            sdks = sdks,
+            mediaService = media,
+            rawAudio = audio,
+            codeRead = codeRead,
         )
     }
 }

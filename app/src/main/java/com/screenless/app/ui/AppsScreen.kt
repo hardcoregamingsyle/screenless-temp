@@ -97,8 +97,8 @@ private fun toRow(a: AppClassifier.Launchable, s: GameState): AppRow {
     val side: Side
     val why: String
     if (rec != null && rec.kind.isNotEmpty()) {
-        kind = runCatching { Kind.valueOf(rec.kind) }.getOrDefault(Kind.UNKNOWN)
-        side = runCatching { Side.valueOf(rec.side) }.getOrDefault(Side.UNSURE)
+        kind = runCatching { Kind.valueOf(rec.kind) }.getOrDefault(Kind.PLAIN)
+        side = runCatching { Side.valueOf(rec.side) }.getOrDefault(Side.BLOCK)
         why = rec.why
     } else {
         val v = Gatekeeper.evaluate(AppFacts(a.pkg, a.label, -1, false, null, emptyList(), emptyList(), emptyList(), 0.0))
@@ -130,7 +130,6 @@ fun AppsScreen(
     var open by remember { mutableStateOf(false) }
 
     val allowed = rows.filter { it.effective == Side.ALLOW }
-    val unsure = rows.filter { it.effective == Side.UNSURE }
     val blocked = rows.filter { it.effective == Side.BLOCK }
 
     Box(Modifier.fillMaxSize()) {
@@ -166,12 +165,11 @@ fun AppsScreen(
 
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Tally("Allowed", allowed.size, C.green, C.greenTint, Modifier.weight(1f))
-                Tally("Not sure", unsure.size, C.goldDk, C.goldTint, Modifier.weight(1f))
                 Tally("Blocked", blocked.size, C.red, C.redTint, Modifier.weight(1f))
             }
 
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                for ((i, n) in listOf("All", "Allowed", "Not sure", "Blocked").withIndex()) {
+                for ((i, n) in listOf("All", "Allowed", "Blocked").withIndex()) {
                     val on = filter == i
                     Box(
                         Modifier
@@ -182,8 +180,7 @@ fun AppsScreen(
                 }
             }
 
-            if (filter == 0 || filter == 2) Group("Needs your call", unsure, C.goldDk, "These count as distracting until you decide.") { shown = it; open = true }
-            if (filter == 0 || filter == 3) Group("Blocked", blocked, C.red, null) { shown = it; open = true }
+            if (filter == 0 || filter == 2) Group("Blocked", blocked, C.red, "These drain your charge. Tap one to allow it.") { shown = it; open = true }
             if (filter == 0 || filter == 1) Group("Allowed", allowed, C.greenDk, null) { shown = it; open = true }
 
             Card(pad = 14.dp) {
@@ -251,7 +248,6 @@ private fun SideBadge(side: Side) {
     val (txt, fg, bg) = when (side) {
         Side.ALLOW -> Triple("Allowed", C.greenDk, C.greenTint)
         Side.BLOCK -> Triple("Blocked", C.redDk, C.redTint)
-        Side.UNSURE -> Triple("Not sure", C.goldDk, C.goldTint)
     }
     Box(Modifier.background(bg, RoundedCornerShape(50)).padding(horizontal = 10.dp, vertical = 5.dp)) {
         T(txt, 12, fg, FontWeight.ExtraBold)
@@ -261,11 +257,10 @@ private fun SideBadge(side: Side) {
 @Composable
 private fun AppDetail(r: AppRow, onAllow: () -> Unit, onBlock: () -> Unit, onClear: () -> Unit) {
     val ctx = LocalContext.current
-    // Read the app's own files again so the reasons are fresh. Falls back to the saved reason.
+    // Read the app's own files again, deeper if it was a close call, so the reasons are fresh.
     val checks by produceState<List<Check>>(emptyList(), r.pkg) {
         value = withContext(Dispatchers.IO) {
-            val f = Gatekeeper.inspect(ctx, r.pkg)
-            if (f != null) Gatekeeper.evaluate(f.copy(label = r.label)).checks else emptyList()
+            Gatekeeper.check(ctx, r.pkg, r.label).checks
         }
     }
     AppIcon(r.pkg, r.label, 72.dp)
@@ -296,9 +291,10 @@ private fun AppDetail(r: AppRow, onAllow: () -> Unit, onBlock: () -> Unit, onCle
         }
     }
     Spacer(Modifier.height(14.dp))
-    if (r.pinned != Side.ALLOW) Chunky("ALLOW THIS APP", onAllow, Modifier.fillMaxWidth(), C.green, C.greenDk)
-    if (r.pinned != Side.BLOCK) {
-        Spacer(Modifier.height(4.dp))
+    // One button: the opposite of what the app counts as right now.
+    if (r.effective == Side.BLOCK) {
+        Chunky("ALLOW THIS APP", onAllow, Modifier.fillMaxWidth(), C.green, C.greenDk)
+    } else {
         Chunky("BLOCK THIS APP", onBlock, Modifier.fillMaxWidth(), C.red, C.redDk)
     }
     if (r.pinned != null) {

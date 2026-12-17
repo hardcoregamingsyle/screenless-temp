@@ -3,7 +3,6 @@ package com.screenless.app.track
 import android.content.Context
 import com.screenless.app.data.ScanRec
 import com.screenless.app.data.Store
-import com.screenless.app.engine.AppFacts
 import com.screenless.app.engine.Gatekeeper
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -61,9 +60,8 @@ object AutoScan {
         var done = 0
         _progress.value = 0 to todo.size
         for (a in todo) {
-            val facts = Gatekeeper.inspect(app, a.pkg)
-                ?: AppFacts(a.pkg, a.label, -1, false, null, emptyList(), emptyList(), emptyList(), 0.0)
-            val v = Gatekeeper.evaluate(facts.copy(label = a.label))
+            // A light read first. Close calls and no-clue apps get a deeper read of the app's own code.
+            val v = Gatekeeper.check(app, a.pkg, a.label)
             fresh[a.pkg] = ScanRec(
                 pass = v.pass, score = v.score, at = now, kind = v.kind.name, side = v.side.name,
                 label = a.label, why = v.why, ver = Gatekeeper.VERSION,

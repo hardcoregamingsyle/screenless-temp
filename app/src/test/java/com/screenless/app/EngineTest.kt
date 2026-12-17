@@ -387,7 +387,15 @@ class EngineTest {
         comps: List<String> = emptyList(),
         libs: List<String> = emptyList(),
         installer: String? = "com.android.vending",
-    ) = AppFacts(pkg, label, cat, false, installer, comps, libs, emptyList(), 20.0)
+        perms: List<String> = emptyList(),
+        screens: List<String> = emptyList(),
+        sdks: Set<String> = emptySet(),
+        media: Boolean = false,
+        mb: Double = 20.0,
+    ) = AppFacts(
+        pkg, label, cat, false, installer, comps, libs, perms, mb,
+        screens = screens, sdks = sdks, mediaService = media, codeRead = sdks.isNotEmpty(),
+    )
 
     private fun sideOf(pkg: String, label: String = pkg, cat: Int = -1, comps: List<String> = emptyList(), libs: List<String> = emptyList()) =
         Gatekeeper.evaluate(facts(pkg, label, cat, comps, libs)).side
@@ -441,10 +449,21 @@ class EngineTest {
     }
 
     @Test
-    fun browsersCommunitiesAndDeliveryAreLeftToThePlayer() {
-        assertEquals(Side.UNSURE, sideOf("com.android.chrome"))
-        assertEquals(Side.UNSURE, sideOf("com.discord"))
-        assertEquals(Side.UNSURE, sideOf("com.application.zomato"))
+    fun noAppIsEverLeftUndecided() {
+        // The checker has two answers only. This guards against a "maybe" creeping back in.
+        assertEquals(setOf(Side.ALLOW, Side.BLOCK), Side.values().toSet())
+        assertEquals(setOf(Side.ALLOW, Side.BLOCK), AppKind.values().map { it.side }.toSet())
+    }
+
+    @Test
+    fun browsersAndErrandAppsAreAllowedAndFeedsAreBlocked() {
+        assertEquals(Side.ALLOW, sideOf("com.android.chrome"))
+        assertEquals(Side.ALLOW, sideOf("com.application.zomato"))
+        assertEquals(Side.ALLOW, sideOf("in.swiggy.android"))
+        assertEquals(Side.BLOCK, sideOf("com.discord"))
+        assertEquals(Side.BLOCK, sideOf("com.amazon.mShop.android.shopping"))
+        assertEquals(Side.BLOCK, sideOf("com.zerodha.kite3"))
+        assertEquals(Side.BLOCK, sideOf("com.nis.app"))
     }
 
     @Test
@@ -463,10 +482,90 @@ class EngineTest {
     }
 
     @Test
-    fun appsWithNoCluesAreUnsureNotBlocked() {
+    fun appsWithNoCluesAreAllowedAsPlainTools() {
         val v = Gatekeeper.evaluate(facts("com.zzz.qwerty", "Qwerty"))
-        assertEquals(Side.UNSURE, v.side)
-        assertEquals(AppKind.UNKNOWN, v.kind)
+        assertEquals(Side.ALLOW, v.side)
+        assertEquals(AppKind.PLAIN, v.kind)
+        assertFalse(v.sure)
+    }
+
+    @Test
+    fun anAdAndPurchaseLoadedAppWithNoToolCluesIsBlocked() {
+        val ads = listOf("com.applovin.adview.X", "com.ironsource.sdk.Y", "com.chartboost.sdk.Z")
+        val v = Gatekeeper.evaluate(facts("com.zzz.fun", "Fun Thing", comps = ads, perms = listOf("com.android.vending.BILLING")))
+        assertEquals(Side.BLOCK, v.side)
+        assertEquals(AppKind.HOOKY, v.kind)
+    }
+
+    @Test
+    fun aToolWithAdsIsNotBlockedBecauseOfThem() {
+        val ads = listOf("com.applovin.adview.X", "com.ironsource.sdk.Y", "com.chartboost.sdk.Z")
+        val v = Gatekeeper.evaluate(facts("com.zzz.pdfthing", "PDF Scanner", comps = ads, perms = listOf("com.android.vending.BILLING")))
+        assertEquals(Side.ALLOW, v.side)
+    }
+
+    @Test
+    fun aCloseCallStillPicksASideAndSaysItWasAGuess() {
+        // "quiz" says learning (5), "arcade" says game (6): too close, so the stronger evidence wins.
+        val v = Gatekeeper.evaluate(facts("com.zz.quizarcade", "Quiz Arcade"))
+        assertEquals(Side.BLOCK, v.side)
+        assertFalse(v.sure)
+        assertEquals("Best guess", v.checks.first().title)
+    }
+
+    @Test
+    fun readingTheCodeRecognisesAnUnknownBank() {
+        val sdks = setOf("org.npci.upi.security.services", "com.example.ui")
+        val v = Gatekeeper.evaluate(facts("com.zz.app", "Zz", sdks = sdks))
+        assertEquals(Side.ALLOW, v.side)
+        assertEquals(AppKind.BANKING, v.kind)
+    }
+
+    @Test
+    fun readingTheCodeRecognisesAnUnknownGame() {
+        val sdks = setOf("com.unity3d.player", "com.unity3d.ads.adunit", "com.applovin.sdk")
+        val v = Gatekeeper.evaluate(facts("com.zz.app", "Zz", sdks = sdks, perms = listOf("com.android.vending.BILLING")))
+        assertEquals(Side.BLOCK, v.side)
+        assertEquals(AppKind.GAME, v.kind)
+    }
+
+    @Test
+    fun screenTitlesAndMediaPlayersAreClues() {
+        val bank = Gatekeeper.evaluate(facts("com.zz.a", "Zz", screens = listOf("Transfer money", "Beneficiaries")))
+        assertEquals(AppKind.BANKING, bank.kind)
+        val player = Gatekeeper.evaluate(facts("com.zz.b", "Zy", media = true))
+        assertEquals(AppKind.MUSIC, player.kind)
+        assertEquals(Side.ALLOW, player.side)
+    }
+
+    @Test
+    fun dexReaderListsThePackagesInsideTheCode() {
+        // A tiny hand-made classes.dex with two classes, laid out the way the real format does it.
+        val names = listOf("Lcom/unity3d/player/UnityPlayer;", "Lorg/npci/upi/Lib;")
+        val head = 112
+        val strIds = head
+        val typeIds = strIds + names.size * 4
+        var dataOff = typeIds + names.size * 4
+        val body = java.io.ByteArrayOutputStream()
+        val offs = ArrayList<Int>()
+        for (n in names) {
+            offs.add(dataOff + body.size())
+            body.write(n.length)             // length (short enough for one byte)
+            body.write(n.toByteArray())
+            body.write(0)
+        }
+        val dex = ByteArray(dataOff + body.size())
+        fun put(o: Int, v: Int) { for (i in 0..3) dex[o + i] = ((v shr (8 * i)) and 0xFF).toByte() }
+        "dex\n035\u0000".toByteArray().copyInto(dex)
+        put(56, names.size); put(60, strIds)
+        put(64, names.size); put(68, typeIds)
+        for (i in names.indices) { put(strIds + i * 4, offs[i]); put(typeIds + i * 4, i) }
+        body.toByteArray().copyInto(dex, dataOff)
+        val found = com.screenless.app.engine.DexReader.packages(dex)
+        assertEquals(setOf("com.unity3d.player", "org.npci.upi"), found)
+        assertTrue(com.screenless.app.engine.DexReader.has(found, "com.unity3d"))
+        assertFalse(com.screenless.app.engine.DexReader.has(found, "com.unity"))
+        assertTrue(com.screenless.app.engine.DexReader.packages(ByteArray(10)).isEmpty())
     }
 
     @Test

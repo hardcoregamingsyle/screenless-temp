@@ -250,8 +250,6 @@ private fun Root(shot: String?) {
         },
     )
 
-    val unsure = s.meta.scans.count { (pkg, rec) -> rec.side == "UNSURE" && pkg !in s.meta.allow && pkg !in s.meta.block }
-
     BackHandler(enabled = authOpen) { authOpen = false }
 
     Box(Modifier.fillMaxSize().background(C.bg)) {
@@ -261,10 +259,8 @@ private fun Root(shot: String?) {
                     0 -> HomeScreen(
                         s = s,
                         hasUsage = usageOk,
-                        unsureApps = unsure,
                         onRip = onRip,
                         onOpenUsage = { openUsageSettings(ctx) },
-                        onOpenApps = { tab = 2 },
                         onOpenProfile = { tab = 4 },
                         onClaimQuest = { q: QuestDef ->
                             Store.update { Actions.claimQuest(it, q) }

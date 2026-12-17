@@ -66,7 +66,7 @@ data class ScanRec(
     val at: Long,
     /** engine.Kind name, e.g. BANKING */
     val kind: String = "",
-    /** engine.Side name: ALLOW, UNSURE or BLOCK */
+    /** engine.Side name: ALLOW or BLOCK (older saves may still say UNSURE until the next scan) */
     val side: String = "",
     val label: String = "",
     val why: String = "",

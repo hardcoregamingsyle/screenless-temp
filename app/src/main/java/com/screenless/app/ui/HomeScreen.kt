@@ -54,10 +54,8 @@ import kotlin.math.roundToInt
 fun HomeScreen(
     s: GameState,
     hasUsage: Boolean,
-    unsureApps: Int,
     onRip: () -> Unit,
     onOpenUsage: () -> Unit,
-    onOpenApps: () -> Unit,
     onOpenProfile: () -> Unit,
     onClaimQuest: (QuestDef) -> Unit,
     onClaimChest: () -> Unit,
@@ -83,18 +81,6 @@ fun HomeScreen(
                 }
                 Spacer(Modifier.height(12.dp))
                 Chunky("OPEN SETTINGS", onOpenUsage, Modifier.fillMaxWidth(), C.gold, C.goldDk, C.ink)
-            }
-        }
-        if (unsureApps > 0) {
-            Card(Modifier.appear(1), color = C.blueTint, border = C.blue.copy(alpha = 0.4f), edge = C.blue.copy(alpha = 0.5f), pad = 12.dp, onClick = onOpenApps) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Icon("shieldWarn", 36.dp)
-                    Column(Modifier.weight(1f)) {
-                        T("$unsureApps ${if (unsureApps == 1) "app needs" else "apps need"} your call", 15, C.ink, FontWeight.Black)
-                        T("The checker couldn't tell. Until you decide, they count as distracting.", 12, C.sub)
-                    }
-                    Glyph("chevR", 22.dp, C.blueDk)
-                }
             }
         }
         Hero(s, now, Modifier.appear(2))
