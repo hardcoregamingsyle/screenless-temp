@@ -35,6 +35,8 @@ tap 540 1855 2; snap auth_error
 shot home 7
 shot debt 6
 shot night 6
+shot back 8
+shot journal 6
 shot cards 6
 tap 198 1215 2; snap cards_sheet
 shot apps 14

@@ -1,8 +1,10 @@
 package com.screenless.app
 
+import com.screenless.app.data.Adventure
 import com.screenless.app.data.CardRec
 import com.screenless.app.data.Cards
 import com.screenless.app.data.Day
+import com.screenless.app.data.Find
 import com.screenless.app.data.Forge
 import com.screenless.app.data.GameState
 import com.screenless.app.data.Meta
@@ -17,6 +19,7 @@ import com.screenless.app.engine.Side
 import com.screenless.app.engine.AppFacts
 import com.screenless.app.engine.League
 import com.screenless.app.engine.Packs
+import com.screenless.app.engine.Quests
 import com.screenless.app.engine.Rules
 import com.screenless.app.engine.TrackEvent
 import com.screenless.app.engine.TrackEvent.Kind
@@ -40,7 +43,7 @@ class EngineTest {
 
     private val classify: (String) -> AppClass = { p ->
         when (p) {
-            own -> AppClass.SYSTEM
+            own -> AppClass.SELF
             phone -> AppClass.CORE
             else -> AppClass.DISTRACTING
         }
@@ -81,10 +84,8 @@ class EngineTest {
     fun phoneOnButCalmChargesHalfSpeed() {
         val start = t(10, 9)
         val s0 = fresh(start)
-        // screen on, unlocked, only our own app open for an hour
-        val ev = listOf(
-            ev(start, Kind.SCREEN_ON), ev(start, Kind.KEYGUARD_HIDDEN), ev(start, Kind.RESUMED, own),
-        )
+        // screen on, unlocked, sitting on the home screen for an hour
+        val ev = listOf(ev(start, Kind.SCREEN_ON), ev(start, Kind.KEYGUARD_HIDDEN))
         val s = run(s0, ev, t(10, 10))
         assertEquals(30.0, s.forge.charge, 0.01)
     }
@@ -193,7 +194,7 @@ class EngineTest {
     fun shieldEndsAtFirstPickUpAfterFourAm() {
         val start = t(10, 21)
         val pick = t(11, 6, 30)
-        val ev = listOf(ev(pick, Kind.SCREEN_ON), ev(pick, Kind.KEYGUARD_HIDDEN), ev(pick, Kind.RESUMED, own))
+        val ev = listOf(ev(pick, Kind.SCREEN_ON), ev(pick, Kind.KEYGUARD_HIDDEN), ev(pick, Kind.RESUMED, phone))
         val s = run(fresh(start), ev, t(11, 7, 30))
         assertFalse(s.track.shield)
         // 60 (21-22) + 60 min of calm phone-on at 0.5/min = 90
@@ -287,6 +288,185 @@ class EngineTest {
         // Honest case: phone says Sydney and the user really is in Sydney.
         val ok = Zones.resolve(151.2, sydney, t(10, 12))
         assertEquals(sydney, ok)
+    }
+
+    // ---- while the phone is locked ----
+
+    private fun unlock(ts: Long) = listOf(ev(ts, Kind.SCREEN_ON), ev(ts, Kind.KEYGUARD_HIDDEN))
+
+    /** 20 seconds in Instagram, then the phone is locked again. */
+    private fun slipAndLock(start: Long): List<TrackEvent> {
+        val end = start + 20_000L
+        return listOf(
+            ev(start, Kind.SCREEN_ON), ev(start, Kind.KEYGUARD_HIDDEN), ev(start, Kind.RESUMED, insta),
+            ev(end, Kind.PAUSED, insta), ev(end, Kind.SCREEN_OFF), ev(end, Kind.KEYGUARD_SHOWN),
+        )
+    }
+
+    @Test
+    fun staringAtScreenlessEarnsNothing() {
+        val start = t(10, 9)
+        val ev = listOf(ev(start, Kind.SCREEN_ON), ev(start, Kind.KEYGUARD_HIDDEN), ev(start, Kind.RESUMED, own))
+        val s = run(fresh(start), ev, t(10, 10))
+        assertEquals(0.0, s.forge.charge, 0.01)
+    }
+
+    @Test
+    fun aLockedStretchBringsSomethingHomeOnUnlock() {
+        val start = t(10, 9)
+        val back = start + 75 * 60_000L
+        val s = run(fresh(start), unlock(back), back)
+        assertEquals(1, s.adv.pending.size)
+        assertEquals(75, s.adv.pending.first().minutes)
+        assertEquals(1, s.day.trips)
+        assertEquals(0.0, s.adv.tripMin, 0.0)
+    }
+
+    @Test
+    fun aShortLockBringsNothing() {
+        val start = t(10, 9)
+        val back = start + 10 * 60_000L
+        assertTrue(run(fresh(start), unlock(back), back).adv.pending.isEmpty())
+    }
+
+    @Test
+    fun aLockScreenGlanceDoesNotEndTheTrip() {
+        val start = t(10, 9)
+        val glance = start + 20 * 60_000L
+        val ev = listOf(ev(glance, Kind.SCREEN_ON), ev(glance + 5_000L, Kind.SCREEN_OFF))
+        val s = run(fresh(start), ev, start + 40 * 60_000L)
+        assertTrue(s.adv.pending.isEmpty())
+        assertEquals(40.0, s.adv.tripMin, 0.01)
+    }
+
+    @Test
+    fun theFlameLightsOnceADayAtTheGoal() {
+        val start = t(10, 9)
+        val s = run(fresh(start), emptyList(), start + 3 * 3_600_000L)
+        assertEquals(1, s.adv.flame)
+        assertEquals(Engine.dayId(start, zone), s.adv.flameDay)
+    }
+
+    @Test
+    fun twoRestDaysCoverMissesAndTheThirdPutsTheFlameOut() {
+        val start = t(10, 9)
+        // Tuesday: light the flame, then pick the phone up and leave the screen on for days.
+        val lit = run(fresh(start), emptyList(), t(10, 12))
+        val covered = run(lit, unlock(t(10, 12)), t(13, 1))
+        assertEquals(1, covered.adv.flame)
+        assertEquals(0, covered.adv.restLeft)
+        val out = run(covered, emptyList(), t(14, 1))
+        assertEquals(0, out.adv.flame)
+    }
+
+    @Test
+    fun anEasierGoalWaitsUntilTomorrow() {
+        val hard = Actions.setGoal(GameState(), 90)
+        assertEquals(90, hard.adv.goalMin)
+        val easier = Actions.setGoal(hard, 30)
+        assertEquals(90, easier.adv.goalMin)
+        assertEquals(30, easier.adv.nextGoalMin)
+    }
+
+    @Test
+    fun aComebackLockReturnsHalfTheChargeAndTheStreak() {
+        val start = t(10, 9)
+        val s0 = fresh(start).let {
+            it.copy(forge = it.forge.copy(charge = 100.0), meta = it.meta.copy(cleanSince = start - 5 * 3_600_000L, rewardedH = 3))
+        }
+        val locked = start + 20_000L
+        val slipped = run(s0, slipAndLock(start), locked)
+        assertNotNull(slipped.adv.comeback)
+        val back = run(slipped, emptyList(), locked + 31 * 60_000L)
+        assertEquals(null, back.adv.comeback)
+        // 31 locked minutes, plus half of the 100 that was lost, minus the last 5 seconds of scrolling
+        assertEquals(31.0 + 50.0 - 2.0 * (5.0 / 60.0), back.forge.charge, 0.05)
+        assertEquals(start + 15_000L - 5 * 3_600_000L, back.meta.cleanSince)
+        assertEquals("milestones are not paid twice", 10, back.meta.gems)
+    }
+
+    @Test
+    fun aQuietNightBringsADream() {
+        val start = t(10, 21)
+        val s = run(fresh(start), unlock(t(11, 7)), t(11, 7))
+        assertEquals(1, s.adv.pending.count { it.kind == "night" })
+    }
+
+    @Test
+    fun usingThePhoneAtNightMeansNoDream() {
+        val start = t(10, 21)
+        val late = t(10, 23)
+        val until = late + 10 * 60_000L
+        val ev = listOf(
+            ev(late, Kind.SCREEN_ON), ev(late, Kind.KEYGUARD_HIDDEN), ev(late, Kind.RESUMED, phone),
+            ev(until, Kind.PAUSED, phone), ev(until, Kind.SCREEN_OFF), ev(until, Kind.KEYGUARD_SHOWN),
+        ) + unlock(t(11, 7))
+        val s = run(fresh(start), ev, t(11, 7))
+        assertEquals(0, s.adv.pending.count { it.kind == "night" })
+    }
+
+    @Test
+    fun finishedQuestsArePaidAtMidnightEvenIfNeverTapped() {
+        val start = t(10, 9)
+        val s0 = fresh(start).let {
+            it.copy(day = it.day.copy(packs = 3, trips = 5, charged = 500.0, bestTripMin = 200, bestStreakH = 5))
+        }
+        val s = run(s0, emptyList(), t(11, 0, 30))
+        // 10 to start, 11 from the 1h/3h/6h/12h streak milestones, then the three quests and the chest
+        val quests = Quests.forDay(s0.day.id).sumOf { it.reward } + Quests.CHEST_REWARD
+        assertEquals(10 + 11 + quests, s.meta.gems)
+    }
+
+    @Test
+    fun openingFindsPaysOnceAndFillsTheJournal() {
+        val s0 = GameState(adv = Adventure(pending = listOf(Find(at = 1000L, minutes = 120))))
+        val (s, loot) = Actions.collectFinds(s0, 2000L)!!
+        assertEquals(1, loot.size)
+        assertEquals(3, loot.first().place!!.band)
+        assertEquals(10 + 12, s.meta.gems)
+        assertTrue(s.adv.pending.isEmpty())
+        assertEquals(1, s.adv.journal.size)
+        assertEquals(null, Actions.collectFinds(s, 3000L))
+    }
+
+    @Test
+    fun theShieldEndsTheTripSoLastEveningDoesNotCountTwice() {
+        val start = t(10, 20)
+        val s = run(fresh(start), unlock(t(11, 7)), t(11, 7))
+        assertEquals(listOf(120), s.adv.pending.filter { it.kind == "trip" }.map { it.minutes })
+        assertEquals(1, s.adv.flame)
+        assertEquals(0, s.day.bestTripMin)
+    }
+
+    @Test
+    fun aDayTheScreenNeverCameOnStillLightsTheFlame() {
+        val s = run(fresh(t(10, 21)), emptyList(), t(12, 0, 1))
+        assertEquals(2, s.adv.flame)
+    }
+
+    @Test
+    fun aSecondSlipGivesUpTheStreakPartOfTheComeback() {
+        val start = t(10, 9)
+        val again = start + 10 * 60_000L
+        val s0 = fresh(start).let {
+            it.copy(forge = it.forge.copy(charge = 100.0), meta = it.meta.copy(cleanSince = start - 5 * 3_600_000L))
+        }
+        val s = run(s0, slipAndLock(start) + slipAndLock(again), again + 20_000L)
+        assertEquals(0, s.adv.comeback!!.streakHours)
+        assertEquals(50.0, s.adv.comeback!!.charge, 0.01)
+    }
+
+    @Test
+    fun aSlipAtNightCanStillBeWonBackInTheMorning() {
+        val start = t(10, 23)
+        val s0 = fresh(start, shield = true).let { it.copy(forge = it.forge.copy(charge = 100.0)) }
+        val wake = t(11, 7)
+        val lock = t(11, 7, 1)
+        val ev = slipAndLock(start) + unlock(wake) + listOf(ev(lock, Kind.SCREEN_OFF), ev(lock, Kind.KEYGUARD_SHOWN))
+        val s = run(s0, ev, t(11, 7, 40))
+        assertEquals(null, s.adv.comeback)
+        assertEquals(Engine.dayId(wake, zone), s.adv.comebackDay)
+        assertTrue("half the lost charge came back, was ${s.forge.charge}", s.forge.charge > 80.0)
     }
 
     // ---- packs ----

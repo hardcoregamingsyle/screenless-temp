@@ -1,6 +1,7 @@
 package com.screenless.app
 
 import android.Manifest
+import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
@@ -56,6 +57,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import com.screenless.app.data.Rarity
 import com.screenless.app.data.Store
 import com.screenless.app.engine.Actions
+import com.screenless.app.engine.Loot
 import com.screenless.app.engine.PackResult
 import com.screenless.app.engine.QuestDef
 import com.screenless.app.engine.Rules
@@ -74,17 +76,19 @@ import com.screenless.app.ui.DemoSeed
 import com.screenless.app.ui.Haptics
 import com.screenless.app.ui.HomeScreen
 import com.screenless.app.ui.Icon
+import com.screenless.app.ui.JournalScreen
 import com.screenless.app.ui.LeagueScreen
 import com.screenless.app.ui.Onboarding
 import com.screenless.app.ui.PackOpening
 import com.screenless.app.ui.ScreenlessTheme
 import com.screenless.app.ui.T
 import com.screenless.app.ui.ToastBanner
+import com.screenless.app.ui.WelcomeBack
 import com.screenless.app.ui.YouActions
 import com.screenless.app.ui.YouScreen
 import com.screenless.app.ui.bouncy
 
-/** Debug builds only: `--es shot home|cards|apps|league|you|pack|onboard|auth` shows a demo state for screenshots. */
+/** Debug builds only: `--es shot home|cards|apps|league|you|pack|back|journal|onboard|auth` shows a demo state for screenshots. */
 private fun shotName(a: ComponentActivity): String? =
     if (BuildConfig.DEBUG) a.intent?.getStringExtra("shot") else null
 
@@ -100,7 +104,9 @@ class MainActivity : ComponentActivity() {
         if (shot != null) {
             val now = System.currentTimeMillis()
             val charge = when (shot) { "pack" -> 112.0; "debt" -> -40.0; "night" -> 18.0; else -> 82.0 }
-            Store.update { DemoSeed.state(now, onboarded = shot != "onboard" && shot != "auth", charge = charge, shield = shot == "night") }
+            Store.update {
+                DemoSeed.state(now, onboarded = shot != "onboard" && shot != "auth", charge = charge, shield = shot == "night", finds = shot == "back")
+            }
         }
         setContent { ScreenlessTheme { Root(shot) } }
     }
@@ -162,6 +168,8 @@ private fun Root(shot: String?) {
     var tab by rememberSaveable { mutableIntStateOf(DemoSeed.SHOTS[shot] ?: 0) }
     var pack by remember { mutableStateOf<PackResult?>(null) }
     var authOpen by remember { mutableStateOf(false) }
+    var found by remember { mutableStateOf<List<Loot>?>(null) }
+    var journalOpen by remember { mutableStateOf(shot == "journal") }
     var usageOk by remember { mutableStateOf(UsageReader.hasPermission(ctx)) }
     var notifOk by remember { mutableStateOf(notificationsGranted(ctx)) }
     var locOk by remember { mutableStateOf(Locator.hasPermission(ctx)) }
@@ -175,6 +183,19 @@ private fun Root(shot: String?) {
     // Every installed app gets checked on its own. Nothing for the player to start.
     LaunchedEffect(s.meta.onboarded) {
         if (s.meta.onboarded) AutoScan.run(ctx, false)
+    }
+
+    // Whatever Moss brought home is opened as soon as you look.
+    LaunchedEffect(s.adv.pending.size, pack == null, found == null) {
+        if (s.meta.onboarded && pack == null && found == null && s.adv.pending.isNotEmpty()) {
+            var res: List<Loot>? = null
+            Store.tryUpdate { cur ->
+                val r = Actions.collectFinds(cur)
+                if (r != null) res = r.second
+                r?.first
+            }
+            found = res
+        }
     }
 
     val notifLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { notifOk = it }
@@ -244,6 +265,7 @@ private fun Root(shot: String?) {
                     "cm60" -> Actions.labAddCharge(it, -60.0)
                     "g100" -> Actions.labAddGems(it, 100)
                     "s500" -> Actions.labAddShards(it, 500)
+                    "find" -> Actions.labAddFind(it)
                     else -> it
                 }
             }
@@ -251,6 +273,8 @@ private fun Root(shot: String?) {
     )
 
     BackHandler(enabled = authOpen) { authOpen = false }
+    BackHandler(enabled = journalOpen) { journalOpen = false }
+    BackHandler(enabled = found != null) { found = null }
 
     Box(Modifier.fillMaxSize().background(C.bg)) {
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
@@ -270,6 +294,9 @@ private fun Root(shot: String?) {
                             Store.update { Actions.claimChest(it) }
                             Haptics.success(ctx)
                         },
+                        onOpenJournal = { journalOpen = true },
+                        onSetGoal = { m -> Store.update { Actions.setGoal(it, m) } },
+                        onSetPlan = { p -> Store.update { Actions.setPlan(it, p) } },
                     )
                     1 -> CollectionScreen(s) { id ->
                         if (Store.tryUpdate { Actions.craft(it, id) }) Haptics.reveal(ctx, Rarity.EPIC) else Haptics.error(ctx)
@@ -285,7 +312,8 @@ private fun Root(shot: String?) {
                 }
                 Box(Modifier.align(Alignment.TopCenter).padding(top = 8.dp)) {
                     ToastBanner(
-                        message = s.toasts.firstOrNull(),
+                        // Held back while something covers it, so it isn't used up unseen.
+                        message = if (found == null && !journalOpen) s.toasts.firstOrNull() else null,
                         onDone = { Store.update(false) { it.copy(toasts = it.toasts.drop(1)) } },
                     )
                 }
@@ -303,6 +331,18 @@ private fun Root(shot: String?) {
                     onBack = { authOpen = false },
                 )
             }
+        }
+        if (journalOpen) JournalScreen(s) { journalOpen = false }
+        val f = found
+        if (f != null) {
+            WelcomeBack(
+                s, f,
+                onStay = { found = null },
+                onPutDown = {
+                    found = null
+                    (ctx as? Activity)?.moveTaskToBack(true)
+                },
+            )
         }
         val p = pack
         if (p != null) PackOpening(p) { pack = null }

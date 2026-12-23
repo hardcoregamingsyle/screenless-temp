@@ -29,7 +29,6 @@ object UsageReader {
     private const val SCREEN_NON_INTERACTIVE = 16
     private const val KEYGUARD_SHOWN = 17
     private const val KEYGUARD_HIDDEN = 18
-    private const val ACTIVITY_STOPPED = 23
     private const val DEVICE_SHUTDOWN = 26
     private const val DEVICE_STARTUP = 27
 
@@ -42,7 +41,9 @@ object UsageReader {
             q.getNextEvent(ev)
             val kind = when (ev.eventType) {
                 ACTIVITY_RESUMED -> TrackEvent.Kind.RESUMED
-                ACTIVITY_PAUSED, ACTIVITY_STOPPED -> TrackEvent.Kind.PAUSED
+                // Not ACTIVITY_STOPPED (23): Android logs it for a screen the app has already left, after the
+                // app's next screen is up, which would make the whole app look closed.
+                ACTIVITY_PAUSED -> TrackEvent.Kind.PAUSED
                 SCREEN_INTERACTIVE -> TrackEvent.Kind.SCREEN_ON
                 SCREEN_NON_INTERACTIVE -> TrackEvent.Kind.SCREEN_OFF
                 KEYGUARD_SHOWN -> TrackEvent.Kind.KEYGUARD_SHOWN

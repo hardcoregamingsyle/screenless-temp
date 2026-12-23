@@ -1,10 +1,13 @@
 package com.screenless.app.ui
 
 import com.screenless.app.data.Account
+import com.screenless.app.data.Adventure
 import com.screenless.app.data.CardRec
 import com.screenless.app.data.Cards
 import com.screenless.app.data.Col
 import com.screenless.app.data.Day
+import com.screenless.app.data.DayRec
+import com.screenless.app.data.Find
 import com.screenless.app.data.Forge
 import com.screenless.app.data.GameState
 import com.screenless.app.data.LeagueState
@@ -19,9 +22,9 @@ import java.time.ZoneId
  * `--es shot <name>`. It never runs for a normal launch.
  */
 object DemoSeed {
-    val SHOTS = mapOf("home" to 0, "debt" to 0, "night" to 0, "cards" to 1, "apps" to 2, "league" to 3, "you" to 4)
+    val SHOTS = mapOf("home" to 0, "debt" to 0, "night" to 0, "back" to 0, "journal" to 0, "cards" to 1, "apps" to 2, "league" to 3, "you" to 4)
 
-    fun state(now: Long, onboarded: Boolean = true, charge: Double = 82.0, shield: Boolean = false): GameState {
+    fun state(now: Long, onboarded: Boolean = true, charge: Double = 82.0, shield: Boolean = false, finds: Boolean = false): GameState {
         val zone = ZoneId.systemDefault()
         val dayId = Engine.dayId(now, zone)
         val owned = HashMap<String, CardRec>()
@@ -57,7 +60,22 @@ object DemoSeed {
             forge = Forge(charge = charge, totalPacks = 11),
             day = Day(
                 id = dayId, charged = 212.0, screenOn = 64.0, distract = 9.0, drain = 18.0,
-                slips = 0, packs = 2, newCards = 3, scans = 1,
+                slips = 0, packs = 2, newCards = 3, scans = 1, trips = 2, bestTripMin = 75,
+            ),
+            history = (6 downTo 1).map { DayRec(dayId - it, 300.0, 140.0 + it * 45.0, 12.0, 0, 20.0) },
+            adv = Adventure(
+                journal = mapOf("porch" to 2, "puddle" to 1, "orchard" to 3, "mill" to 1, "pines" to 1, "peak" to 1),
+                totalTrips = 14,
+                longestMin = 131,
+                lockedTotalMin = 3120.0,
+                flame = 5,
+                bestFlame = 9,
+                flameDay = dayId,
+                flameDays = setOf(dayId, dayId - 1, dayId - 2),
+                restLeft = 1,
+                restWeek = League.weekId(dayId),
+                plan = "Homework",
+                pending = if (finds) listOf(Find(now - 60_000L, 75), Find(now - 30_000L, kind = "night")) else emptyList(),
             ),
             col = Col(cards = owned, shards = 64, totalPulled = 55),
             league = LeagueState(tier = 1, weekId = League.weekId(dayId), weekXp = 1480.0),

@@ -43,6 +43,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.screenless.app.data.GameState
+import com.screenless.app.engine.Packs
 import com.screenless.app.engine.QuestDef
 import com.screenless.app.engine.Quests
 import com.screenless.app.engine.Rules
@@ -59,6 +60,9 @@ fun HomeScreen(
     onOpenProfile: () -> Unit,
     onClaimQuest: (QuestDef) -> Unit,
     onClaimChest: () -> Unit,
+    onOpenJournal: () -> Unit,
+    onSetGoal: (Int) -> Unit,
+    onSetPlan: (String) -> Unit,
 ) {
     val now = System.currentTimeMillis()
     Column(
@@ -84,9 +88,13 @@ fun HomeScreen(
             }
         }
         Hero(s, now, Modifier.appear(2))
+        s.adv.comeback?.takeIf { s.track.shield || now < it.until }?.let { ComebackCard(it, s.track.shield, Modifier.appear(3)) }
         ChargeCard(s, onRip, Modifier.appear(3))
+        AdventureCard(s, onOpenJournal, Modifier.appear(4))
+        FlameCard(s, onSetGoal, onSetPlan, Modifier.appear(4))
         StreakCard(s, now, Modifier.appear(4))
         TodayCard(s, Modifier.appear(5))
+        TimeBackCard(s, Modifier.appear(5))
         QuestsCard(s, onClaimQuest, onClaimChest, Modifier.appear(6))
         RulesCard(Modifier.appear(7))
         Spacer(Modifier.height(24.dp))
@@ -224,11 +232,17 @@ private fun ChargeCard(s: GameState, onRip: () -> Unit, modifier: Modifier) {
         val next = Rules.TIER_AT.firstOrNull { it > c }
         val hint = when {
             c < 0 -> "Lock your phone to climb back to zero. You need ${(-c).roundToInt()} more minutes."
-            next == null -> "Fully charged. Open it, or you're wasting time."
+            next == null -> "Fully charged. Open it to lock it in."
             tier < 0 -> "${(next - c).roundToInt().coerceAtLeast(1)} min until your first pack"
             else -> "${(next - c).roundToInt().coerceAtLeast(1)} min until it upgrades to ${Rules.TIER_NAMES[tier + 1]}"
         }
         T(hint, 13, C.sub, align = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+        val epicIn = (Packs.EPIC_PITY - s.forge.packsSinceEpic).coerceAtLeast(1)
+        val mythicIn = (Packs.MYTHIC_PITY - s.forge.packsSinceMythic).coerceAtLeast(1)
+        T(
+            "Guaranteed Epic within $epicIn ${if (epicIn == 1) "pack" else "packs"}, Mythic within $mythicIn",
+            12, C.faint, FontWeight.Bold, Modifier.fillMaxWidth(), TextAlign.Center,
+        )
         Spacer(Modifier.height(14.dp))
         Chunky(
             if (tier >= 0) "OPEN ${Rules.TIER_NAMES[tier].uppercase()} PACK" else "LOCK YOUR PHONE TO CHARGE",
@@ -365,16 +379,25 @@ private fun RulesCard(modifier: Modifier) {
         AnimatedVisibility(open, enter = expandVertically(), exit = shrinkVertically()) {
             Column(Modifier.padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Rule("lock", "Phone locked or off: +1 charge every minute")
-                Rule("star", "Phone on but calm (home, lock screen, an allowed app): +0.5 a minute")
+                Rule("star", "Phone on but calm (home, lock screen, an allowed app): +0.5 a minute. Time inside Screenless earns nothing")
+                Rule("chest", "Lock for 15 minutes or more and Moss goes exploring. Unlock to see what he found")
+                Rule("flame", "One long enough lock a day lights your flame. You get 2 rest days a week")
+                Rule("trophy", "Slipped? Lock for 30 minutes within 6 hours to win some of it back, once a day")
                 Rule("shieldWarn", "A distracting app: -2 a minute. After 15 seconds your charge wipes to 0, and if you had little or none you drop at least -30 into debt")
                 Rule("pack", "45 charge is a Basic pack. Every +30 upgrades it: Rare, Epic, Mythic")
                 Rule("moon", "Sleep Shield, 10 PM until your first pick-up after 4 AM: sleeping earns nothing, phone on costs -2 a minute (-4 in distracting apps)")
                 Rule("flame", "Your streak grows each hour with no slip")
                 Rule("shield", "Allowed apps are checked automatically. Review them in the Apps tab")
+                T("Card odds per pack: Common / Rare / Epic / Mythic, in %. The last card is always Rare or better.", 12, C.sub)
+                for (tier in 0..3) {
+                    T("${Rules.TIER_NAMES[tier]} pack: " + Packs.odds(tier, false).joinToString(" / ") { pct(it) }, 12, C.faint, FontWeight.Bold)
+                }
             }
         }
     }
 }
+
+private fun pct(v: Double): String = if (v % 1.0 == 0.0) "${v.toInt()}" else "$v"
 
 @Composable
 private fun Rule(icon: String, text: String) {

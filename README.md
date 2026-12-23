@@ -11,12 +11,20 @@ Native Android, Kotlin + Jetpack Compose. Minimum Android 9 (API 28).
 |---|---|
 | Phone locked or off | **+1 / min** |
 | Phone on but calm (home, lock screen, an allowed app) | **+0.5 / min** |
+| Looking at Screenless itself | nothing |
 | In a distracting app | **-2 / min** |
 | ...for more than 15 seconds | **Slip:** charge wipes to 0, tiers gone, and if you had little or none you drop at least **-30** into debt. Your streak resets. |
 | Sleep Shield: 10 PM until your first pick-up at or after 4 AM | Locked phone earns nothing. Phone on costs **-2 / min** (allowed or idle) or **-4 / min** (distracting app). |
 
 * **Packs:** 45 charge = Basic. Every +30 upgrades it: Rare (75), Epic (105), Mythic (135). Charge is capped at 135. Debt floors at -120.
 * **Hourly streak:** grows every full hour without a slip. Milestones pay gems. The streak sets an XP multiplier (up to x2).
+* **Trips:** an unbroken lock of 15, 30, 60 or 120 minutes takes Moss that far. Unlock and he hands you gems, shards, sometimes a card, and a page for the travel journal (16 places). Past 2 hours the reward keeps growing until 4, and bedtime (10 PM) ends the trip.
+* **Daily flame:** one unbroken lock of your chosen length (30, 45, 60 or 90 minutes) lights the day. 2 rest days a week are used for you. A harder goal starts now, an easier one tomorrow.
+* **Trail card:** 7 stamps a week, 2 free. 5 flame days fill it for a guaranteed Epic card.
+* **Comeback:** after a slip, 30 locked minutes within 6 hours returns half the lost charge and your streak. Once a day.
+* **Night:** leave the phone alone through the Sleep Shield (5 minutes of screen time allowed) and Moss brings a dream.
+* **Rescue countdown:** when a distracting app opens, a notification counts down the grace time with a GO HOME button.
+* **Quiet on purpose:** pack upgrades and streak milestones don't buzz. Finished quests are paid at midnight even if you never tap them. Why: [docs/habit-research.md](docs/habit-research.md).
 * **Cards:** 63 creatures across 7 powers (Solar, Wind, Hydro, Terra, Flora, Volt, Lunar), 4 rarities, 3 finishes (Standard, Foil, Holo). Rare and up carry a serial number. Own 3 / 6 / 9 of a power to unlock its perk.
 * **App checker:** every launcher app is checked automatically, on the phone, with nothing uploaded. **Every app is either Allowed or Blocked. There is no "not sure".** It works in three steps:
   1. *Known by name.* Banks, UPI apps, Spotify, YouTube Music, AI assistants, messengers, browsers and food/grocery apps are allowed. YouTube, Instagram, TikTok, games, shopping, trading, news and Discord-style communities are blocked.
@@ -78,4 +86,5 @@ design/    the art sources
 * Real online leagues, friends, and accounts that sync between phones (all need a server).
 * Card battles. The cards have Might and Calm stats, ready for it.
 * Sounds.
+* A home-screen widget.
 * Play Store listing assets and a release signing key.

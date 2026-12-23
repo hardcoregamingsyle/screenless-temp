@@ -198,7 +198,7 @@ fun YouScreen(s: GameState, hasUsage: Boolean, hasLocation: Boolean, notificatio
 
             if (BuildConfig.DEBUG) TestLab(a)
 
-            T("Screenless 0.2 · Everything runs on your phone. Nothing about your screen time leaves it.", 12, C.faint, align = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+            T("Screenless 0.3 · Everything runs on your phone. Nothing about your screen time leaves it.", 12, C.faint, align = TextAlign.Center, modifier = Modifier.fillMaxWidth())
             Spacer(Modifier.height(24.dp))
         }
 
@@ -275,5 +275,7 @@ private fun TestLab(a: YouActions) {
             Chunky("+100 gems", { a.lab("g100") }, Modifier.weight(1f), C.green, C.greenDk, size = 12, padV = 10.dp)
             Chunky("+500 shards", { a.lab("s500") }, Modifier.weight(1f), C.gold, C.goldDk, C.ink, size = 12, padV = 10.dp)
         }
+        Spacer(Modifier.height(4.dp))
+        Chunky("Bring Moss home with a find", { a.lab("find") }, Modifier.fillMaxWidth(), C.blue, C.blueDk, size = 12, padV = 10.dp)
     }
 }

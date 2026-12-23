@@ -3,7 +3,9 @@ package com.screenless.app.track
 import android.content.Context
 import com.screenless.app.data.GameState
 import com.screenless.app.data.Store
+import com.screenless.app.engine.AppClass
 import com.screenless.app.engine.Engine
+import com.screenless.app.engine.Perks
 import com.screenless.app.engine.Rules
 import com.screenless.app.engine.Zones
 import java.time.Instant
@@ -48,14 +50,19 @@ object Sync {
             } catch (_: Exception) {
                 emptyList()
             }
-            val engine = Engine(AppClassifier.build(app, s0.meta), zone)
+            val classify = AppClassifier.build(app, s0.meta)
+            val engine = Engine(classify, zone)
 
             var before: GameState = s0
             var after: GameState = s0
             Store.update(false) { cur0 ->
                 var cur = cur0
                 if (cur.track.cursor < floor) {
-                    cur = cur.copy(track = cur.track.copy(cursor = floor, lastEventTs = max(cur.track.lastEventTs, floor)))
+                    cur = cur.copy(
+                        track = cur.track.copy(cursor = floor, lastEventTs = max(cur.track.lastEventTs, floor)),
+                        // What happened in the gap is unknown, so no trip or night carries across it.
+                        adv = cur.adv.copy(tripMin = 0.0, nightStart = 0),
+                    )
                 }
                 before = cur
                 var res = engine.process(cur, events, now)
@@ -75,16 +82,22 @@ object Sync {
             val slipped = after.forge.lastSlipAt > before.forge.lastSlipAt
             val tier = Rules.tierOf(after.forge.charge)
             val tierUp = tier >= 0 && tier > before.forge.notifiedTier
+            // Pack tiers and streak milestones stay silent on purpose: a buzz while the phone is locked
+            // is an invitation to pick it up. The quiet status notification and the app show them.
             if (slipped) {
-                Notifier.slip(app, after.forge.lastSlipLost, after.forge.lastSlipGuarded)
-            } else if (tierUp) {
-                Notifier.packReady(app, tier)
+                Notifier.cancelRescue(app)
+                Notifier.slip(app, after.forge.lastSlipLost, after.forge.lastSlipGuarded, after.adv.comeback != null, after.track.shield)
             }
-            if (after.meta.rewardedH > before.meta.rewardedH && after.meta.rewardedH >= 6) {
-                Notifier.streak(app, after.meta.rewardedH)
-            }
+            val tr = after.track
+            val msLeft = ((Perks.from(after.col).graceSec - tr.burstMin * 60.0) * 1000.0).toLong()
+            val atRisk = tr.screenOn && !tr.keyguard && !tr.penalized && msLeft > 1_500L &&
+                tr.resumed.any { classify(it) == AppClass.DISTRACTING }
+            if (atRisk) Notifier.rescue(app, msLeft, Notifier.stakeText(after, now)) else Notifier.cancelRescue(app)
+
             val clock = Instant.ofEpochMilli(now).atZone(zone)
-            if (clock.hour == 21 && clock.minute >= 30 && !after.track.shield) Notifier.shieldWarning(app)
+            if (clock.hour == 21 && clock.minute >= 30 && !after.track.shield && tr.screenOn && !tr.keyguard) {
+                Notifier.shieldWarning(app)
+            }
 
             if (slipped || tierUp) Store.flush()
             Notifier.updateForge(app, after)

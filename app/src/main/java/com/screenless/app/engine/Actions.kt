@@ -2,6 +2,7 @@ package com.screenless.app.engine
 
 import com.screenless.app.data.CardRec
 import com.screenless.app.data.Cards
+import com.screenless.app.data.Find
 import com.screenless.app.data.GameState
 import com.screenless.app.data.Rarity
 import kotlin.math.max
@@ -40,18 +41,7 @@ object Actions {
         var rare = 0
         for (p in rolled.result.pulls) {
             val def = Cards.byId.getValue(p.cardId)
-            val cur = cards[p.cardId] ?: CardRec(first = now)
-            val bestSerial = when {
-                p.serial == 0 -> cur.bestSerial
-                cur.bestSerial == 0 -> p.serial
-                else -> min(cur.bestSerial, p.serial)
-            }
-            cards[p.cardId] = cur.copy(
-                count = cur.count + 1,
-                bestSerial = bestSerial,
-                bestFinish = max(cur.bestFinish, p.finish),
-                first = if (cur.count == 0) now else cur.first,
-            )
+            addPull(cards, p, now)
             shards += p.shards
             if (p.isNew) newCount++
             if (def.rarity != Rarity.COMMON) rare = 1
@@ -73,6 +63,64 @@ object Actions {
         )
         return next to rolled.result
     }
+
+    private fun addPull(cards: MutableMap<String, CardRec>, p: Pull, now: Long) {
+        val cur = cards[p.cardId] ?: CardRec(first = now)
+        val bestSerial = when {
+            p.serial == 0 -> cur.bestSerial
+            cur.bestSerial == 0 -> p.serial
+            else -> min(cur.bestSerial, p.serial)
+        }
+        cards[p.cardId] = cur.copy(
+            count = cur.count + 1,
+            bestSerial = bestSerial,
+            bestFinish = max(cur.bestFinish, p.finish),
+            first = if (cur.count == 0) now else cur.first,
+        )
+    }
+
+    /** Open everything Moss has waiting. Returns null if there is nothing. */
+    fun collectFinds(s: GameState, now: Long = System.currentTimeMillis()): Pair<GameState, List<Loot>>? {
+        if (s.adv.pending.isEmpty()) return null
+        val perks = Perks.from(s.col)
+        val cards = s.col.cards.toMutableMap()
+        var shards = s.col.shards
+        var pulled = s.col.totalPulled
+        var gems = s.meta.gems
+        val journal = s.adv.journal.toMutableMap()
+        val out = ArrayList<Loot>()
+        for (find in s.adv.pending) {
+            val loot = Adventures.loot(find, journal, cards, perks.gemMult, s.meta.createdAt)
+            gems += loot.gems
+            shards += loot.shards
+            val place = loot.place
+            if (place != null) journal[place.id] = (journal[place.id] ?: 0) + 1
+            val card = loot.card
+            if (card != null) {
+                addPull(cards, card, now)
+                shards += card.shards
+                pulled += 1
+            }
+            out.add(loot)
+        }
+        val next = s.copy(
+            meta = s.meta.copy(gems = gems),
+            col = s.col.copy(cards = cards, shards = shards, totalPulled = pulled),
+            adv = s.adv.copy(pending = emptyList(), journal = journal),
+        )
+        return next to out
+    }
+
+    /** A harder flame goal counts at once; an easier one waits until tomorrow, so it can't rescue today. */
+    fun setGoal(s: GameState, minutes: Int): GameState {
+        if (minutes !in Rules.FLAME_GOALS) return s
+        return if (minutes >= s.adv.goalMin) s.copy(adv = s.adv.copy(goalMin = minutes, nextGoalMin = 0))
+        else s.copy(adv = s.adv.copy(nextGoalMin = minutes))
+    }
+
+    /** Tapping the chosen plan again clears it. */
+    fun setPlan(s: GameState, plan: String): GameState =
+        s.copy(adv = s.adv.copy(plan = if (s.adv.plan == plan) "" else plan))
 
     fun craft(s: GameState, cardId: String, now: Long = System.currentTimeMillis()): GameState? {
         val def = Cards.byId[cardId] ?: return null
@@ -161,4 +209,7 @@ object Actions {
     fun labAddGems(s: GameState, amount: Int): GameState = s.copy(meta = s.meta.copy(gems = s.meta.gems + amount))
 
     fun labAddShards(s: GameState, amount: Int): GameState = s.copy(col = s.col.copy(shards = s.col.shards + amount))
+
+    fun labAddFind(s: GameState, now: Long = System.currentTimeMillis()): GameState =
+        s.copy(adv = s.adv.copy(pending = s.adv.pending + Find(at = now, minutes = 75)))
 }

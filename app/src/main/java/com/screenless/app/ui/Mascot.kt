@@ -140,7 +140,7 @@ object Voice {
         val c = s.forge.charge
         return when {
             s.track.shield -> Mood.SLEEPY
-            now - s.forge.lastSlipAt < 30 * 60_000L && s.forge.lastSlipAt > 0 -> Mood.SAD
+            now - s.forge.lastSlipAt < 30 * 60_000L && s.forge.lastSlipAt > 0 -> Mood.WORRIED
             c < 0 -> Mood.WORRIED
             Rules.tierOf(c) >= 2 -> Mood.HYPE
             else -> Mood.HAPPY
@@ -153,14 +153,16 @@ object Voice {
         val h = Rules.streakHours(s.meta.cleanSince, now)
         return when {
             !s.track.permitted -> "I can't see your screen time yet. Turn on Usage Access and I'll start charging."
-            s.track.shield -> "Shhh, it's sleep time. Anything you do on your phone now costs charge. Put it down."
+            s.track.shield -> "Shhh, it's sleep time. Leave the phone till morning and I'll bring you back a dream."
             now - s.forge.lastSlipAt < 30 * 60_000L && s.forge.lastSlipAt > 0 ->
-                "I saw that. Your charge got wiped. It's okay, we go again. Lock the phone."
+                if (s.adv.comeback != null) "Happens to everyone. Lock the phone for 30 minutes and we win some back."
+                else "Happens to everyone. Lock the phone and we go again."
             c < 0 -> "We're in debt. Lock your phone and I'll help you climb back to zero."
             t == 3 -> "Mythic pack! That's the best it gets. Open it before anything goes wrong."
             t >= 0 -> "Your ${Rules.TIER_NAMES[t]} pack is ready. Open it now, or hold on for an upgrade if you dare."
             h >= 6 -> "$h hours clean. You're unstoppable. Keep that phone locked."
-            else -> "Phone down means packs up. Go touch some grass."
+            s.adv.flame > 0 && s.adv.flameDay != s.day.id -> "Our ${s.adv.flame} day flame wants one ${s.adv.goalMin}-minute lock today."
+            else -> "Lock the phone and I'll go exploring. Go touch some grass."
         }
     }
 }

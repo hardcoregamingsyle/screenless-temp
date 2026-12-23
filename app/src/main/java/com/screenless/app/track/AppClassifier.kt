@@ -100,7 +100,8 @@ object AppClassifier {
         val scans = meta.scans
         return { pkg ->
             when {
-                pkg == own || pkg in SYSTEM_SET || pkg in dyn -> AppClass.SYSTEM
+                pkg == own -> AppClass.SELF
+                pkg in SYSTEM_SET || pkg in dyn -> AppClass.SYSTEM
                 pkg in CORE_SET -> AppClass.CORE
                 pkg in block -> AppClass.DISTRACTING
                 pkg in allow -> AppClass.ALLOWED

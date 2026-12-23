@@ -23,6 +23,11 @@ object Alarms {
                 val th = Rules.TIER_AT.firstOrNull { it > s.forge.charge }
                 if (th != null) next = min(next, now + ((th - s.forge.charge) * 60_000.0).toLong() + 2_000L)
             }
+            // Refresh the quiet status when Moss reaches his next stop.
+            if ((!s.track.screenOn || s.track.keyguard) && !s.track.shield) {
+                val stop = Rules.TRIP_BANDS.firstOrNull { it > s.adv.tripMin.toInt() }
+                if (stop != null) next = min(next, now + ((stop - s.adv.tripMin) * 60_000.0).toLong() + 2_000L)
+            }
             val h = Rules.streakHours(s.meta.cleanSince, now)
             val nm = Rules.MILESTONES.firstOrNull { it > h }
             if (nm != null && s.meta.cleanSince > 0L) next = min(next, s.meta.cleanSince + nm * 3_600_000L + 2_000L)

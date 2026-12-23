@@ -13,8 +13,8 @@ android {
         applicationId = "com.screenless.app"
         minSdk = 28
         targetSdk = 35
-        versionCode = 2
-        versionName = "0.2.0"
+        versionCode = 3
+        versionName = "0.3.0"
 
         // Google sign-in needs a "Web application" OAuth client ID from Google Cloud.
         // Pass it with -PGOOGLE_WEB_CLIENT_ID=... or the GOOGLE_WEB_CLIENT_ID env var. Blank = sign-in explains what is missing.

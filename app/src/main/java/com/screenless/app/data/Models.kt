@@ -13,6 +13,53 @@ data class GameState(
     val col: Col = Col(),
     val league: LeagueState = LeagueState(),
     val toasts: List<String> = emptyList(),
+    val adv: Adventure = Adventure(),
+)
+
+/** One thing Moss has waiting for you. [kind] is "trip", "night" or "trail". */
+@Serializable
+data class Find(val at: Long, val minutes: Int = 0, val kind: String = "trip")
+
+/** A second chance after a slip: lock for a while and get part of what you lost back. */
+@Serializable
+data class Comeback(
+    val until: Long,
+    val doneMin: Double = 0.0,
+    val charge: Double = 0.0,
+    val streakHours: Int = 0,
+    val rewardedH: Int = 0,
+)
+
+/** Everything that happens while the phone is locked: trips, the daily flame, nights and comebacks. */
+@Serializable
+data class Adventure(
+    /** Unbroken locked minutes so far, outside the Sleep Shield. */
+    val tripMin: Double = 0.0,
+    val pending: List<Find> = emptyList(),
+    /** Place id -> visits. */
+    val journal: Map<String, Int> = emptyMap(),
+    val totalTrips: Int = 0,
+    val longestMin: Int = 0,
+    /** Locked minutes ever. Never goes down. */
+    val lockedTotalMin: Double = 0.0,
+    val flame: Int = 0,
+    val bestFlame: Int = 0,
+    /** Epoch day the flame was last lit. */
+    val flameDay: Long = 0,
+    /** Epoch days lit in the current week, for the trail card. */
+    val flameDays: Set<Long> = emptySet(),
+    val restLeft: Int = 2,
+    val restWeek: Long = 0,
+    val goalMin: Int = 45,
+    /** An easier goal waits here until tomorrow. 0 = no change. */
+    val nextGoalMin: Int = 0,
+    /** Week id the trail reward was last given. */
+    val trailWeek: Long = 0,
+    val plan: String = "",
+    val comeback: Comeback? = null,
+    val comebackDay: Long = 0,
+    val nightStart: Long = 0,
+    val nightUse: Double = 0.0,
 )
 
 @Serializable
@@ -122,6 +169,8 @@ data class Day(
     val scans: Int = 0,
     val claimed: Set<String> = emptySet(),
     val perApp: Map<String, Double> = emptyMap(),
+    val trips: Int = 0,
+    val bestTripMin: Int = 0,
 )
 
 @Serializable

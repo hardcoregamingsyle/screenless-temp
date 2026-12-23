@@ -89,7 +89,9 @@ class ForgeService : Service() {
             if (pm.isInteractive) {
                 delay(3_000L)
             } else {
-                withTimeoutOrNull(10 * 60_000L) { wake.receive() }
+                val woke = withTimeoutOrNull(10 * 60_000L) { wake.receive() }
+                // Give Android a moment to write the screen event into its log before reading it.
+                if (woke != null) delay(1_500L)
             }
         }
     }

@@ -2,8 +2,10 @@ package com.screenless.app.engine
 
 import com.screenless.app.data.Cards
 import com.screenless.app.data.Col
+import com.screenless.app.data.Comeback
 import com.screenless.app.data.Day
 import com.screenless.app.data.DayRec
+import com.screenless.app.data.Find
 import com.screenless.app.data.GameState
 import com.screenless.app.data.LeagueState
 import com.screenless.app.data.Power
@@ -28,7 +30,8 @@ data class TrackEvent(
     val key: String get() = "${type.ordinal}|$pkg|$cls"
 }
 
-enum class AppClass { SYSTEM, CORE, ALLOWED, DISTRACTING }
+/** [SELF] is Screenless itself: never a penalty, and it earns nothing. */
+enum class AppClass { SELF, SYSTEM, CORE, ALLOWED, DISTRACTING }
 
 /** Bonuses from completing power sets (3 / 6 / 9 cards of one power). */
 data class Perks(
@@ -134,6 +137,7 @@ class Engine(
                     createdAt = if (s.meta.createdAt == 0L) now else s.meta.createdAt,
                 ),
                 day = if (s.day.id == 0L) Day(id = id) else s.day,
+                adv = s.adv.copy(tripMin = 0.0, nightStart = 0, nightUse = 0.0),
                 league = if (s.league.weekId == 0L) s.league.copy(weekId = League.weekId(id)) else s.league,
             )
         }
@@ -167,16 +171,18 @@ private class DayAcc(d: Day) {
     var scans = d.scans
     var claimed: Set<String> = d.claimed
     val perApp: MutableMap<String, Double> = d.perApp.toMutableMap()
+    var trips = d.trips
+    var bestTrip = d.bestTripMin
 
     fun reset(newId: Long) {
         id = newId; charged = 0.0; screenOn = 0.0; distract = 0.0; drain = 0.0; nightScreen = 0.0
         slips = 0; bestH = 0; packs = 0; newCards = 0; rare = 0; scans = 0
-        claimed = emptySet(); perApp.clear()
+        claimed = emptySet(); perApp.clear(); trips = 0; bestTrip = 0
     }
 
     fun toDay() = Day(
         id, charged, screenOn, distract, drain, nightScreen, slips, bestH, packs, newCards, rare, scans,
-        claimed, perApp.toMap(),
+        claimed, perApp.toMap(), trips, bestTrip,
     )
 }
 
@@ -214,6 +220,7 @@ private class Work(
     private var totalSlips = meta.totalSlips
 
     private val d = DayAcc(s.day)
+    private var adv = s.adv
     private var history = s.history
     private var league = s.league
     private var leagueXp = s.league.weekXp
@@ -222,16 +229,23 @@ private class Work(
     init {
         if (d.id == 0L) d.id = Engine.dayId(cursor, zone)
         if (league.weekId == 0L) league = league.copy(weekId = League.weekId(d.id))
+        if (adv.restWeek == 0L) adv = adv.copy(restWeek = League.weekId(d.id))
+        val today = Engine.dayId(cursor, zone)
+        if (today > d.id) rollDay(today)
     }
 
     // ---------- events ----------
 
     fun apply(e: TrackEvent) {
+        val wasAway = !screenOn || keyguard
         when (e.type) {
             TrackEvent.Kind.SCREEN_ON -> {
                 screenOn = true
                 // The Sleep Shield ends at the first phone-on that happens outside the 10 PM - 4 AM window.
-                if (shield && !Engine.isNightClock(e.ts, zone)) shield = false
+                if (shield && !Engine.isNightClock(e.ts, zone)) {
+                    shield = false
+                    endNight(e.ts)
+                }
             }
             TrackEvent.Kind.SCREEN_OFF -> {
                 screenOn = false
@@ -247,6 +261,7 @@ private class Work(
                 resumed.clear()
             }
         }
+        if (wasAway && screenOn && !keyguard) bankTrip(e.ts)
     }
 
     // ---------- time ----------
@@ -259,8 +274,15 @@ private class Work(
             cursor = end
             if (end == bt) {
                 when (kind) {
-                    Boundary.SHIELD_START -> shield = true
-                    Boundary.SHIELD_END -> if (screenOn) shield = false
+                    Boundary.SHIELD_START -> {
+                        bankTrip(bt)
+                        shield = true
+                        adv = adv.copy(nightStart = bt, nightUse = 0.0, comeback = adv.comeback?.takeIf { bt < it.until })
+                    }
+                    Boundary.SHIELD_END -> if (screenOn && shield) {
+                        shield = false
+                        endNight(bt)
+                    }
                     Boundary.MIDNIGHT -> rollDay(Engine.dayId(bt, zone))
                 }
             }
@@ -284,6 +306,8 @@ private class Work(
         val dur = (b - a) / 60_000.0
         if (dur <= 0.0) return
         if (screenOn) d.screenOn += dur
+        if (shield && screenOn) adv = adv.copy(nightUse = adv.nightUse + dur)
+        if (!shield && (!screenOn || keyguard)) awayTick(dur, b)
 
         if (!screenOn) {
             if (!shield) credit(dur * Rules.RATE_OFF, a)
@@ -298,7 +322,8 @@ private class Work(
             if (shield) {
                 d.nightScreen += dur
                 debit(Rules.RATE_NIGHT_CALM, dur)
-            } else {
+            } else if (keyguard || resumed.none { classify(it) == AppClass.SELF }) {
+                // Looking at Screenless itself earns nothing, so nothing in here is worth staring at.
                 credit(dur * Rules.RATE_ON_CALM, a)
             }
             quietTick(dur)
@@ -312,6 +337,99 @@ private class Work(
             burst = 0.0
             quiet = 0.0
             penalized = false
+        }
+    }
+
+    // ---------- while the phone is locked ----------
+
+    private fun wholeMin(m: Double): Int = (m + 1e-6).toInt()
+
+    /** Locked time moves the trip, the flame and any comeback forward. */
+    private fun awayTick(dur: Double, end: Long) {
+        val trip = min(Rules.TRIP_CAP, adv.tripMin + dur)
+        val minutes = wholeMin(trip)
+        adv = adv.copy(
+            tripMin = trip,
+            lockedTotalMin = adv.lockedTotalMin + dur,
+            longestMin = max(adv.longestMin, minutes),
+        )
+        if (minutes > d.bestTrip) d.bestTrip = minutes
+        if (minutes >= adv.goalMin && adv.flameDay < d.id) lightFlame(end)
+        comebackTick(dur, end)
+    }
+
+    /** The trip is over: the phone was unlocked, or it is bedtime. */
+    private fun bankTrip(t: Long) {
+        val minutes = wholeMin(adv.tripMin)
+        if (Rules.bandOf(minutes) >= 0) {
+            d.trips += 1
+            adv = adv.copy(pending = adv.pending + Find(at = t, minutes = minutes), totalTrips = adv.totalTrips + 1)
+        }
+        if (adv.tripMin > 0.0) adv = adv.copy(tripMin = 0.0)
+    }
+
+    /** The shield just lifted. If the phone was left alone all night, Moss brings back a dream. */
+    private fun endNight(t: Long) {
+        // Locked time does not count at night, so a comeback gets its full window from the morning.
+        adv.comeback?.let { adv = adv.copy(comeback = it.copy(until = t + Rules.COMEBACK_WINDOW_MS)) }
+        val start = adv.nightStart
+        if (start > 0L && t - start in Rules.NIGHT_MIN_MS..Rules.NIGHT_MAX_MS && adv.nightUse <= Rules.NIGHT_OK_MIN) {
+            adv = adv.copy(pending = adv.pending + Find(at = t, kind = "night"))
+        }
+        adv = adv.copy(nightStart = 0, nightUse = 0.0)
+    }
+
+    private fun lightFlame(t: Long) {
+        val flame = adv.flame + 1
+        val week = League.weekId(d.id)
+        val days = adv.flameDays.filter { League.weekId(it) == week }.toSet() + d.id
+        adv = adv.copy(flame = flame, bestFlame = max(adv.bestFlame, flame), flameDay = d.id, flameDays = days)
+        val g = (Rules.flameGems(flame) * perks.gemMult).roundToInt()
+        gems += g
+        toast("Day $flame of your flame is lit." + if (g > 0) " +$g gems" else "")
+        if (days.size >= Rules.TRAIL_DAYS && adv.trailWeek != week) {
+            adv = adv.copy(trailWeek = week, pending = adv.pending + Find(at = t, kind = "trail"))
+            toast("Trail card full. A guaranteed Epic is waiting.")
+        }
+    }
+
+    private fun comebackTick(dur: Double, end: Long) {
+        val cb = adv.comeback ?: return
+        val need = Rules.COMEBACK_MIN - cb.doneMin
+        if (dur + 1e-6 < need) {
+            adv = adv.copy(comeback = if (end >= cb.until) null else cb.copy(doneMin = cb.doneMin + dur))
+            return
+        }
+        val finishedAt = end - ((dur - need) * 60_000.0).toLong()
+        if (finishedAt > cb.until) {
+            adv = adv.copy(comeback = null)
+            return
+        }
+        charge = min(Rules.MAX_CHARGE, charge + cb.charge)
+        if (cb.streakHours > 0) {
+            cleanSince -= cb.streakHours * 3_600_000L
+            // These milestones were paid before the slip.
+            rewardedH = max(rewardedH, cb.rewardedH)
+        }
+        adv = adv.copy(comeback = null, comebackDay = d.id)
+        toast("Comeback done. You won some of it back.")
+    }
+
+    private fun offerComeback(t: Long, lost: Double, hours: Int, rewarded: Int) {
+        val open = adv.comeback?.takeIf { shield || t < it.until }
+        if (open != null) {
+            // Going back a second time gives up the streak; only the charge can still be won.
+            val kept = open.copy(doneMin = 0.0, streakHours = 0, rewardedH = 0)
+            adv = adv.copy(comeback = if (kept.charge >= 1.0) kept else null)
+        } else if (adv.comebackDay != d.id && (hours >= 1 || lost >= 20.0)) {
+            adv = adv.copy(
+                comeback = Comeback(
+                    until = t + Rules.COMEBACK_WINDOW_MS,
+                    charge = lost * Rules.COMEBACK_SHARE,
+                    streakHours = hours,
+                    rewardedH = rewarded,
+                ),
+            )
         }
     }
 
@@ -364,6 +482,8 @@ private class Work(
         totalSlips += 1
         val hours = Rules.streakHours(cleanSince, t)
         val tierBefore = Rules.tierOf(charge)
+        val rewardedBefore = rewardedH
+        var brokeHours = 0
 
         var lost = 0.0
         var guarded = false
@@ -385,12 +505,14 @@ private class Work(
             freezes -= 1
             toast("Streak Freeze saved your ${hours}h streak.")
         } else {
+            brokeHours = hours
             if (hours > bestH) bestH = hours
             if (hours >= 1) toast("Your ${hours}h streak ended.")
             cleanSince = t
             rewardedH = 0
         }
         forge = forge.copy(lastSlipAt = t, lastSlipLost = lost, lastSlipGuarded = guarded)
+        offerComeback(t, lost, brokeHours, rewardedBefore)
     }
 
     private fun streakTick() {
@@ -411,12 +533,65 @@ private class Work(
 
     private fun rollDay(newId: Long) {
         if (d.id != 0L && d.id != newId) {
+            // Count the streak up to midnight before judging the day.
+            streakTick()
+            // A day the screen never came on is the best day there can be.
+            if (d.screenOn == 0.0 && adv.flameDay < d.id) lightFlame(cursor)
+            collectQuests()
+            settleFlame(newId)
             val top = d.perApp.entries.sortedByDescending { it.value }.take(5).associate { it.key to it.value }
             history = (history + DayRec(d.id, d.charged, d.screenOn, d.distract, d.slips, d.drain, top)).takeLast(60)
         }
         d.reset(newId)
         val wk = League.weekId(newId)
         if (league.weekId != wk) resolveLeague(wk)
+    }
+
+    /** Finished quests are paid even if never tapped: nothing is lost for staying off the app. */
+    private fun collectQuests() {
+        val day = d.toDay()
+        val quests = Quests.forDay(day.id)
+        var claimed = day.claimed
+        var g = 0
+        for (q in quests) {
+            if (q.id !in claimed && Quests.done(q, day)) {
+                g += (q.reward * perks.gemMult).roundToInt()
+                claimed = claimed + q.id
+            }
+        }
+        if (Quests.CHEST_ID !in claimed && quests.all { it.id in claimed }) g += Quests.CHEST_REWARD
+        if (g > 0) {
+            gems += g
+            toast("Yesterday's quest gems were collected for you: +$g")
+        }
+    }
+
+    /** Days that went by without lighting the flame use a rest day; with none left the flame goes out. */
+    private fun settleFlame(newId: Long) {
+        var flame = adv.flame
+        var rest = adv.restLeft
+        var week = adv.restWeek
+        var day = d.id
+        while (day < newId) {
+            val w = League.weekId(day)
+            if (w != week) {
+                week = w
+                rest = Rules.REST_DAYS_PER_WEEK
+            }
+            if (adv.flameDay < day && flame > 0) {
+                if (rest > 0) rest -= 1 else flame = 0
+            }
+            day += 1
+        }
+        val nowWeek = League.weekId(newId)
+        if (nowWeek != week) {
+            week = nowWeek
+            rest = Rules.REST_DAYS_PER_WEEK
+        }
+        if (flame == 0 && adv.flame > 0) toast("Your flame went out. One long lock lights a new one.")
+        else if (rest < adv.restLeft) toast("Rest day used. Your flame is still lit.")
+        adv = adv.copy(flame = flame, restLeft = rest, restWeek = week)
+        if (adv.nextGoalMin > 0) adv = adv.copy(goalMin = adv.nextGoalMin, nextGoalMin = 0)
     }
 
     private fun resolveLeague(newWeek: Long) {
@@ -476,6 +651,7 @@ private class Work(
         col = colRef,
         league = league.copy(weekXp = leagueXp),
         toasts = toasts.toList(),
+        adv = adv.copy(comeback = adv.comeback?.takeIf { shield || now < it.until }),
     )
 
     // The collection is never changed by the engine, so we carry the original through.

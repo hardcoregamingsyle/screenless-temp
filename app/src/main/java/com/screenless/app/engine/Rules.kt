@@ -62,4 +62,50 @@ object Rules {
 
     fun streakHours(cleanSince: Long, t: Long): Int =
         if (cleanSince <= 0L || t < cleanSince) 0 else ((t - cleanSince) / 3_600_000L).toInt()
+
+    // ---------- Adventures: Moss heads out while the phone stays locked ----------
+
+    /** Minutes of unbroken lock that take Moss to each distance. */
+    val TRIP_BANDS = intArrayOf(15, 30, 60, 120)
+
+    /** Locked time past this stops counting, so a phone left in a drawer for a week is not a jackpot. */
+    const val TRIP_CAP = 240.0
+
+    /** -1 = too short to bring anything back, 0..3 = how far Moss got. */
+    fun bandOf(minutes: Int): Int {
+        var b = -1
+        for (i in TRIP_BANDS.indices) if (minutes >= TRIP_BANDS[i]) b = i
+        return b
+    }
+
+    // ---------- Daily flame ----------
+
+    /** The player picks one: the unbroken lock that lights today's flame. */
+    val FLAME_GOALS = intArrayOf(30, 45, 60, 90)
+    const val REST_DAYS_PER_WEEK = 2
+
+    /** The weekly trail card: [TRAIL_STAMPS] stamps, [TRAIL_FREE] of them given at the start. */
+    const val TRAIL_STAMPS = 7
+    const val TRAIL_FREE = 2
+    const val TRAIL_DAYS = TRAIL_STAMPS - TRAIL_FREE
+
+    fun flameGems(days: Int): Int = when (days) {
+        3 -> 10
+        7 -> 25
+        14 -> 40
+        30 -> 80
+        66 -> 150
+        100 -> 250
+        else -> 0
+    }
+
+    // ---------- Comeback after a slip ----------
+    const val COMEBACK_MIN = 30.0
+    const val COMEBACK_WINDOW_MS = 6 * 3_600_000L
+    const val COMEBACK_SHARE = 0.5
+
+    // ---------- A phone-free night ----------
+    const val NIGHT_OK_MIN = 5.0
+    const val NIGHT_MIN_MS = 6 * 3_600_000L
+    const val NIGHT_MAX_MS = 18 * 3_600_000L
 }

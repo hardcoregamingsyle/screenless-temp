@@ -60,6 +60,17 @@ object Packs {
         return w.indices.last { w[it] > 0 }
     }
 
+    /** One card on its own, for trip finds and the trail card. */
+    fun single(weights: DoubleArray, owned: Map<String, CardRec>, rng: Random): Pull {
+        val pool = Cards.ofRarity(Rarity.values()[pick(weights, rng)])
+        val def = pool[rng.nextInt(pool.size)]
+        val finish = pick(FINISH.getValue(def.rarity), rng)
+        val run = def.rarity.run
+        val serial = if (run > 0) rng.nextInt(run) + 1 else 0
+        val isNew = (owned[def.id]?.count ?: 0) == 0
+        return Pull(def.id, finish, serial, isNew, if (isNew) 0 else def.rarity.shards)
+    }
+
     fun roll(
         tier: Int,
         owned: Map<String, CardRec>,

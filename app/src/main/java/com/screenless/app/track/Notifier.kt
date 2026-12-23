@@ -23,6 +23,10 @@ object Notifier {
     const val CH_FORGE = "forge"
     const val CH_ALERT = "alerts"
     const val ID_FORGE = 1
+    private const val ID_RESCUE = 50
+
+    /** When the running rescue countdown ends; 0 = none showing. */
+    @Volatile private var rescueUntil = 0L
 
     fun createChannels(ctx: Context) {
         val nm = ctx.getSystemService(NotificationManager::class.java) ?: return
@@ -47,32 +51,54 @@ object Notifier {
         return PendingIntent.getActivity(ctx, 0, i, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
     }
 
+    /** Locked outside the Sleep Shield: Moss is on a trip. */
+    private fun isAway(s: GameState): Boolean =
+        s.track.permitted && !s.track.shield && (!s.track.screenOn || s.track.keyguard)
+
     fun statusText(s: GameState): String {
         val c = s.forge.charge
         val t = Rules.tierOf(c)
         val h = Rules.streakHours(s.meta.cleanSince, System.currentTimeMillis())
         val streak = " · ${h}h streak"
+        val away = isAway(s) && c >= 0
+        val gone = s.adv.tripMin.toInt()
+        val stop = Rules.TRIP_BANDS.firstOrNull { it > gone }
         return when {
             !s.track.permitted -> "Turn on Usage Access so I can see your screen time"
-            s.track.shield -> "Sleep Shield on · nothing counts until your first pick-up after 4 AM$streak"
+            s.track.shield -> "Sleep Shield on · leave the phone till morning and Moss brings back a dream$streak"
+            away && stop != null -> "Next stop at $stop min · ${c.roundToInt()} charge$streak"
+            away -> "Moss is as far as he goes · ${c.roundToInt()} charge$streak"
             c < 0 -> "In debt ${c.roundToInt()} · lock your phone to earn it back$streak"
             t >= 0 -> "${c.roundToInt()} charge · ${Rules.TIER_NAMES[t]} pack ready$streak"
             else -> "${c.roundToInt()} / 45 to your next pack$streak"
         }
     }
 
-    fun forgeNotification(ctx: Context, s: GameState): Notification =
-        NotificationCompat.Builder(ctx, CH_FORGE)
+    fun forgeNotification(ctx: Context, s: GameState): Notification {
+        val away = isAway(s)
+        // Past the cap the trip stops growing, so a running counter would jump back.
+        val counting = away && s.adv.tripMin < Rules.TRIP_CAP
+        val b = NotificationCompat.Builder(ctx, CH_FORGE)
             .setSmallIcon(R.drawable.ic_stat_tuft)
-            .setContentTitle("Screenless is charging your packs")
+            .setContentTitle(if (away) "Moss is out exploring" else "Screenless is charging your packs")
             .setContentText(statusText(s))
             .setStyle(NotificationCompat.BigTextStyle().bigText(statusText(s)))
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setSilent(true)
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setContentIntent(open(ctx))
-            .build()
+        if (counting) {
+            // A live "gone for 12:34" counter on the lock screen, with nothing to keep updating.
+            b.setWhen(System.currentTimeMillis() - (s.adv.tripMin * 60_000.0).toLong())
+                .setShowWhen(true)
+                .setUsesChronometer(true)
+        } else {
+            b.setShowWhen(false)
+        }
+        return b.build()
+    }
 
     fun updateForge(ctx: Context, s: GameState) {
         if (!canPost(ctx)) return
@@ -107,27 +133,73 @@ object Notifier {
         }
     }
 
-    fun packReady(ctx: Context, tier: Int) {
-        val name = Rules.TIER_NAMES[tier]
-        val next = if (tier < 3) "Keep it locked and it upgrades to ${Rules.TIER_NAMES[tier + 1]} in 30 min." else "That's the best it gets. Rip it!"
-        val title = if (tier == 0) "Your Basic pack is ready" else "Pack upgraded to $name"
-        fire(ctx, "tier$tier", 10 + tier, title, next + " One slip and it's gone.", 5_000L)
+    private fun goHome(ctx: Context): PendingIntent {
+        val i = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        return PendingIntent.getActivity(ctx, 1, i, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
     }
 
-    fun slip(ctx: Context, lost: Double, guarded: Boolean) {
-        val text = if (guarded) "Your Charge Guard took the hit. Close the app, I'm watching."
-        else "Charge reset (−${lost.roundToInt()}). Put the phone down and we start again."
-        fire(ctx, "slip", 20, "Slip! Moss saw that.", text, 30_000L)
+    /** What stepping out right now would save. */
+    fun stakeText(s: GameState, now: Long): String {
+        val c = s.forge.charge.roundToInt()
+        val h = Rules.streakHours(s.meta.cleanSince, now)
+        val keep = listOfNotNull(
+            if (s.meta.guards > 0) "your Charge Guard" else if (c > 0) "$c charge" else null,
+            if (h < 1) null else if (s.meta.streakFreezes > 0) "your Streak Freeze" else "your ${h}h streak",
+        )
+        return if (keep.isEmpty()) "Step out now and you stay out of debt." else "Step out now to keep ${keep.joinToString(" and ")}."
     }
 
-    fun streak(ctx: Context, hours: Int) {
-        fire(ctx, "streak$hours", 30, "$hours-hour streak!", "You've stayed clean for $hours hours. Don't blow it now.", 5_000L)
+    /**
+     * A countdown shown while a scroll app is open and the slip has not happened yet, with one tap home.
+     * Posted once per visit; the system counts it down and removes it.
+     */
+    fun rescue(ctx: Context, msLeft: Long, text: String) {
+        val now = System.currentTimeMillis()
+        if (rescueUntil > now) return
+        if (!Store.state.value.meta.notifyOn || !canPost(ctx)) return
+        val nm = ctx.getSystemService(NotificationManager::class.java) ?: return
+        val n = NotificationCompat.Builder(ctx, CH_ALERT)
+            .setSmallIcon(R.drawable.ic_stat_tuft)
+            .setContentTitle("Still time to step out")
+            .setContentText(text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+            .setWhen(now + msLeft)
+            .setShowWhen(true)
+            .setUsesChronometer(true)
+            .setChronometerCountDown(true)
+            .setTimeoutAfter(msLeft)
+            .setAutoCancel(true)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setContentIntent(goHome(ctx))
+            .addAction(R.drawable.ic_stat_tuft, "GO HOME", goHome(ctx))
+            .build()
+        try {
+            nm.notify(ID_RESCUE, n)
+            rescueUntil = now + msLeft
+        } catch (_: SecurityException) {
+        }
+    }
+
+    fun cancelRescue(ctx: Context) {
+        if (rescueUntil == 0L) return
+        rescueUntil = 0L
+        ctx.getSystemService(NotificationManager::class.java)?.cancel(ID_RESCUE)
+    }
+
+    fun slip(ctx: Context, lost: Double, guarded: Boolean, comeback: Boolean, night: Boolean) {
+        val text = when {
+            comeback && night -> "Sleep now. In the morning, a ${Rules.COMEBACK_MIN.toInt()}-minute lock wins some of it back."
+            comeback -> "Lock the phone for ${Rules.COMEBACK_MIN.toInt()} minutes and win some of it back."
+            guarded -> "Your Charge Guard took the hit. Your charge is safe."
+            else -> "Charge reset (−${lost.roundToInt()}). Lock the phone and we start again."
+        }
+        fire(ctx, "slip", 20, if (comeback) "Your comeback is open" else "Slip", text, 30_000L)
     }
 
     fun shieldWarning(ctx: Context) {
         fire(
             ctx, "shieldwarn", 40, "Sleep Shield starts at 10 PM",
-            "After 10, phone-on time costs −2/min (−4 in distracting apps) and sleeping earns nothing. Wind down!",
+            "After 10, phone-on time costs −2/min (−4 in distracting apps) so put it down before then. Leave it till morning and Moss brings back a dream.",
             20 * 3_600_000L,
         )
     }
