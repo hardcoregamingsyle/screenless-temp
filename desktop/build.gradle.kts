@@ -40,6 +40,10 @@ compose.desktop {
     }
 }
 
+tasks.test {
+    testLogging { exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }
+}
+
 /** Draws the big scenes to PNG files, so they can be checked without a phone or a screen. */
 tasks.register<JavaExec>("previews") {
     classpath = sourceSets["main"].runtimeClasspath

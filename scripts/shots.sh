@@ -42,11 +42,18 @@ shot() {
 }
 
 snap() { adb exec-out screencap -p > "$OUT/$1.png"; }
-tap() { adb shell input tap "$1" "$2"; sleep "$3"; }
+# Positions below are for a 1080x2400 screen. NUM/DEN turns them into real pixels.
+NUM=1; DEN=1
+px() { echo $(($1 * NUM / DEN)); }
+tap() { adb shell input tap "$(px "$1")" "$(px "$2")"; sleep "$3"; }
+swipe() { adb shell input swipe "$(px "$1")" "$(px "$2")" "$(px "$3")" "$(px "$4")" "$5"; }
 
-# At its exact native size the emulator locks up for good as soon as an app animates without a pause.
-# Two pixels narrower makes it take another path for drawing, and the layout is the same.
-if [ "$PART" != tablet ]; then adb shell wm size 1078x2400; sleep 4; fi
+# At full size the emulator, which draws in software, locks up for good after a while.
+# Two thirds of the pixels at two thirds of the density is the same layout for less than half the work.
+if [ "$PART" != tablet ]; then
+  adb shell wm size 720x1600; adb shell wm density 280; sleep 4
+  NUM=2; DEN=3
+fi
 
 if [ "$PART" = main ]; then
   shot onboard 6
@@ -62,16 +69,14 @@ if [ "$PART" = main ]; then
   shot apps 14
   tap 540 1170 2; snap apps_sheet
   shot league 6
-  adb shell input swipe 540 1900 540 300 400; sleep 2; snap friends
+  swipe 540 1900 540 300 400; sleep 2; snap friends
   shot you 6
   tap 153 290 2; snap you_avatars
   shot you 5 you_top
-  adb shell input swipe 540 1900 540 200 300; sleep 1; adb shell input swipe 540 1900 540 700 400; sleep 2; snap you_settings
-  # Last, because scrolling the busiest screen is what the emulator copes with worst.
+  swipe 540 1900 540 200 300; sleep 1; swipe 540 1900 540 700 400; sleep 2; snap you_settings
   shot debt 6
   shot home 7
-  adb shell input swipe 540 1900 540 700 400; sleep 4; snap home_2
-  adb shell input swipe 540 1900 540 500 400; sleep 4; snap home_3
+  for i in 2 3 4 5 6; do swipe 540 1850 540 650 700; sleep 4; snap home_$i; done
 fi
 
 if [ "$PART" = fight ]; then
@@ -88,8 +93,8 @@ if [ "$PART" = fight ]; then
   shot launch 6
   # The pack ceremony: drag across the top to tear it, then flip the first cards.
   shot pack 6
-  adb shell input swipe 250 1090 540 1090 500; sleep 1; snap pack_half
-  adb shell input swipe 200 1090 900 1090 600
+  swipe 250 1090 540 1090 500; sleep 1; snap pack_half
+  swipe 200 1090 900 1090 600
   sleep 3; snap pack_card_back
   tap 540 1100 3; snap pack_card_front
   tap 540 1100 1; tap 540 1100 3; snap pack_card2
@@ -100,12 +105,11 @@ if [ "$PART" = tablet ]; then
   # A small, short phone first: the tightest screen the app has to fit.
   adb shell wm size 720x1280; adb shell wm density 320; sleep 4
   shot home 8 small_home
-  adb shell input swipe 360 1000 360 300 400; sleep 4; snap small_home_2
-  adb shell input swipe 360 1000 360 300 400; sleep 4; snap small_home_3
+  for i in 2 3; do swipe 360 1000 360 250 700; sleep 4; snap small_home_$i; done
   shot raid 9 small_raid
   shot ko 9 small_ko; tap 360 640 3; snap small_ko_restored
   shot pack 6 small_pack
-  adb shell input swipe 120 560 620 560 600; sleep 3; snap small_pack_back
+  swipe 120 560 620 560 600; sleep 3; snap small_pack_back
   tap 360 560 3; snap small_pack_front
   # The same app on a tablet, both ways round.
   adb shell wm size 1600x2560; sleep 4
