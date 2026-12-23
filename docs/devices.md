@@ -17,7 +17,8 @@ The phone app has no internet permission, on purpose: it is the simplest proof t
 * You pick 15, 25, 50 or 90 minutes and start a block. A finished block keeps every minute. A broken one keeps half.
 * A distracting app or site in front for 15 seconds ends the block. Moss pops up first and asks. A quick wrong click is fine.
 * Each focus minute is worth half a locked phone minute, up to 180 a day. A day with at least 30 focus minutes and no more than 30 distracted ones pays 5 extra gems.
-* The code holds the day, the minutes, the number of slips and a number from 1 to 31 that tells laptops apart. The same minutes are never paid twice. It is not cheat-proof, and does not try to be.
+* The code holds the day, the minutes, the number of slips and a number from 1 to 31 that tells laptops apart. The same minutes are never paid twice, two laptops on one day both count, and yesterday's code stays up for one more day. It is not cheat-proof, and does not try to be.
+* Only one copy runs at a time, so two windows cannot overwrite each other's minutes.
 * It reads the name of the window in front, compares it to a short list and forgets it. Only totals are saved.
 
 Limits: the laptop sees a page title, not what the page is about, so it cannot tell a lesson on YouTube from a gaming video. Any distraction can be switched off for that reason. The app is not signed, so Windows shows a warning the first time.

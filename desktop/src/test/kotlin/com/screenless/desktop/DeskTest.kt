@@ -87,6 +87,27 @@ class DeskTest {
         assertEquals(15.0, next.totalMin, 0.01)
     }
 
+    @Test
+    fun yesterdaysCodeIsStillThereInTheMorning() {
+        val s = run(started(50), 50 * 60 + 1, clean).state
+        val next = Desk.tick(s, 1.0, clean, day + 1).state
+        val d = Codes.readDesk(Desk.yesterdaysCode(next)!!)!!
+        assertEquals(50, d.focusMin)
+        assertEquals((day and 63).toInt(), d.day)
+        assertEquals(25, Desk.yesterdaysHits(next))
+        assertNull("two days later it is gone", Desk.yesterdaysCode(Desk.roll(next, day + 2)))
+        assertNull("a laptop left off for a week", Desk.yesterdaysCode(Desk.roll(s, day + 7)))
+    }
+
+    @Test
+    fun hidingBehindTheQuestionDoesNotHelp() {
+        val mine = Seen(own = true)
+        assertEquals("youtube", Desk.behind(mine, "youtube").distraction)
+        assertNull("no question up, so it is just our own window", Desk.behind(mine, null).distraction)
+        assertNull("went back to work", Desk.behind(clean, "youtube").distraction)
+        assertEquals(Ended.BROKEN, run(started(), 16, Desk.behind(mine, "youtube")).ended)
+    }
+
     // Titles as real browsers write them.
     @Test
     fun sitesAreFoundInRealTitles() {
@@ -107,7 +128,10 @@ class DeskTest {
         assertEquals("youtube", Distractions.find("msedge.exe", "Lofi beats - YouTube - Microsoft\u200b Edge"))
         assertEquals("x", Distractions.find("msedge.exe", "(2) Home / X and 1 more page - Personal - Microsoft\u200b Edge"))
         assertEquals("youtube", Distractions.find("firefox.exe", "Lofi beats - YouTube \u2014 Mozilla Firefox"))
+        assertEquals("youtube", chrome("Wikipedia explained - YouTube"))
         assertEquals("games", Distractions.find("C:\\Games\\RobloxPlayerBeta.exe", "Roblox"))
+        assertEquals("games", Distractions.find("C:\\runtime\\bin\\javaw.exe", "Minecraft 1.21.4 - Singleplayer"))
+        assertEquals("games", Distractions.find("Minecraft.Windows.exe", "Minecraft"))
     }
 
     @Test
@@ -119,6 +143,12 @@ class DeskTest {
         assertNull(Distractions.find("msedge.exe", "Homework plan and 2 more pages - Personal - Microsoft\u200b Edge"))
         assertNull(chrome("New Tab"))
         assertNull(chrome(""))
+        assertNull(chrome("YouTube - Wikipedia"))
+        assertNull(chrome("youtube - Google Search"))
+        assertNull(chrome("Instagram - Google Docs"))
+        assertNull(Distractions.find("msedge.exe", "YouTube - Wikipedia - Personal - Microsoft\u200b Edge"))
+        assertNull(Distractions.find("msedge.exe", "YouTube - Wikipedia - Microsoft\u200b Edge"))
+        assertNull(Distractions.find("javaw.exe", "My project - IntelliJ"))
         assertNull(Distractions.find("WINWORD.EXE", "YouTube - Word"))
         assertNull(Distractions.find("", ""))
     }

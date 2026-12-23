@@ -19,7 +19,7 @@ object Distractions {
         Distraction("twitch", "Twitch", listOf("twitch")),
         Distraction("netflix", "Netflix and streaming", listOf("netflix", "primevideo", "disney+", "disneyplus")),
         Distraction("discord", "Discord", listOf("discord"), on = false),
-        Distraction("games", "Games", listOf("steam", "steamwebhelper", "robloxplayerbeta", "roblox", "epicgameslauncher", "minecraft", "fortniteclient-win64-shipping", "valorant", "valorant-win64-shipping", "leagueclient")),
+        Distraction("games", "Games", listOf("steam", "steamwebhelper", "robloxplayerbeta", "roblox", "epicgameslauncher", "minecraft", "minecraft.windows", "minecraftlauncher", "fortniteclient-win64-shipping", "valorant", "valorant-win64-shipping", "leagueclient")),
     )
 
     private val BROWSERS = setOf(
@@ -37,6 +37,13 @@ object Distractions {
     private val COUNT = Regex("^\\(\\d+\\+?\\)\\s*")
     private val CUTS = Regex("\\s+[-\u2013\u2014|\u2022\u00b7]\\s+")
 
+    /** Pages about a site, not the site: homework, a search, an article. */
+    private val ABOUT = setOf(
+        "wikipedia", "wiktionary", "google search", "search", "google docs", "google slides", "google sheets", "google drive",
+        "google classroom", "google scholar", "google translate", "word", "powerpoint", "excel", "onenote", "stack overflow",
+        "khan academy", "britannica", "notion", "canva",
+    )
+
     fun base(process: String): String =
         process.substringAfterLast('\\').substringAfterLast('/').lowercase().removeSuffix(".exe").removeSuffix(".app")
 
@@ -44,6 +51,8 @@ object Distractions {
     fun find(process: String, title: String): String? {
         val p = base(process)
         if (p in BROWSERS) return site(title)
+        // Minecraft Java runs inside Java itself, so only the title gives it away.
+        if ((p == "javaw" || p == "java") && title.startsWith("Minecraft")) return "games"
         return ALL.firstOrNull { p in it.apps }?.id
     }
 
@@ -56,9 +65,10 @@ object Distractions {
         val parts = t.split(CUTS).map { it.trim() }
         // Edge puts the profile name last ("YouTube - Personal"), so the one before it is looked at as well.
         val ends = if (title.replace("\u200b", "").endsWith("Microsoft Edge")) parts.takeLast(2) else parts.takeLast(1)
-        for (raw in ends + parts.first()) {
+        for (raw in ends.reversed() + parts.first()) {
             val part = raw.lowercase()
             when {
+                part in ABOUT -> return null
                 part == "youtube" || part == "youtube shorts" -> return "youtube"
                 part == "instagram" || part.startsWith("instagram photos") || part.startsWith("instagram reel") -> return "instagram"
                 part == "tiktok" || part == "make your day" -> return "tiktok"

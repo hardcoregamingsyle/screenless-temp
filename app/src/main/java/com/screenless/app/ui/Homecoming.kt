@@ -62,21 +62,27 @@ private const val BAG = 2
  * It takes a few seconds, every part can be skipped, and the big button at the end sends you away again.
  */
 @Composable
-fun HomecomingScreen(s: GameState, h: Actions.Homecoming, hour: Float, onSendOut: () -> Unit, onStay: () -> Unit, start: Int = FIGHT) {
+fun HomecomingScreen(s: GameState, h: Actions.Homecoming, hour: Float, onSendOut: () -> Unit, onStay: () -> Unit, onEnd: () -> Unit = {}, start: Int = FIGHT) {
     val hasLoot = h.loot.isNotEmpty()
     var stage by remember {
         mutableIntStateOf(if (h.battle != null && start == FIGHT) FIGHT else if (hasLoot && start <= CRATE) CRATE else BAG)
     }
     val battle = h.battle
+    LaunchedEffect(stage) { if (stage == BAG) onEnd() }
     when {
         stage == FIGHT && battle != null -> BattleScreen(
             battle, hour,
             headline = if (h.minutes > 0) "While your phone was locked for ${fmtMin(h.minutes.toDouble())}" else "While you were away",
             notes = listOfNotNull(
-                if (h.call > 0 && h.minutes >= h.call) "You called ${h.call} minutes and made it: +25%" else null,
+                when {
+                    h.call == 0 -> null
+                    h.callAtBedtime -> "You kept your ${h.call}-minute call until bedtime: +25%"
+                    else -> "You called ${h.call} minutes and made it: +25%"
+                },
                 if (battle.bonusPct > 0) "Your cards helped: +${battle.bonusPct}%" else null,
             ),
             hat = s.meta.hat,
+            inset = Modifier.statusBarsPadding().navigationBarsPadding(),
             trophyCard = { pull ->
                 Box(Modifier.width(118.dp)) {
                     CardFace(Cards.byId.getValue(pull.cardId), Modifier.fillMaxWidth(), finish = pull.finish, serial = pull.serial, isNew = pull.isNew)

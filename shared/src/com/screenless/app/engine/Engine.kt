@@ -280,9 +280,9 @@ private class Work(
             if (end == bt) {
                 when (kind) {
                     Boundary.SHIELD_START -> {
-                        bankTrip(bt)
+                        bankTrip(bt, bedtime = !screenOn || keyguard)
                         shield = true
-                        adv = adv.copy(nightStart = bt, nightUse = 0.0, comeback = adv.comeback?.takeIf { bt < it.until })
+                        adv = adv.copy(callMin = 0, nightStart = bt, nightUse = 0.0, comeback = adv.comeback?.takeIf { bt < it.until })
                     }
                     Boundary.SHIELD_END -> if (screenOn && shield) {
                         shield = false
@@ -369,20 +369,20 @@ private class Work(
         comebackTick(dur, end)
     }
 
-    /** The trip is over: the phone was unlocked, or it is bedtime. */
-    private fun bankTrip(t: Long) {
+    /** The trip is over: the phone was unlocked, or it is [bedtime] and still locked, which settles a running call as made. */
+    private fun bankTrip(t: Long, bedtime: Boolean = false) {
         val minutes = wholeMin(adv.tripMin)
         if (minutes >= 1) {
             // The very first lock always wins something, even after a single minute, so nobody waits to see how this works.
             val first = adv.totalTrips == 0
             val call = adv.callMin
-            val made = call in 1..minutes
+            val made = call > 0 && (bedtime || minutes >= call)
             var dmg = Raid.damage(minutes) * (if (made) 1.0 + Raid.CALL_BONUS else 1.0)
             if (first && raid.wins == 0) dmg = max(dmg, (Raid.hp(0) - raid.hurt).toDouble())
             raid = raid.copy(queued = raid.queued + dmg)
             if (first || minutes >= Rules.leastTrip(adv.totalTrips)) {
                 d.trips += 1
-                val find = Find(at = t, minutes = minutes, kind = if (first) "first" else "trip", call = call)
+                val find = Find(at = t, minutes = minutes, kind = if (first) "first" else "trip", call = call, made = made)
                 adv = adv.copy(pending = adv.pending + find, totalTrips = adv.totalTrips + 1)
             }
             if (call > 0) adv = adv.copy(callMin = 0, calls = adv.calls + 1, callHits = adv.callHits + (if (made) 1 else 0))

@@ -34,13 +34,10 @@ data class RaidState(
 /** What the laptop has handed over by code. */
 @Serializable
 data class DeskLink(
-    val day: Long = 0,
-    /** Focus minutes already paid for on [day]. */
-    val paidMin: Int = 0,
-    val distractMin: Int = 0,
-    val slips: Int = 0,
-    /** Epoch day the clean-laptop bonus was last given. */
-    val bonusDay: Long = 0,
+    /** Focus minutes already paid for, by "day/laptop". Only today and yesterday are kept. */
+    val paid: Map<String, Int> = emptyMap(),
+    /** Epoch days that already gave the clean-laptop bonus. Only recent ones are kept. */
+    val bonusDays: Set<Long> = emptySet(),
     val totalMin: Int = 0,
 )
 
@@ -64,6 +61,8 @@ data class Find(
     val kind: String = "trip",
     /** The target the player called before locking. 0 = none. */
     val call: Int = 0,
+    /** The call was made, or bedtime came while it was still running. */
+    val made: Boolean = false,
 )
 
 /** A second chance after a slip: lock for a while and get part of what you lost back. */
@@ -133,6 +132,8 @@ data class Meta(
     val scanAt: Long = 0,
     val account: Account? = null,
     val guest: Boolean = false,
+    /** What friends see. Empty = the first name on the account. */
+    val nick: String = "",
     /** Which profile character (see ui.Avatar). Different from Moss, the mascot. */
     val avatar: Int = 0,
     val hat: String = "none",

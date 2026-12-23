@@ -9,6 +9,10 @@ import kotlin.math.min
 @Serializable
 data class Block(val goalMin: Int, val doneSec: Double = 0.0, val offSec: Double = 0.0)
 
+/** A finished day whose code may not have been typed in yet. */
+@Serializable
+data class PastDay(val day: Long, val focusMin: Double, val distractMin: Double, val slips: Int)
+
 /** Everything the laptop remembers. Only totals: no titles, no history of what was open. */
 @Serializable
 data class DeskState(
@@ -18,6 +22,8 @@ data class DeskState(
     val slips: Int = 0,
     val blocks: Int = 0,
     val block: Block? = null,
+    /** Yesterday, kept for one more day because people often type the code in the next morning. */
+    val yesterday: PastDay? = null,
     val bestDayMin: Int = 0,
     val totalMin: Double = 0.0,
     /** Picked once at random, so two laptops give different codes. */
@@ -29,8 +35,8 @@ data class DeskState(
     val calm: Boolean = false,
 )
 
-/** What was in front during the last tick. */
-data class Seen(val distraction: String? = null, val idleSec: Int = 0)
+/** What was in front during the last tick. [own] = Screenless itself, or nothing that could be read. */
+data class Seen(val distraction: String? = null, val idleSec: Int = 0, val own: Boolean = false)
 
 enum class Ended { NONE, FINISHED, BROKEN }
 
@@ -59,7 +65,13 @@ object Desk {
     fun start(s: DeskState): DeskState = s.copy(block = Block(s.pick))
 
     fun roll(s: DeskState, today: Long): DeskState =
-        if (s.day == today) s else s.copy(day = today, focusMin = 0.0, distractMin = 0.0, slips = 0, blocks = 0)
+        if (s.day == today) s else s.copy(
+            day = today, focusMin = 0.0, distractMin = 0.0, slips = 0, blocks = 0,
+            yesterday = if (s.day == today - 1 && s.focusMin >= 1.0) PastDay(s.day, s.focusMin, s.distractMin, s.slips) else null,
+        )
+
+    /** While Moss's question is up, the thing it asks about is still open behind it, so it still counts. */
+    fun behind(seen: Seen, asking: String?): Seen = if (asking != null && seen.own) seen.copy(distraction = asking) else seen
 
     fun tick(s0: DeskState, dt: Double, seen: Seen, today: Long): Step {
         val s = roll(s0, today)
@@ -97,8 +109,16 @@ object Desk {
 
     fun stop(s: DeskState): Step = s.block?.let { finish(s, it, Ended.BROKEN) } ?: Step(s)
 
-    fun code(s: DeskState): String =
-        Codes.desk(Codes.Desk((s.day and 63L).toInt(), s.focusMin.toInt(), s.distractMin.toInt(), s.slips, s.laptop))
+    private fun code(d: PastDay, laptop: Int): String =
+        Codes.desk(Codes.Desk((d.day and 63L).toInt(), d.focusMin.toInt(), d.distractMin.toInt(), d.slips, laptop))
 
-    fun hits(s: DeskState): Int = (min(s.focusMin.toInt(), Rules.DESK_CAP_MIN) * Rules.DESK_DAMAGE).toInt()
+    fun code(s: DeskState): String = code(PastDay(s.day, s.focusMin, s.distractMin, s.slips), s.laptop)
+
+    fun yesterdaysCode(s: DeskState): String? = s.yesterday?.let { code(it, s.laptop) }
+
+    private fun hits(focusMin: Double): Int = (min(focusMin.toInt(), Rules.DESK_CAP_MIN) * Rules.DESK_DAMAGE).toInt()
+
+    fun hits(s: DeskState): Int = hits(s.focusMin)
+
+    fun yesterdaysHits(s: DeskState): Int = hits(s.yesterday?.focusMin ?: 0.0)
 }

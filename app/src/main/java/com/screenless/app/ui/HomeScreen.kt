@@ -211,6 +211,7 @@ private fun ChargeCard(s: GameState, onRip: () -> Unit, modifier: Modifier) {
         Spacer(Modifier.height(6.dp))
         val next = Rules.TIER_AT.firstOrNull { it > c }
         val hint = when {
+            s.track.shield && next != null -> "Sleep Shield is on. Charging starts again with your first pick-up after 4 AM."
             c < 0 -> "Lock your phone to climb back to zero. You need ${(-c).roundToInt()} more minutes."
             next == null -> "Fully charged. Open it to lock it in."
             tier < 0 -> "${(next - c).roundToInt().coerceAtLeast(1)} min until your first pack"
@@ -225,7 +226,7 @@ private fun ChargeCard(s: GameState, onRip: () -> Unit, modifier: Modifier) {
         )
         Spacer(Modifier.height(14.dp))
         Chunky(
-            if (tier >= 0) "OPEN ${Rules.TIER_NAMES[tier].uppercase()} PACK" else "LOCK YOUR PHONE TO CHARGE",
+            if (tier >= 0) "OPEN ${Rules.TIER_NAMES[tier].uppercase()} PACK" else if (s.track.shield) "BACK IN THE MORNING" else "LOCK YOUR PHONE TO CHARGE",
             onRip,
             Modifier.fillMaxWidth(),
             color = if (tier >= 0) tierColor(tier) else C.green,
@@ -234,7 +235,10 @@ private fun ChargeCard(s: GameState, onRip: () -> Unit, modifier: Modifier) {
         )
         if (tier >= 0) {
             Spacer(Modifier.height(2.dp))
-            T("Slip into a scroll app for 15 seconds and this pack is gone. Open it to lock it in.", 12, C.sub, align = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+            T(
+                if (s.meta.guards > 0) "A Charge Guard will take one slip for this pack, but staying in a scroll app still drains it. Open it to lock it in."
+                else "Slip into a scroll app for 15 seconds and this pack is gone. Open it to lock it in.",
+                12, C.sub, align = TextAlign.Center, modifier = Modifier.fillMaxWidth())
         }
     }
 }

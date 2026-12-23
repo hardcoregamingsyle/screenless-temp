@@ -67,9 +67,10 @@ object Notifier {
         val stop = Rules.TRIP_BANDS.firstOrNull { it > gone }
         return when {
             !s.track.permitted -> "Turn on Usage Access so I can see your screen time"
-            s.track.shield -> "Sleep Shield on · leave the phone till morning and Moss brings back a dream$streak"
+            Rules.dreamPossible(s) -> "Sleep Shield on · leave the phone till morning and Moss brings back a dream$streak"
+            s.track.shield -> "Sleep Shield on · charging starts again in the morning$streak"
             away && stop != null -> "${CRATE_NAMES[Rules.TRIP_BANDS.indexOf(stop)]} crate at $stop min · ${c.roundToInt()} charge$streak"
-            away -> "Crystal crate earned, still hitting · ${c.roundToInt()} charge$streak"
+            away -> "Crystal crate earned · ${c.roundToInt()} charge$streak"
             c < 0 -> "In debt ${c.roundToInt()} · lock your phone to earn it back$streak"
             t >= 0 -> "${c.roundToInt()} charge · ${Rules.TIER_NAMES[t]} pack ready$streak"
             else -> "${c.roundToInt()} / 45 to your next pack$streak"

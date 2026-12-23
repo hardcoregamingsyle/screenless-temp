@@ -153,7 +153,8 @@ object Voice {
         val h = Rules.streakHours(s.meta.cleanSince, now)
         return when {
             !s.track.permitted -> "I can't see your screen time yet. Turn on Usage Access and I'll start charging."
-            s.track.shield -> "Shhh, it's sleep time. Leave the phone till morning and I'll bring you back a dream."
+            Rules.dreamPossible(s) -> "Shhh, it's sleep time. Leave the phone till morning and I'll bring you back a dream."
+            s.track.shield -> "Shhh, it's sleep time. No dream tonight, but a good sleep still beats a scroll."
             now - s.forge.lastSlipAt < 30 * 60_000L && s.forge.lastSlipAt > 0 ->
                 if (s.adv.comeback != null) "Happens to everyone. Lock the phone for 30 minutes and we win some back."
                 else "Happens to everyone. Lock the phone and we go again."

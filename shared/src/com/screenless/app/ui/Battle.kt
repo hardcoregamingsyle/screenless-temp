@@ -19,7 +19,9 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
@@ -32,6 +34,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -59,6 +64,7 @@ fun hitsFor(damage: Int): Int = (4f + sqrt(damage.toFloat()) * 0.9f).roundToInt(
  * scale, the last one lands heavy. Beating a boss brings a piece of the valley back and hands over a card.
  *
  * Tap to skip ahead. It ends on its own and never asks you to stay.
+ * [inset] keeps the words clear of the phone's own bars; the picture still fills the screen.
  */
 @Composable
 fun BattleScreen(
@@ -67,6 +73,7 @@ fun BattleScreen(
     headline: String,
     notes: List<String>,
     hat: String = "none",
+    inset: Modifier = Modifier,
     trophyCard: @Composable (Pull) -> Unit = {},
     onDone: () -> Unit,
 ) {
@@ -104,8 +111,8 @@ fun BattleScreen(
 
             val n = hitsFor(b.dealt)
             var gap = 250f
-            val bossY = fx.height * 0.36f
-            val mossY = fx.height * 0.72f
+            val bossY = fx.height * BOSS_Y
+            val mossY = fx.height * 0.68f
             for (h in 1..n) {
                 if (skip) break
                 val last = h == n
@@ -117,7 +124,7 @@ fun BattleScreen(
                 }
                 val kind = if (last) Bit.STAR else if (h % 3 == 0) Bit.STAR else Bit.LEAF
                 Feel.play("swish", rate = 0.9f + (h % 4) * 0.12f, volume = 0.35f)
-                fx.shoot(27f, mossY, 54f + (h * 37 % 19) - 9f, bossY + (h * 53 % 21) - 10f, if (last) 0.30f else 0.2f, if (last) 6.5f else 3.4f, if (last) C.gold else LEAVES[h % 3], kind) {
+                fx.shoot(27f, mossY, 56f + (h * 7 % 19) - 9f, bossY + (h * 11 % 21) - 10f, if (last) 0.30f else 0.2f, if (last) 6.5f else 3.4f, if (last) C.gold else LEAVES[h % 3], kind) {
                     hurt = upTo.toFloat()
                     dealt += share
                     fx.punch.floatValue = if (last) 1f else 0.72f
@@ -135,7 +142,7 @@ fun BattleScreen(
                         if (gap > 95f || h % 2 == 0) Feel.buzz(Buzz.HIT, 0.35f + 0.5f * h / n)
                         fx.shake(0.9f)
                         fx.burst(9, 56f, bossY, listOf(tint, Color.White), Bit.DOT, speed = 62f, size = 1.1f, life = 0.45f)
-                        fx.word("$share", 44f + (h * 29 % 30), bossY - 8f - (h * 17 % 12), 7f, Color.White)
+                        fx.word("$share", 40f + (h * 13 % 33), bossY - 6f - (h * 5 % 14), 6.4f, Color.White)
                     }
                 }
                 lunge.snapTo(1f)
@@ -177,12 +184,13 @@ fun BattleScreen(
             leave.animateTo(1f, tween(760, easing = FastOutLinearInEasing))
 
             act = Act.RESTORE
+            // "Tap to go on" is up from here, so a tap from here on counts.
+            taps.tryReceive()
             bloom.snapTo(0f)
             pause(260)
             Feel.play("grow")
             Feel.buzz(Buzz.WIN)
             bloom.animateTo(1f, spring(dampingRatio = 0.42f, stiffness = 120f))
-            taps.tryReceive()
             taps.receive()
             Feel.tap()
         }
@@ -196,9 +204,10 @@ fun BattleScreen(
         contentAlignment = Alignment.TopCenter,
     ) {
         if (act == Act.RESTORE) {
-            Restored(blow, boss, hour, clock, bloom.asState(), battle.trophies.firstOrNull { it.wins == blow.wins }, trophyCard)
+            Restored(blow, boss, hour, clock, bloom.asState(), battle.trophies.firstOrNull { it.wins == blow.wins }, inset, trophyCard)
         } else {
-            BoxWithConstraints(fx.shaken(Modifier.widthIn(max = 560.dp).fillMaxSize())) {
+            Arena(Raid.restored(blow.wins), hour, clock)
+            BoxWithConstraints(fx.shaken(inset.widthIn(max = 560.dp).fillMaxSize())) {
                 val w = maxWidth
                 val h = maxHeight
                 Column(Modifier.fillMaxWidth().padding(horizontal = 22.dp).padding(top = h * 0.045f), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -206,9 +215,14 @@ fun BattleScreen(
                     Spacer(Modifier.height(10.dp))
                     BossHud(boss.name, blow.hp, hurt)
                 }
+                Box(
+                    Modifier.offset(x = w * 0.33f, y = h * BOSS_Y + w * 0.26f).size(w * 0.46f, w * 0.07f)
+                        .graphicsLayer { alpha = enter.value.coerceIn(0f, 1f) * (1f - leave.value) }
+                        .drawBehind { drawOval(Color.Black.copy(alpha = 0.2f), Offset.Zero, Size(size.width, size.height)) },
+                )
                 BossArt(
                     boss.id, w * 0.62f, clock,
-                    Modifier.offset(x = w * 0.25f, y = h * 0.36f - w * 0.31f).graphicsLayer {
+                    Modifier.offset(x = w * 0.25f, y = h * BOSS_Y - w * 0.31f).graphicsLayer {
                         val e = enter.value
                         val l = leave.value
                         translationX = (1f - e) * size.width * 1.2f + l * size.width * 1.1f
@@ -221,14 +235,14 @@ fun BattleScreen(
                 )
                 Moss(
                     if (act == Act.FIGHT) Mood.HAPPY else Mood.HYPE, w * 0.42f,
-                    Modifier.offset(x = w * 0.03f, y = h * 0.70f - w * 0.2f).graphicsLayer {
+                    Modifier.offset(x = w * 0.03f, y = h * 0.66f - w * 0.2f).graphicsLayer {
                         translationX = lunge.value * size.width * 0.16f
                         rotationZ = lunge.value * 7f
                     },
                     hat = hat, wave = act == Act.STANDING,
                 )
                 Row(
-                    Modifier.offset(x = w * 0.46f, y = h * 0.74f),
+                    Modifier.offset(x = w * 0.46f, y = h * 0.70f),
                     horizontalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
                     for ((k, id) in battle.crew.withIndex()) {
@@ -238,10 +252,12 @@ fun BattleScreen(
                     }
                 }
                 if (act == Act.LAST_WORDS) {
-                    Quote(boss.lastWords, Modifier.align(Alignment.TopCenter).offset(y = h * 0.36f - w * 0.42f))
+                    Quote(boss.lastWords, Modifier.align(Alignment.TopCenter).offset(y = h * BOSS_Y - w * 0.43f))
                 }
                 Column(
-                    Modifier.align(Alignment.BottomCenter).padding(bottom = h * 0.04f).fillMaxWidth().padding(horizontal = 22.dp),
+                    Modifier.align(Alignment.BottomCenter).padding(start = 16.dp, end = 16.dp, bottom = 14.dp).fillMaxWidth()
+                        .then(if (act == Act.STANDING) Modifier.background(Color(0xCC0E1A33), RoundedCornerShape(24.dp)) else Modifier)
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     if (act == Act.STANDING) {
@@ -260,6 +276,9 @@ fun BattleScreen(
         }
     }
 }
+
+/** How far down the screen the boss floats. */
+private const val BOSS_Y = 0.39f
 
 /** Puts the health that is left into something you can picture. */
 fun locksLeft(hp: Int): String {
@@ -290,6 +309,7 @@ private fun Restored(
     clock: State<Float>,
     bloom: State<Float>,
     trophy: Raid.Trophy?,
+    inset: Modifier,
     card: @Composable (Pull) -> Unit,
 ) {
     val party = remember { Fx(11) }
@@ -299,15 +319,17 @@ private fun Restored(
         party.burst(24, 50f, 26f, listOf(Color.White, C.gold), Bit.STAR, speed = 80f, size = 1.5f, life = 1.1f)
     }
     val again = blow.wins >= Raid.BOSSES.size
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+    BoxWithConstraints(inset.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+        // On short, wide screens the picture gives up some width so the prize still fits under it.
+        val picture = maxHeight * 0.66f
         Column(
-            Modifier.widthIn(max = 520.dp).fillMaxSize().padding(horizontal = 18.dp),
+            Modifier.widthIn(max = 520.dp).fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 14.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
             T(if (again) "${boss.name} is down again" else "${boss.pieceName} ${if (boss.pieceName.endsWith("s")) "are" else "is"} back", 30, Color.White, FontWeight.Black, align = TextAlign.Center)
             Spacer(Modifier.height(12.dp))
-            Box(Modifier.clip(RoundedCornerShape(26.dp))) {
+            Box(Modifier.widthIn(max = picture).clip(RoundedCornerShape(26.dp))) {
                 ValleyScene(Raid.restored(blow.wins + 1), hour, clock, bloom = bloom)
             }
             Spacer(Modifier.height(12.dp))

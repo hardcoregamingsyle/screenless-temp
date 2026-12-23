@@ -13,8 +13,11 @@ import java.util.concurrent.TimeUnit
 interface Watch {
     fun look(): Seen
 
-    /** Puts the window in front away. Does nothing where the system does not allow it. */
+    /** Puts the distracting window away. */
     fun putAway() {}
+
+    /** False where the system does not let one app put another away, so the player has to do it. */
+    val canPutAway: Boolean get() = true
 
     /** False where only programs can be recognised, not websites inside a browser. */
     val seesSites: Boolean
@@ -31,6 +34,8 @@ interface Watch {
     }
 }
 
+private val ME = ProcessHandle.current().pid()
+
 private class WindowsWatch : Watch {
     override val seesSites = true
 
@@ -43,21 +48,22 @@ private class WindowsWatch : Watch {
             User32.INSTANCE.GetLastInputInfo(idle)
             // Both counters are 32-bit and wrap around after 49 days, so subtract as ints.
             val idleSec = ((Kernel32.INSTANCE.GetTickCount() - idle.dwTime).toLong() and 0xFFFFFFFFL) / 1000L
-            val w = User32.INSTANCE.GetForegroundWindow() ?: return Seen(null, idleSec.toInt())
+            val w = User32.INSTANCE.GetForegroundWindow() ?: return Seen(null, idleSec.toInt(), own = true)
+            val pid = IntByReference()
+            User32.INSTANCE.GetWindowThreadProcessId(w, pid)
+            if (pid.value.toLong() == ME) return Seen(null, idleSec.toInt(), own = true)
             val buf = CharArray(512)
             User32.INSTANCE.GetWindowText(w, buf, buf.size)
-            val id = Distractions.find(process(w), Native.toString(buf))
+            val id = Distractions.find(process(pid.value), Native.toString(buf))
             if (id != null) last = w
             return Seen(id, idleSec.toInt())
         } catch (_: Throwable) {
-            return Seen()
+            return Seen(own = true)
         }
     }
 
-    private fun process(w: WinDef.HWND): String {
-        val pid = IntByReference()
-        User32.INSTANCE.GetWindowThreadProcessId(w, pid)
-        val h = Kernel32.INSTANCE.OpenProcess(WinNT.PROCESS_QUERY_LIMITED_INFORMATION, false, pid.value) ?: return ""
+    private fun process(pid: Int): String {
+        val h = Kernel32.INSTANCE.OpenProcess(WinNT.PROCESS_QUERY_LIMITED_INFORMATION, false, pid) ?: return ""
         try {
             val name = CharArray(1024)
             val n = IntByReference(name.size)
@@ -85,21 +91,35 @@ private fun ask(vararg cmd: String): String = try {
 /** macOS hands out the name of the app in front freely. Window titles need a permission we do not ask for. */
 private class MacWatch : Watch {
     override val seesSites = false
+    override val canPutAway = false
     override fun look(): Seen {
         val front = ask("lsappinfo", "front")
-        if (front.isEmpty()) return Seen()
+        if (front.isEmpty()) return Seen(own = true)
         val name = Regex("\"LSDisplayName\"=\"([^\"]*)\"").find(ask("lsappinfo", "info", "-only", "name", front))?.groupValues?.get(1) ?: ""
-        return Seen(Distractions.find(name, ""))
+        return Seen(Distractions.find(name, ""), own = name.isEmpty() || name == "Screenless")
     }
 }
 
 /** Works on X11 desktops that have xdotool. */
 private class LinuxWatch : Watch {
     override val seesSites = true
+
+    /** The last distracting window. */
+    private var last = ""
+
     override fun look(): Seen {
-        val title = ask("xdotool", "getactivewindow", "getwindowname")
-        val pid = ask("xdotool", "getactivewindow", "getwindowpid").toLongOrNull()
+        val id = ask("xdotool", "getactivewindow")
+        if (id.isEmpty()) return Seen(own = true)
+        val title = ask("xdotool", "getwindowname", id)
+        val pid = ask("xdotool", "getwindowpid", id).toLongOrNull()
+        if (pid == ME) return Seen(own = true)
         val cmd = pid?.let { ProcessHandle.of(it).orElse(null)?.info()?.command()?.orElse("") } ?: ""
-        return Seen(Distractions.find(cmd ?: "", title))
+        val found = Distractions.find(cmd ?: "", title)
+        if (found != null) last = id
+        return Seen(found)
+    }
+
+    override fun putAway() {
+        if (last.isNotEmpty()) ask("xdotool", "windowminimize", last)
     }
 }

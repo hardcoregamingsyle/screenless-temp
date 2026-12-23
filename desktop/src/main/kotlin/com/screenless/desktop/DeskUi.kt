@@ -87,7 +87,7 @@ fun DeskScreen(
     hour: Float = LocalTime.now().let { it.hour + it.minute / 60f },
 ) {
     when {
-        ended != null -> Finished(s, ended, hour, onDone)
+        ended != null -> Finished(ended, hour, onDone)
         s.block != null -> Running(s, s.block, onHide, onStop)
         else -> Ready(s, seesSites, hour, onPick, onStart, onFlip, onSound, onCalm)
     }
@@ -182,6 +182,16 @@ private fun CodeCard(s: DeskState) {
         } else {
             T(DeskText.HOW, 13, C.sub)
         }
+        val old = Desk.yesterdaysCode(s)
+        if (old != null) {
+            Spacer(Modifier.height(12.dp))
+            T("Yesterday's code, if you haven't typed it in yet", 13, C.sub, FontWeight.Bold)
+            Spacer(Modifier.height(6.dp))
+            Box(Modifier.fillMaxWidth().background(C.bgSoft, RoundedCornerShape(16.dp)).padding(vertical = 10.dp), contentAlignment = Alignment.Center) {
+                SelectionContainer { T(old, 22, C.sub, FontWeight.Black, spacing = 2f) }
+            }
+            T("Worth ${Desk.yesterdaysHits(s)} damage. It works until midnight.", 12, C.faint)
+        }
     }
 }
 
@@ -191,7 +201,7 @@ private fun Running(s: DeskState, b: Block, onHide: () -> Unit, onStop: () -> Un
     var sure by remember { mutableStateOf(false) }
     val left = (b.goalMin * 60 - b.doneSec).coerceAtLeast(0.0).toInt()
     Column(
-        Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF0B0E22), NIGHT))).padding(26.dp),
+        Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF0B0E22), NIGHT))).verticalScroll(rememberScrollState()).padding(26.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
@@ -219,7 +229,9 @@ private fun Running(s: DeskState, b: Block, onHide: () -> Unit, onStop: () -> Un
 }
 
 @Composable
-private fun Finished(s: DeskState, st: Step, hour: Float, onDone: () -> Unit) {
+private fun Finished(st: Step, hour: Float, onDone: () -> Unit) {
+    // The day as it was when the block ended, so a window left open past midnight still shows the right code.
+    val s = st.state
     val won = st.ended == Ended.FINISHED
     val clock = rememberClock()
     val fx = remember { Fx(17) }
@@ -244,7 +256,7 @@ private fun Finished(s: DeskState, st: Step, hour: Float, onDone: () -> Unit) {
     }
     Box(Modifier.fillMaxSize().background(NIGHT)) {
         Column(
-            fx.shaken(Modifier.fillMaxSize()).padding(22.dp),
+            fx.shaken(Modifier.fillMaxSize()).verticalScroll(rememberScrollState()).padding(22.dp),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
         ) {
             T(if (won) "Block finished" else "Block over", 34, Color.White, FontWeight.Black)
@@ -273,7 +285,7 @@ private fun Finished(s: DeskState, st: Step, hour: Float, onDone: () -> Unit) {
 
 /** Comes up over a distraction during a block. */
 @Composable
-fun StepOut(name: String, onBack: () -> Unit, onStay: () -> Unit) {
+fun StepOut(name: String, canPutAway: Boolean, onBack: () -> Unit, onStay: () -> Unit) {
     val up = remember { Animatable(1f) }
     LaunchedEffect(Unit) { up.animateTo(0f, tween(420, easing = FastOutSlowInEasing)) }
     BoxWithConstraints(
@@ -287,7 +299,7 @@ fun StepOut(name: String, onBack: () -> Unit, onStay: () -> Unit) {
             T("Did you mean to open $name?", 24, Color.White, FontWeight.Black, align = TextAlign.Center)
             T("You're in the middle of a block. A quick look and out again is fine.", 14, Color(0xFFCBE8DF), FontWeight.Bold, align = TextAlign.Center)
             Spacer(Modifier.height(18.dp))
-            Chunky("TAKE ME BACK", onBack, Modifier.fillMaxWidth(), size = 17)
+            Chunky(if (canPutAway) "TAKE ME BACK" else "OK, I'LL CLOSE IT", onBack, Modifier.fillMaxWidth(), size = 17)
             T("End the block, keep half", 14, Color(0xFF9DB8C4), FontWeight.Bold, Modifier.bouncy(onStay).padding(12.dp))
         }
     }

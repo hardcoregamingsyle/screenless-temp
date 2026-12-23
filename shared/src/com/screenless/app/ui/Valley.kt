@@ -107,6 +107,44 @@ fun ValleyScene(
     }
 }
 
+/** Where the hills meet the sky on the fight screen, as a share of its height. */
+internal const val ARENA_HORIZON = 0.5f
+
+/**
+ * The fight's backdrop: the same valley, closer up and filling a screen of any shape. Only what has been won
+ * back is in it, so it gets fuller as the bosses fall.
+ */
+@Composable
+internal fun Arena(wins: Int, hour: Float, clock: State<Float>, modifier: Modifier = Modifier) {
+    Canvas(modifier.fillMaxSize().clipToBounds()) {
+        val t = clock.value
+        val sky = skyAt(hour)
+        val w = size.width
+        val h = size.height
+        drawRect(Brush.verticalGradient(listOf(sky.top, sky.low), 0f, h * (ARENA_HORIZON + 0.04f)))
+        val z = maxOf(w / 400f, h * 0.62f / 300f)
+        if (sky.dark > 0.2f) {
+            for (s in STARS) {
+                val tw = 0.55f + 0.45f * sin(t * 1.6f + s[3])
+                drawCircle(Color.White.copy(alpha = (sky.dark * tw).coerceIn(0f, 1f)), s[2] * z * 0.8f, Offset(s[0] / 400f * w, s[1] / 130f * h * 0.42f))
+            }
+        }
+        translate((w - 400f * z) * 0.42f, h * ARENA_HORIZON - 176f * z) {
+            scale(z, Offset.Zero) {
+                val cl = Color.White.copy(alpha = 0.7f - sky.dark * 0.55f)
+                cloud((t * 5f + 90f) % 520f - 60f, 20f, 1.1f, cl)
+                cloud((t * 3.2f + 330f) % 520f - 60f, 66f, 0.8f, cl)
+                pieces(wins, t, 1f, ghosts = false)
+            }
+        }
+        val floor = h * ARENA_HORIZON + 122f * z
+        if (floor < h) drawRect(Color(0xFF4FAE6B), Offset(0f, floor), Size(w, h - floor))
+        if (sky.dark > 0.02f) drawRect(Color(0xFF141A4A).copy(alpha = sky.dark * 0.42f))
+        // Dark at both ends, where the words are.
+        drawRect(Brush.verticalGradient(0f to Color(0xC8101436), 0.16f to Color(0x80101436), 0.32f to Color.Transparent, 0.74f to Color.Transparent, 1f to Color(0xB00B2A20)))
+    }
+}
+
 private fun DrawScope.valley(wins: Int, hour: Float, t: Float, bloom: Float) {
     val sky = skyAt(hour)
     val dark = sky.dark
@@ -134,26 +172,7 @@ private fun DrawScope.valley(wins: Int, hour: Float, t: Float, bloom: Float) {
     cloud((t * 5f + 60f) % 520f - 60f, 34f, 1f, cl)
     cloud((t * 3.2f + 300f) % 520f - 60f, 62f, 0.7f, cl)
 
-    piece(6, wins, t, bloom) { translate((t * 5f + 175f) % 560f - 80f, 46f + sin(t * 0.7f) * 6f) { rotate(sin(t * 0.7f + 1f) * 3f, Offset.Zero) { art("whale", it) } } }
-    art("mountains", 1f)
-    piece(4, wins, t, bloom) { art("lighthouse", it) }
-    art("hillsBack", 1f)
-    piece(7, wins, t, bloom) { art("elder", it) }
-    piece(1, wins, t, bloom) {
-        art("windmill", it)
-        translate(82f, 116f) { rotate(if (wins > 1) t * 34f else 12f, Offset.Zero) { art("sails", it) } }
-    }
-    art("hillsFront", 1f)
-    piece(0, wins, t, bloom) {
-        art("river", it)
-        if (wins > 0) shimmer(t)
-    }
-    piece(2, wins, t, bloom) {
-        art("orchard", it)
-        if (wins > 2) leaves(t)
-    }
-    piece(3, wins, t, bloom) { art("camp", it) }
-    piece(5, wins, t, bloom) { translate(212f + sin(t * 0.35f) * 9f, 58f + sin(t * 0.6f) * 7f) { art("balloon", it) } }
+    pieces(wins, t, bloom, ghosts = true)
 
     if (dark > 0.02f) drawRect(Color(0xFF141A4A).copy(alpha = dark * 0.4f), Offset(0f, 0f), Size(400f, 300f))
 
@@ -163,18 +182,42 @@ private fun DrawScope.valley(wins: Int, hour: Float, t: Float, bloom: Float) {
     if (wins > 7) lanterns(t, dark)
 }
 
+/** The land and everything on it, back to front. */
+private fun DrawScope.pieces(wins: Int, t: Float, bloom: Float, ghosts: Boolean) {
+    piece(6, wins, t, bloom, ghosts) { translate((t * 5f + 175f) % 560f - 80f, 46f + sin(t * 0.7f) * 6f) { rotate(sin(t * 0.7f + 1f) * 3f, Offset.Zero) { art("whale", it) } } }
+    art("mountains", 1f)
+    piece(4, wins, t, bloom, ghosts) { art("lighthouse", it) }
+    art("hillsBack", 1f)
+    piece(7, wins, t, bloom, ghosts) { art("elder", it) }
+    piece(1, wins, t, bloom, ghosts) {
+        art("windmill", it)
+        translate(82f, 116f) { rotate(if (wins > 1) t * 34f else 12f, Offset.Zero) { art("sails", it) } }
+    }
+    art("hillsFront", 1f)
+    piece(0, wins, t, bloom, ghosts) {
+        art("river", it)
+        if (wins > 0) shimmer(t)
+    }
+    piece(2, wins, t, bloom, ghosts) {
+        art("orchard", it)
+        if (wins > 2) leaves(t)
+    }
+    piece(3, wins, t, bloom, ghosts) { art("camp", it) }
+    piece(5, wins, t, bloom, ghosts) { translate(212f + sin(t * 0.35f) * 9f, 58f + sin(t * 0.6f) * 7f) { art("balloon", it) } }
+}
+
 private fun DrawScope.art(key: String, alpha: Float) {
     // Ghosts are anything drawn at less than full strength.
     drawLayers(Art.valley(key), HEX, alpha, if (alpha < 1f) GreyFilter else null)
 }
 
 /** Draws one piece: whole when it is home, a flickering grey ghost when it is not. */
-private inline fun DrawScope.piece(i: Int, wins: Int, t: Float, bloom: Float, draw: DrawScope.(Float) -> Unit) {
+private inline fun DrawScope.piece(i: Int, wins: Int, t: Float, bloom: Float, ghosts: Boolean, draw: DrawScope.(Float) -> Unit) {
     if (i < wins) {
         val grow = if (i == wins - 1) bloom else 1f
         if (grow <= 0.001f) return
         scale(grow, Offset(ROOTS[i].x, ROOTS[i].y)) { draw(1f) }
-    } else {
+    } else if (ghosts) {
         val beat = floor(t * 7f).toInt()
         val glitch = if (!Feel.calm && (beat * 31 + i * 17) % 23 == 0) ((beat * 13 + i) % 9 - 4) * 1.6f else 0f
         translate(glitch, 0f) { draw(if (glitch != 0f) 0.34f else 0.24f) }

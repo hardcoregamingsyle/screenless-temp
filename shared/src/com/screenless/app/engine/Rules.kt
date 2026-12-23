@@ -1,5 +1,7 @@
 package com.screenless.app.engine
 
+import com.screenless.app.data.GameState
+
 /**
  * Every number that defines the game lives here, so balancing is a one-file job.
  *
@@ -87,6 +89,9 @@ object Rules {
     /** Targets a player can call before locking. */
     val CALLS = intArrayOf(15, 30, 60, 120)
 
+    /** A call has to fit in before the Sleep Shield. [hour] is the local time, 21.5 = half past nine. */
+    fun callFits(minutes: Int, hour: Float): Boolean = hour + minutes / 60f <= SHIELD_START_HOUR
+
     // ---------- Turning back at the door of a scroll app ----------
     const val TURN_BACK_DAMAGE = 10.0
     const val TURN_BACKS_PER_DAY = 3
@@ -129,4 +134,7 @@ object Rules {
     const val NIGHT_OK_MIN = 5.0
     const val NIGHT_MIN_MS = 6 * 3_600_000L
     const val NIGHT_MAX_MS = 18 * 3_600_000L
+
+    /** Whether leaving the phone alone from here till morning still brings a dream. */
+    fun dreamPossible(s: GameState): Boolean = s.track.shield && s.adv.nightStart > 0L && s.adv.nightUse <= NIGHT_OK_MIN
 }

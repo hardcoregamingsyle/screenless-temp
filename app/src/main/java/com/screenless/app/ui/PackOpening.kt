@@ -19,12 +19,13 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -224,8 +225,10 @@ private fun FlipCard(
     val tilt = rememberTilt()
     val clock = rememberClock()
     Box(
+        // The shape is set here and not only on the card inside, so it can shrink on a short screen.
         Modifier
-            .width(270.dp)
+            .widthIn(max = 270.dp)
+            .aspectRatio(0.72f)
             .graphicsLayer {
                 rotationY = turn.value
                 rotationX = -(tilt.value.y - 0.5f) * 9f
@@ -356,7 +359,7 @@ private fun RevealStage(result: PackResult, fx: Fx, onFinish: () -> Unit) {
             }
             Spacer(Modifier.height(16.dp))
             key(idx) {
-                Box(Modifier.graphicsLayer {
+                Box(Modifier.weight(1f, fill = false).graphicsLayer {
                     translationY = rise.value * size.height * 0.7f
                     rotationZ = rise.value * 9f
                     alpha = (1.2f - rise.value).coerceIn(0f, 1f)
@@ -365,7 +368,7 @@ private fun RevealStage(result: PackResult, fx: Fx, onFinish: () -> Unit) {
                 }
             }
             Spacer(Modifier.height(18.dp))
-            Column(Modifier.height(132.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(Modifier.heightIn(min = 132.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 if (flipped) {
                     if (pull.isNew) Pill("NEW CARD", C.green, modifier = Modifier.appear()) else Pill("Duplicate  +${pull.shards} ${if (pull.shards == 1) "shard" else "shards"}", C.bgSoft, C.sub, Modifier.appear())
                     Spacer(Modifier.height(6.dp))

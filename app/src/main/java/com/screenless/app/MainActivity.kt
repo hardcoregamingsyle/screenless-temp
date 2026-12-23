@@ -7,9 +7,11 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.PowerManager
 import android.provider.Settings
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
@@ -43,6 +45,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -64,6 +67,7 @@ import com.screenless.app.engine.Actions
 import com.screenless.app.engine.Engine
 import com.screenless.app.engine.PackResult
 import com.screenless.app.engine.QuestDef
+import com.screenless.app.engine.Raid
 import com.screenless.app.engine.Rules
 import com.screenless.app.engine.Zones
 import com.screenless.app.track.AutoScan
@@ -110,8 +114,7 @@ class MainActivity : ComponentActivity() {
             statusBarStyle = SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT),
         )
-        // Phones stay upright. Tablets and unfolded phones turn freely and get a two-column layout.
-        if (resources.configuration.smallestScreenWidthDp < 600) requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+        holdUpright(resources.configuration)
         Store.init(this)
         AndroidFeel.init(this)
         val shot = shotName(this)
@@ -123,6 +126,18 @@ class MainActivity : ComponentActivity() {
             }
         }
         setContent { ScreenlessTheme { Root(shot) } }
+    }
+
+    /** A folding phone changes size without starting over, so this is asked again every time. */
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        holdUpright(newConfig)
+    }
+
+    /** Phones stay upright. Tablets and unfolded phones turn freely and get a two-column layout. */
+    private fun holdUpright(c: Configuration) {
+        val want = if (c.smallestScreenWidthDp < 600) ActivityInfo.SCREEN_ORIENTATION_PORTRAIT else ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+        if (requestedOrientation != want) requestedOrientation = want
     }
 
     override fun onResume() {
@@ -183,6 +198,9 @@ private fun Root(shot: String?) {
     var pack by remember { mutableStateOf<PackResult?>(null) }
     var authOpen by remember { mutableStateOf(false) }
     var found by remember { mutableStateOf<Actions.Homecoming?>(null) }
+    // The last homecoming page has been reached, so there is nothing left on it that has not been seen.
+    var atEnd by remember { mutableStateOf(false) }
+    var toastNo by remember { mutableIntStateOf(0) }
     var launching by remember { mutableStateOf(shot == "launch") }
     var looking by remember { mutableStateOf(false) }
     var overlayOk by remember { mutableStateOf(StepInActivity.allowed(ctx)) }
@@ -200,7 +218,11 @@ private fun Root(shot: String?) {
     }
     LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { looking = false }
     // The phone was locked, or Moss's owner went elsewhere: either way the send-off screen is done.
-    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { launching = false }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
+        launching = false
+        // Locked while reading "Moss is back": that page is done, and the next unlock gets its own.
+        if (atEnd && ctx.getSystemService(PowerManager::class.java)?.isInteractive == false) found = null
+    }
     LaunchedEffect(launching) { if (!launching) dim(ctx, false) }
     LaunchedEffect(s.meta.soundOn, s.meta.buzzOn, s.meta.calmOn) { AndroidFeel.apply(s) }
 
@@ -218,7 +240,10 @@ private fun Root(shot: String?) {
                 if (r != null) res = r.second
                 r?.first
             }
-            if (res != null) found = res
+            if (res != null) {
+                atEnd = false
+                found = res
+            }
         }
     }
 
@@ -369,15 +394,22 @@ private fun Root(shot: String?) {
                         s,
                         onAddFriend = { text -> Store.tryUpdate { Actions.addFriend(it, text) } },
                         onRemoveFriend = { name -> Store.update { Actions.removeFriend(it, name) } },
+                        onNick = { name -> Store.tryUpdate { Actions.setNick(it, name) } },
                     )
                     else -> YouScreen(s, usageOk, locOk, notifOk, overlayOk, youActions)
                 } }
                 Box(Modifier.align(Alignment.TopCenter).padding(top = 8.dp)) {
-                    ToastBanner(
-                        // Held back while something covers it, so it isn't used up unseen.
-                        message = if (found == null && !journalOpen && !launching && pack == null) s.toasts.firstOrNull() else null,
-                        onDone = { Store.update(false) { it.copy(toasts = it.toasts.drop(1)) } },
-                    )
+                    // Numbered, so the same words twice in a row are still two messages.
+                    key(toastNo) {
+                        ToastBanner(
+                            // Held back while something covers it, so it isn't used up unseen.
+                            message = if (found == null && !journalOpen && !launching && pack == null) s.toasts.firstOrNull() else null,
+                            onDone = {
+                                toastNo++
+                                Store.update(false) { it.copy(toasts = it.toasts.drop(1)) }
+                            },
+                        )
+                    }
                 }
             }
         }
@@ -416,9 +448,12 @@ private fun Root(shot: String?) {
                 s, f, hourNow(),
                 onStay = { found = null },
                 onSendOut = {
+                    // If more came in while this was open, that plays first instead of being put off again.
+                    val more = s.adv.pending.isNotEmpty() || s.raid.queued >= Raid.MIN_SHOW
                     found = null
-                    send()
+                    if (!more) send()
                 },
+                onEnd = { atEnd = true },
                 start = when (shot) { "crate" -> 1; "back" -> 2; else -> 0 },
             )
         }
@@ -428,9 +463,10 @@ private fun Root(shot: String?) {
                 hourNow(),
                 if (night) "Good night" else "Now press the power button",
                 when {
-                    night -> "Leave the phone till morning. Moss will bring back a dream."
+                    night && Rules.dreamPossible(s) -> "Leave the phone till morning. Moss will bring back a dream."
+                    night -> "Sleep well. Moss is back at work after your first pick-up past 4 AM."
                     s.adv.totalTrips == 0 -> "Count to sixty. Moss will do the rest."
-                    s.adv.callMin > 0 -> "See you in ${s.adv.callMin} minutes."
+                    s.adv.callMin > 0 && Rules.callFits(s.adv.callMin, hourNow()) -> "See you in ${s.adv.callMin} minutes."
                     else -> "Moss fights as long as it stays off."
                 },
                 s.meta.hat,

@@ -121,14 +121,22 @@ fun main(args: Array<String>) {
     film(out, "win", listOf(3.4, 4.6, 5.4, 5.8, 6.2, 7.0, 8.0, 9.5)) {
         BattleScreen(battle(1, 240, 90.0), 17.6f, "While your phone was locked for 45m", emptyList()) {}
     }
+    // A short phone, a wide tablet, and the middle of the night.
+    film(out, "small", listOf(2.0, 4.6), w = 480, h = 852, scale = 1.5f) {
+        BattleScreen(battle(3, 420, 131.0), 23f, "While your phone was locked for 1h 15m", listOf("You called 60 minutes and made it: +25%", "Your cards helped: +8%")) {}
+    }
+    film(out, "wide", listOf(2.0, 9.0), w = 1280, h = 800, scale = 1f) {
+        BattleScreen(battle(1, 240, 90.0), 10f, "While your phone was locked for 45m", emptyList()) {}
+    }
+    film(out, "late", listOf(2.0)) { BattleScreen(battle(7, 100, 220.0), 19.2f, "While your phone was locked for 2h 05m", emptyList()) {} }
     film(out, "launch", listOf(0.3, 0.45, 0.8, 1.1, 1.5, 3.0)) { LaunchScreen(15f, "Now press the power button", "See you in 60 minutes.", "none", {}, {}) }
 
-    val day = DeskState(day = 20_500, focusMin = 75.0, distractMin = 6.0, blocks = 3, laptop = 9)
+    val day = DeskState(day = 20_500, focusMin = 75.0, distractMin = 6.0, blocks = 3, laptop = 9, yesterday = PastDay(20_499, 50.0, 12.0, 1))
     val noop = {}
     @Composable
     fun desk(s: DeskState, e: Step?) = DeskScreen(s, e, true, {}, noop, noop, noop, noop, {}, noop, noop, hour = 11f)
     film(out, "laptop_ready", listOf(1.5), w = 860, h = 1900, scale = 2f) { desk(day, null) }
     film(out, "laptop_running", listOf(1.5), w = 860, h = 1580, scale = 2f) { desk(day.copy(block = Block(25, 700.0, 4.0)), null) }
     film(out, "laptop_done", listOf(0.5, 1.4, 3.5), w = 860, h = 1580, scale = 2f) { desk(day, Step(day, Ended.FINISHED, 25)) }
-    film(out, "laptop_popup", listOf(1.5), w = 940, h = 860, scale = 2f) { StepOut("YouTube", {}, {}) }
+    film(out, "laptop_popup", listOf(1.5), w = 940, h = 860, scale = 2f) { StepOut("YouTube", true, {}, {}) }
 }

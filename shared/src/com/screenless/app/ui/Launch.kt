@@ -53,7 +53,7 @@ fun LaunchScreen(hour: Float, line: String, sub: String, hat: String, onArmed: (
     val fly = remember { Animatable(0f) }
     val dark = remember { Animatable(0f) }
     var out by remember { mutableStateOf(false) }
-    var waiting by remember { mutableStateOf(false) }
+    var late by remember { mutableStateOf(false) }
     val sky = skyAt(hour)
 
     LaunchedEffect(Unit) {
@@ -73,9 +73,8 @@ fun LaunchScreen(hour: Float, line: String, sub: String, hat: String, onArmed: (
         fx.ring(66f, fx.height * 0.16f, 18f, C.gold)
         dark.animateTo(1f, tween(650))
         onArmed()
-        waiting = true
         pause(14_000)
-        waiting = false
+        late = true
     }
 
     Box(
@@ -127,7 +126,7 @@ fun LaunchScreen(hour: Float, line: String, sub: String, hat: String, onArmed: (
         ) {
             T(line, 30, Color.White, FontWeight.Black, align = TextAlign.Center)
             Spacer(Modifier.height(10.dp))
-            T(if (waiting || !out) sub else "He can't start until the screen is off.", 16, Color(0xFFB9C2E8), FontWeight.Bold, align = TextAlign.Center)
+            T(if (!late) sub else "He can't start until the screen is off.", 16, Color(0xFFB9C2E8), FontWeight.Bold, align = TextAlign.Center)
         }
         Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 44.dp).graphicsLayer { alpha = dark.value * 0.8f }) {
             T("Call him back", 14, Color(0xFF7E88B8), FontWeight.ExtraBold, Modifier.bouncy(onCancel).padding(14.dp))

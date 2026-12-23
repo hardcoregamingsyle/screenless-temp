@@ -51,7 +51,7 @@ fun LeagueBadge(tier: Int, size: Dp, modifier: Modifier = Modifier) {
 private fun rivalAvatar(name: String): Int = Math.floorMod(name.hashCode(), 12)
 
 @Composable
-fun LeagueScreen(s: GameState, onAddFriend: (String) -> Boolean, onRemoveFriend: (String) -> Unit) {
+fun LeagueScreen(s: GameState, onAddFriend: (String) -> Boolean, onRemoveFriend: (String) -> Unit, onNick: (String) -> Boolean) {
     val zone = ZoneId.systemDefault()
     val now = System.currentTimeMillis()
     val today = LocalDate.now(zone)
@@ -119,7 +119,7 @@ fun LeagueScreen(s: GameState, onAddFriend: (String) -> Boolean, onRemoveFriend:
             }
         }
 
-        FriendsCard(s, onAddFriend, onRemoveFriend)
+        FriendsCard(s, onAddFriend, onRemoveFriend, onNick)
 
         Card(pad = 14.dp) {
             T("How leagues work", 16, C.ink, FontWeight.Black)

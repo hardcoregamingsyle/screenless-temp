@@ -165,7 +165,7 @@ fun HoldButton(
         }
     }
     LaunchedEffect(down) {
-        while (down) {
+        while (down && !fired) {
             Feel.buzz(Buzz.TICK, 0.25f + p.value * 0.75f)
             pause((150 - 95 * p.value).toInt())
         }
@@ -185,6 +185,7 @@ fun HoldButton(
             }
             .pointerInput(Unit) {
                 detectTapGestures(onPress = {
+                    fired = false
                     down = true
                     tryAwaitRelease()
                     down = false

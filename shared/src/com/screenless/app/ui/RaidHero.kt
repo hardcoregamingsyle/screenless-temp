@@ -75,7 +75,9 @@ fun RaidHero(
     val hp = Raid.hp(wins)
     val first = s.adv.totalTrips == 0
     val night = s.track.shield
-    val call = s.adv.callMin
+    // A call that would run past bedtime cannot be made, so it is not offered.
+    val calls = Rules.CALLS.filter { Rules.callFits(it, hour) }
+    val call = s.adv.callMin.takeIf { it in calls } ?: 0
     val home = Voice.line(s, now)
     var said by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
     var pokes by remember { mutableIntStateOf(0) }
@@ -130,12 +132,17 @@ fun RaidHero(
         Column(Modifier.fillMaxWidth().padding(14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             when {
                 first -> T("First mission: lock your phone for 60 seconds. That is all it takes to beat The Ping.", 15, Color.White, FontWeight.Bold, align = TextAlign.Center)
-                night -> T("The valley is asleep. Leave the phone till morning: ${Raid.NIGHT_DAMAGE.toInt()} damage and a dream.", 14, Color(0xFFCBD3FF), FontWeight.Bold, align = TextAlign.Center)
+                night -> T(
+                    if (Rules.dreamPossible(s)) "The valley is asleep. Leave the phone till morning: ${Raid.NIGHT_DAMAGE.toInt()} damage and a dream."
+                    else "The valley is asleep and so is the boss. Fights start again with your first pick-up after 4 AM.",
+                    14, Color(0xFFCBD3FF), FontWeight.Bold, align = TextAlign.Center,
+                )
+                calls.isEmpty() -> T("Almost bedtime. Lock it now and the night takes over at 10 PM.", 14, Color(0xFFCBD3FF), FontWeight.Bold, align = TextAlign.Center)
                 else -> {
                     T("How long will you be gone?", 14, Color(0xFFCBD3FF), FontWeight.ExtraBold)
                     Spacer(Modifier.height(8.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        for (m in Rules.CALLS) {
+                        for (m in calls) {
                             val on = m == call
                             Column(
                                 Modifier.weight(1f)

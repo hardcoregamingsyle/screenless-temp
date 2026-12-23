@@ -44,24 +44,30 @@ private fun share(ctx: Context, text: String) {
 
 /** A board of real people. Results travel as short codes the players send each other, so there is no server. */
 @Composable
-fun FriendsCard(s: GameState, onAdd: (String) -> Boolean, onRemove: (String) -> Unit) {
+fun FriendsCard(s: GameState, onAdd: (String) -> Boolean, onRemove: (String) -> Unit, onNick: (String) -> Boolean) {
     val ctx = LocalContext.current
     val code = Actions.myCode(s)
+    val myName = Actions.friendName(s)
+    var naming by remember { mutableStateOf(false) }
+    var nick by remember { mutableStateOf("") }
     var text by remember { mutableStateOf("") }
     var note by remember { mutableStateOf<String?>(null) }
     var open by remember { mutableStateOf<String?>(null) }
     val thisWeek = (s.league.weekId and 15L).toInt()
-    val me = BoardRow(Codes.shortName(s.meta.account?.name?.substringBefore(' ') ?: "You").lowercase().replaceFirstChar { it.uppercase() }.let { if (s.meta.account == null) "You" else it },
+    val me = BoardRow(
+        myName?.let { n -> Codes.shortName(n).lowercase().replaceFirstChar { it.uppercase() } } ?: "You",
         s.meta.avatar, s.league.weekXp.toInt() / 10 * 10, s.adv.flame, s.raid.wins, you = true, fresh = true)
     // An old code still shows what the friend did, but it does not count for this week.
     val rows = (s.friends.map { BoardRow(it.name, it.avatar, it.xp, it.flame, it.wins, false, it.week == thisWeek) } + me)
         .sortedWith(compareByDescending<BoardRow> { it.fresh }.thenByDescending { it.xp })
 
     fun add() {
+        val who = Codes.readFriend(text)?.name
+        val known = s.friends.any { it.name == who }
         if (onAdd(text)) {
             Feel.play("code")
             Feel.buzz(Buzz.WIN)
-            note = "Added to your board."
+            note = if (known) "$who is up to date. Two friends called $who? One of them needs another name." else "Added $who to your board."
             text = ""
         } else {
             Feel.nope()
@@ -95,21 +101,38 @@ fun FriendsCard(s: GameState, onAdd: (String) -> Boolean, onRemove: (String) -> 
             }
         }
         Spacer(Modifier.height(12.dp))
-        T("Your code", 14, C.ink, FontWeight.Black)
-        Spacer(Modifier.height(6.dp))
-        CodeBox(code)
-        Spacer(Modifier.height(8.dp))
-        Chunky(
-            "SEND MY CODE",
-            { share(ctx, "Beat this. ${s.league.weekXp.toInt()} XP off my phone this week and a ${s.adv.flame} day flame.\nMy Screenless code: $code") },
-            Modifier.fillMaxWidth(), C.blue, C.blueDk, size = 14, padV = 11.dp,
-        )
-        T("The code holds your first name, picture, XP, flame and bosses beaten. Nothing else.", 12, C.faint)
+        if (myName == null || naming) {
+            // Codes are told apart by name, so nobody gets one without it.
+            fun save() {
+                if (onNick(nick)) {
+                    naming = false
+                    Feel.play("pop")
+                } else Feel.nope()
+            }
+            T(if (myName == null) "Pick a name to get your code" else "Change your name", 14, C.ink, FontWeight.Black)
+            Spacer(Modifier.height(6.dp))
+            Field("What friends call you", nick, { nick = it }, ime = ImeAction.Done, onImeDone = { save() })
+            T("Letters A to Z, the first ${Codes.NAME_MAX} are used.", 12, C.faint)
+            Spacer(Modifier.height(8.dp))
+            Chunky("SAVE NAME", { save() }, Modifier.fillMaxWidth(), C.blue, C.blueDk, enabled = nick.isNotBlank(), size = 14, padV = 11.dp)
+        } else {
+            T("Your code", 14, C.ink, FontWeight.Black)
+            Spacer(Modifier.height(6.dp))
+            CodeBox(code)
+            Spacer(Modifier.height(8.dp))
+            Chunky(
+                "SEND MY CODE",
+                { share(ctx, "Beat this. ${s.league.weekXp.toInt()} XP off my phone this week and a ${s.adv.flame} day flame.\nMy Screenless code: $code") },
+                Modifier.fillMaxWidth(), C.blue, C.blueDk, size = 14, padV = 11.dp,
+            )
+            T("The code holds your name, picture, XP, flame and bosses beaten. Nothing else.", 12, C.faint)
+            T("Change my name", 13, C.blueDk, FontWeight.ExtraBold, Modifier.bouncy({ nick = myName; naming = true }).padding(vertical = 6.dp))
+        }
         Spacer(Modifier.height(12.dp))
         Field("Friend's code", text, { text = it; note = null }, ime = ImeAction.Done, onImeDone = { add() })
         Spacer(Modifier.height(8.dp))
         Chunky("ADD FRIEND", { add() }, Modifier.fillMaxWidth(), enabled = text.isNotBlank(), size = 14, padV = 11.dp)
-        note?.let { T(it, 13, if (it.startsWith("Added")) C.greenDk else C.redDk, FontWeight.Bold) }
+        note?.let { T(it, 13, if (it.startsWith("That code")) C.redDk else C.greenDk, FontWeight.Bold) }
     }
 }
 

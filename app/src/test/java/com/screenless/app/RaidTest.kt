@@ -217,15 +217,90 @@ class RaidTest {
         r = Actions.redeemDesk(s, code(today, 80), today)
         assertEquals("only the 30 new minutes count", 40.0, r.state!!.raid.queued, 0.001)
         assertEquals("the clean day bonus is once a day", 0, r.gems)
-        assertNull("yesterday, after today was used", Actions.redeemDesk(s, code(today - 1, 60), today).state)
+        val late = Actions.redeemDesk(s, code(today - 1, 60), today)
+        assertEquals("yesterday still counts after today was used", 55.0, late.state!!.raid.queued, 0.001)
+        assertEquals("and has its own clean day bonus", Rules.DESK_BONUS_GEMS, late.gems)
+        assertNull("but only once", Actions.redeemDesk(late.state!!, code(today - 1, 60), today).state)
+        assertNull("and today is still remembered", Actions.redeemDesk(late.state!!, code(today, 50), today).state)
         assertNotNull(Actions.redeemDesk(GameState(), code(today - 1, 60), today).state)
         assertNull("a week old", Actions.redeemDesk(GameState(), code(today - 7, 60), today).state)
         val big = Actions.redeemDesk(GameState(), code(today, 900, 200), today)
         assertEquals("capped", Rules.DESK_CAP_MIN * Rules.DESK_DAMAGE, big.state!!.raid.queued, 0.001)
         assertEquals("no bonus on a scrolling day", 0, big.gems)
+        val full = Actions.redeemDesk(big.state!!, code(today, 950, 200), today)
+        assertNull(full.state)
+        assertTrue("says it is the limit, not 'do another block'", "limit" in full.text)
         val typo = Actions.redeemDesk(GameState(), "ABC-DEF-GHJ", today)
         assertNull(typo.state)
         assertTrue(typo.text.isNotEmpty())
+    }
+
+    @Test
+    fun twoLaptopsOnOneDayBothCount() {
+        val today = 20_500L
+        fun code(laptop: Int, focus: Int) = Codes.desk(Codes.Desk((today and 63).toInt(), focus, 200, 0, laptop))
+        val a = Actions.redeemDesk(GameState(), code(5, 100), today).state!!
+        val b = Actions.redeemDesk(a, code(6, 60), today).state!!
+        assertEquals(80.0, b.raid.queued, 0.001)
+        val c = Actions.redeemDesk(b, code(6, 100), today).state!!
+        assertEquals("one limit for the day, however many laptops", Rules.DESK_CAP_MIN * Rules.DESK_DAMAGE, c.raid.queued, 0.001)
+        assertNull(Actions.redeemDesk(c, code(7, 30), today).state)
+    }
+
+    @Test
+    fun aCallOnlyGetsCreditWhenItWasMade() {
+        // Called an hour, gave up at 40 minutes, then locked for another 30. Together that is over an hour, but the call was missed.
+        var s = lock(game(t(10, 12), trips = 9, call = 60), t(10, 12, 40))
+        s = s.copy(track = s.track.copy(screenOn = false, keyguard = true))
+        s = lock(s, t(10, 13, 11))
+        assertEquals(0, Actions.comeHome(s, t(10, 13, 12))!!.second.call)
+        // Made on the short trip, then a longer one without a call.
+        s = lock(game(t(10, 12), trips = 9, call = 15), t(10, 12, 20))
+        s = s.copy(track = s.track.copy(screenOn = false, keyguard = true))
+        s = lock(s, t(10, 13, 20))
+        assertEquals(15, Actions.comeHome(s, t(10, 13, 21))!!.second.call)
+    }
+
+    @Test
+    fun bedtimeDoesNotBreakACall() {
+        val s = lock(game(t(10, 21, 30), trips = 9, call = 60), t(11, 7))
+        assertEquals(1, s.adv.callHits)
+        assertEquals(0, s.adv.callMin)
+        assertEquals(30 * 1.25 + Raid.NIGHT_DAMAGE, s.raid.queued, 0.6)
+        val home = Actions.comeHome(s, t(11, 7, 1))!!.second
+        assertEquals(60, home.call)
+        assertTrue(home.callAtBedtime)
+        assertFalse("too late in the evening to offer", Rules.callFits(60, 21.5f))
+        assertTrue(Rules.callFits(30, 21.5f))
+        // Set but never used: it must not hang over the next day.
+        val awake = game(t(10, 21), trips = 9, call = 60).let { it.copy(track = it.track.copy(screenOn = true, keyguard = false)) }
+        assertEquals(0, Engine({ AppClass.CORE }, utc).process(awake, emptyList(), t(10, 22, 5)).adv.callMin)
+    }
+
+    @Test
+    fun aDreamIsOnlyPromisedWhenItCanCome() {
+        assertFalse("daytime", Rules.dreamPossible(game(t(10, 12), trips = 9)))
+        assertFalse("installed in the middle of the night", Rules.dreamPossible(game(t(10, 23), trips = 9)))
+        val asleep = Engine({ AppClass.CORE }, utc).process(game(t(10, 21), trips = 9), emptyList(), t(10, 23))
+        assertTrue(Rules.dreamPossible(asleep))
+        val up = asleep.copy(track = asleep.track.copy(screenOn = true, keyguard = false))
+        assertFalse("on the phone for ten minutes", Rules.dreamPossible(Engine({ AppClass.CORE }, utc).process(up, emptyList(), t(10, 23, 10))))
+    }
+
+    @Test
+    fun trophiesShowTheGemsTheyPay() {
+        val flora = Cards.all.filter { it.power == com.screenless.app.data.Power.FLORA }.take(3).associate { it.id to CardRec(count = 1) }
+        val s = GameState(raid = RaidState(queued = 60.0), col = com.screenless.app.data.Col(cards = flora))
+        val (next, home) = Actions.comeHome(s, 1L)!!
+        assertEquals(next.meta.gems - s.meta.gems, home.battle!!.trophies.sumOf { it.gems })
+    }
+
+    @Test
+    fun guestsNeedANameBeforeTheyGetACode() {
+        assertNull(Actions.friendName(GameState()))
+        assertNull(Actions.setNick(GameState(), "123"))
+        val s = Actions.setNick(GameState(), "Robin")!!
+        assertEquals("Robin", Codes.readFriend(Actions.myCode(s))!!.name)
     }
 
     @Test

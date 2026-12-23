@@ -121,6 +121,7 @@ fun FlameCard(s: GameState, onSetGoal: (Int) -> Unit, onSetPlan: (String) -> Uni
                 T("${a.flame} day flame", 22, C.orange, FontWeight.Black)
                 T(
                     if (lit) "Lit for today. Nothing can take today away."
+                    else if (s.track.shield) "Sleep time. Locks count for the flame again after your first pick-up past 4 AM."
                     else "Lock for ${a.goalMin} minutes in one go to light today.",
                     13, C.sub,
                 )

@@ -78,7 +78,8 @@ object DemoSeed {
                 restLeft = 1,
                 restWeek = League.weekId(dayId),
                 plan = "Homework",
-                pending = if (finds) listOf(Find(now - 60_000L, 75, call = 60), Find(now - 30_000L, kind = "night")) else emptyList(),
+                nightStart = if (shield) now - 3_600_000L else 0L,
+                pending = if (finds) listOf(Find(now - 60_000L, 75, call = 60, made = true), Find(now - 30_000L, kind = "night")) else emptyList(),
             ),
             raid = if (brandNew) RaidState() else RaidState(wins = 3, hurt = hurt, queued = if (finds) 131.0 else 0.0, total = 1480),
             friends = listOf(
