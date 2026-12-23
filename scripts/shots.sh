@@ -18,6 +18,8 @@ adb shell pm grant $PKG android.permission.POST_NOTIFICATIONS || true
 adb shell pm grant $PKG android.permission.ACCESS_COARSE_LOCATION || true
 adb shell appops set $PKG GET_USAGE_STATS allow || true
 adb shell wm size > "$OUT/device.txt" || true
+# The emulator's own "isn't responding" pop-ups would cover the app and swallow every touch.
+adb shell settings put global hide_error_dialogs 1 || true
 
 log() {
   adb logcat -d | grep -E "AndroidRuntime|FATAL EXCEPTION|com\.screenless" | tail -n 80 > "$OUT/log_$1.txt" || true
@@ -42,18 +44,22 @@ shot() {
 }
 
 snap() { adb exec-out screencap -p > "$OUT/$1.png"; }
-# Positions below are for a 1080x2400 screen. NUM/DEN turns them into real pixels.
+# Positions in the main part are for a 1080x2400 screen. NUM/DEN turns them into real pixels.
 NUM=1; DEN=1
 px() { echo $(($1 * NUM / DEN)); }
 tap() { adb shell input tap "$(px "$1")" "$(px "$2")"; sleep "$3"; }
 swipe() { adb shell input swipe "$(px "$1")" "$(px "$2")" "$(px "$3")" "$(px "$4")" "$5"; }
 
-# At full size the emulator, which draws in software, locks up for good after a while.
-# Two thirds of the pixels at two thirds of the density is the same layout for less than half the work.
-if [ "$PART" != tablet ]; then
-  adb shell wm size 720x1600; adb shell wm density 280; sleep 4
+# The emulator draws in software and crashes when a scene animates on a tall phone screen. Still screens are fine
+# at two thirds of the pixels (same layout), and the moving ones use a small, short phone, which has never crashed.
+# That is also the tightest screen the app has to fit.
+if [ "$PART" = main ]; then
+  adb shell wm size 720x1600; adb shell wm density 280
   NUM=2; DEN=3
+else
+  adb shell wm size 720x1280; adb shell wm density 320
 fi
+sleep 4
 
 if [ "$PART" = main ]; then
   shot onboard 6
@@ -74,43 +80,34 @@ if [ "$PART" = main ]; then
   tap 153 290 2; snap you_avatars
   shot you 5 you_top
   swipe 540 1900 540 200 300; sleep 1; swipe 540 1900 540 700 400; sleep 2; snap you_settings
-  shot debt 6
-  shot home 7
-  for i in 2 3 4 5 6; do swipe 540 1850 540 650 700; sleep 4; snap home_$i; done
 fi
 
 if [ "$PART" = fight ]; then
-  shot mission 6
-  shot night 6
+  shot mission 7
+  shot night 7
   # Poke Moss, then the boss.
-  shot home 5 poke; tap 200 780 1; snap poke_moss
-  tap 760 720 1; snap poke_boss
+  shot home 7; tap 156 540 1; snap poke_moss
+  tap 519 455 1; snap poke_boss
   # The fight, caught halfway and at the end, then the send-off.
-  shot raid 3; sleep 6; snap raid_end
-  shot ko 9; tap 540 1200 3; snap ko_restored
-  shot crate 5; tap 540 1200 1; tap 540 1200 1; snap crate_up
-  tap 540 1200 1; tap 540 1200 3; snap crate_open
+  shot raid 4; sleep 6; snap raid_end
+  shot ko 9; tap 360 640 3; snap ko_restored
+  shot crate 6; tap 360 640 1; tap 360 640 1; snap crate_up
+  tap 360 640 1; tap 360 640 3; snap crate_open
   shot launch 6
   # The pack ceremony: drag across the top to tear it, then flip the first cards.
-  shot pack 6
-  swipe 250 1090 540 1090 500; sleep 1; snap pack_half
-  swipe 200 1090 900 1090 600
-  sleep 3; snap pack_card_back
-  tap 540 1100 3; snap pack_card_front
-  tap 540 1100 1; tap 540 1100 3; snap pack_card2
+  shot pack 7
+  swipe 150 560 360 560 500; sleep 1; snap pack_half
+  swipe 120 560 620 560 600; sleep 3; snap pack_card_back
+  tap 360 560 3; snap pack_card_front
+  tap 360 560 1; tap 360 560 3; snap pack_card2
   log pack_flow
 fi
 
 if [ "$PART" = tablet ]; then
-  # A small, short phone first: the tightest screen the app has to fit.
-  adb shell wm size 720x1280; adb shell wm density 320; sleep 4
-  shot home 8 small_home
-  for i in 2 3; do swipe 360 1000 360 250 700; sleep 4; snap small_home_$i; done
-  shot raid 9 small_raid
-  shot ko 9 small_ko; tap 360 640 3; snap small_ko_restored
-  shot pack 6 small_pack
-  swipe 120 560 620 560 600; sleep 3; snap small_pack_back
-  tap 360 560 3; snap small_pack_front
+  # All of Home from top to bottom on the small phone.
+  shot debt 8
+  shot home 8 home_1
+  for i in 2 3 4 5 6; do swipe 360 1000 360 250 700; sleep 4; snap home_$i; done
   # The same app on a tablet, both ways round.
   adb shell wm size 1600x2560; sleep 4
   shot home 8 tablet_home
