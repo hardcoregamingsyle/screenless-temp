@@ -64,7 +64,8 @@ class DeskTest {
         val s = started()
         assertEquals(0.0, run(s, 100, Seen(idleSec = 900)).state.block!!.doneSec, 0.0)
         assertEquals(0.0, Desk.tick(s, 8 * 3600.0, clean, day).state.block!!.doneSec, 0.0)
-        assertEquals("a video left running with nobody there", 0.0, run(s, 100, Seen("youtube", 900)).state.distractMin, 0.0)
+        assertEquals("a video left running with nobody there", 0.0, run(s, 100, Seen("youtube", 2 * 3600)).state.distractMin, 0.0)
+        assertEquals("watching without touching anything still counts", 2.0, run(DeskState(day = day), 120, Seen("youtube", 1200)).state.distractMin, 0.01)
     }
 
     @Test

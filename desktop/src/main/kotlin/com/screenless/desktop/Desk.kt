@@ -46,6 +46,9 @@ object Desk {
     /** Reading and thinking look like idling, so the block only pauses after a good while. */
     const val IDLE_SEC = 5 * 60
 
+    /** Watching a video needs no keyboard, so a distraction only stops counting when it has clearly been left running. */
+    const val GONE_SEC = 60 * 60
+
     /** A longer jump than this between two ticks means the laptop was asleep. */
     const val MAX_TICK = 10.0
 
@@ -62,7 +65,7 @@ object Desk {
         val s = roll(s0, today)
         if (dt <= 0.0 || dt > MAX_TICK) return Step(s)
         val away = seen.idleSec >= IDLE_SEC
-        val bad = !away && seen.distraction != null && counts(s, seen.distraction)
+        val bad = seen.idleSec < GONE_SEC && seen.distraction != null && counts(s, seen.distraction)
         val b = s.block
         if (bad) {
             val next = s.copy(distractMin = s.distractMin + dt / 60.0)

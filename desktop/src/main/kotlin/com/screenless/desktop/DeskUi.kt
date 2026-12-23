@@ -280,8 +280,9 @@ fun StepOut(name: String, onBack: () -> Unit, onStay: () -> Unit) {
         Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF14204A), Color(0xFF2B5B57)))).border(3.dp, C.gold),
         contentAlignment = Alignment.Center,
     ) {
+        val tall = maxHeight
         Column(Modifier.padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Moss(Mood.HAPPY, 120.dp, Modifier.offset(y = maxHeight * up.value), wave = true)
+            Moss(Mood.HAPPY, 120.dp, Modifier.offset(y = tall * up.value), wave = true)
             Spacer(Modifier.height(8.dp))
             T("Did you mean to open $name?", 24, Color.White, FontWeight.Black, align = TextAlign.Center)
             T("You're in the middle of a block. A quick look and out again is fine.", 14, Color(0xFFCBE8DF), FontWeight.Bold, align = TextAlign.Center)
