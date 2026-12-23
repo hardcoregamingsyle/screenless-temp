@@ -2,38 +2,27 @@ package com.screenless.app.ui
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.animateIntAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -45,157 +34,20 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.rotate
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.random.Random
-
-/** Springy press feedback and a light haptic on touch-down. Used by every tappable thing. */
-fun Modifier.bouncy(
-    onClick: () -> Unit,
-    enabled: Boolean = true,
-    haptic: Boolean = true,
-    pressedScale: Float = 0.96f,
-): Modifier = composed {
-    val src = remember { MutableInteractionSource() }
-    val pressed by src.collectIsPressedAsState()
-    val view = LocalView.current
-    val sc by animateFloatAsState(
-        if (pressed && enabled) pressedScale else 1f,
-        spring(dampingRatio = 0.5f, stiffness = 800f),
-        label = "press",
-    )
-    LaunchedEffect(pressed) { if (pressed && haptic && enabled) Haptics.tap(view) }
-    this
-        .graphicsLayer { scaleX = sc; scaleY = sc }
-        .clickable(interactionSource = src, indication = null, enabled = enabled, onClick = onClick)
-}
-
-/** Slides and fades a block in, one after another. */
-fun Modifier.appear(index: Int = 0, step: Long = 55L): Modifier = composed {
-    val a = remember { Animatable(0f) }
-    LaunchedEffect(Unit) {
-        delay(index * step)
-        a.animateTo(1f, spring(dampingRatio = 0.8f, stiffness = 260f))
-    }
-    this.graphicsLayer {
-        alpha = a.value.coerceIn(0f, 1f)
-        translationY = (1f - a.value) * 36f
-    }
-}
-
-/** The chunky 3D button. Presses down into its own shadow. */
-@Composable
-fun Chunky(
-    text: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    color: Color = C.green,
-    dark: Color = C.greenDk,
-    textColor: Color = Color.White,
-    enabled: Boolean = true,
-    size: Int = 16,
-    icon: String? = null,
-    padV: Dp = 15.dp,
-) {
-    val src = remember { MutableInteractionSource() }
-    val pressed by src.collectIsPressedAsState()
-    val view = LocalView.current
-    LaunchedEffect(pressed) { if (pressed && enabled) Haptics.tap(view) }
-    val depth = 5.dp
-    val dy by animateDpAsState(if (pressed && enabled) depth else 0.dp, spring(dampingRatio = 0.6f, stiffness = 900f), label = "dy")
-    val shape = RoundedCornerShape(16.dp)
-    val face = if (enabled) color else C.locked
-    val edge = if (enabled) dark else C.lockedDk
-    Box(modifier.padding(bottom = depth), propagateMinConstraints = true) {
-        Box(Modifier.matchParentSize().offset(y = depth).background(edge, shape))
-        Box(
-            Modifier
-                .offset(y = dy)
-                .background(face, shape)
-                .clip(shape)
-                .clickable(interactionSource = src, indication = null, enabled = enabled, onClick = onClick)
-                .padding(horizontal = 20.dp, vertical = padV),
-            contentAlignment = Alignment.Center,
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (icon != null) Icon(icon, (size + 8).dp)
-                T(text, size, if (enabled) textColor else C.faint, FontWeight.Black, align = TextAlign.Center, spacing = 0.4f)
-            }
-        }
-    }
-}
-
-/** A white card with a hairline border and a thicker bottom edge. */
-@Composable
-fun Card(
-    modifier: Modifier = Modifier,
-    color: Color = C.surface,
-    border: Color = C.line,
-    edge: Color = C.lineDk,
-    pad: Dp = 16.dp,
-    radius: Dp = 20.dp,
-    onClick: (() -> Unit)? = null,
-    content: @Composable ColumnScope.() -> Unit,
-) {
-    val shape = RoundedCornerShape(radius)
-    val m = if (onClick != null) modifier.bouncy(onClick, pressedScale = 0.98f) else modifier
-    Box(m.fillMaxWidth().padding(bottom = 3.dp)) {
-        Box(Modifier.matchParentSize().offset(y = 3.dp).background(edge, shape))
-        Column(
-            Modifier.fillMaxWidth().background(color, shape).border(BorderStroke(2.dp, border), shape).padding(pad),
-            content = content,
-        )
-    }
-}
-
-/** A progress bar with a soft highlight, like a filled tube. */
-@Composable
-fun Bar(progress: Float, color: Color, modifier: Modifier = Modifier, height: Dp = 16.dp, track: Color = C.line) {
-    val p by animateFloatAsState(progress.coerceIn(0f, 1f), tween(700, easing = FastOutSlowInEasing), label = "bar")
-    Box(modifier.fillMaxWidth().height(height).clip(CircleShape).background(track)) {
-        if (p > 0.001f) {
-            Box(
-                Modifier.fillMaxHeight().fillMaxWidth(p.coerceAtLeast(height.value / 400f + 0.02f)).clip(CircleShape).background(color),
-            ) {
-                Box(
-                    Modifier
-                        .align(Alignment.TopCenter)
-                        .padding(top = height / 5, start = height / 2.2f, end = height / 2.2f)
-                        .fillMaxWidth()
-                        .height(height / 4)
-                        .clip(CircleShape)
-                        .background(Color.White.copy(alpha = 0.3f)),
-                )
-            }
-        }
-    }
-}
-
-@Composable
-fun Pill(text: String, color: Color, textColor: Color = Color.White, modifier: Modifier = Modifier, size: Int = 12) {
-    Box(
-        modifier.background(color, RoundedCornerShape(50)).padding(horizontal = 10.dp, vertical = 4.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        T(text, size, textColor, FontWeight.ExtraBold)
-    }
-}
 
 /** Icon plus number, like the counters in a game's top bar. */
 @Composable
@@ -242,8 +94,10 @@ fun ToastBanner(message: String?, onDone: () -> Unit, modifier: Modifier = Modif
         delay(3_400L)
         onDone()
     }
-    val view = LocalView.current
-    LaunchedEffect(message) { Haptics.confirm(view) }
+    LaunchedEffect(message) {
+        Feel.play("pop")
+        Feel.buzz(Buzz.CLICK)
+    }
     Row(
         modifier
             .fillMaxWidth()
@@ -327,11 +181,4 @@ fun Confetti(trigger: Int, modifier: Modifier = Modifier, colors: List<Color> = 
             }
         }
     }
-}
-
-/** A number that counts up to its new value. */
-@Composable
-fun CountText(value: Int, size: Int, color: Color, modifier: Modifier = Modifier, weight: FontWeight = FontWeight.Black, suffix: String = "") {
-    val v by animateIntAsState(value, tween(800, easing = FastOutSlowInEasing), label = "count")
-    T("$v$suffix", size, color, weight, modifier)
 }

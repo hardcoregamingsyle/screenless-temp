@@ -8,6 +8,7 @@ import com.screenless.app.engine.Engine
 import com.screenless.app.engine.Perks
 import com.screenless.app.engine.Rules
 import com.screenless.app.engine.Zones
+import com.screenless.app.ui.StepInActivity
 import java.time.Instant
 import kotlin.math.max
 
@@ -92,7 +93,13 @@ object Sync {
             val msLeft = ((Perks.from(after.col).graceSec - tr.burstMin * 60.0) * 1000.0).toLong()
             val atRisk = tr.screenOn && !tr.keyguard && !tr.penalized && msLeft > 1_500L &&
                 tr.resumed.any { classify(it) == AppClass.DISTRACTING }
-            if (atRisk) Notifier.rescue(app, msLeft, Notifier.stakeText(after, now)) else Notifier.cancelRescue(app)
+            if (atRisk) {
+                val pkg = tr.resumed.first { classify(it) == AppClass.DISTRACTING }
+                val asked = after.meta.stepInOn && StepInActivity.show(app, label(app, pkg))
+                if (!asked) Notifier.rescue(app, msLeft, Notifier.stakeText(after, now))
+            } else {
+                Notifier.cancelRescue(app)
+            }
 
             val clock = Instant.ofEpochMilli(now).atZone(zone)
             if (clock.hour == 21 && clock.minute >= 30 && !after.track.shield && tr.screenOn && !tr.keyguard) {
@@ -104,5 +111,11 @@ object Sync {
             Alarms.schedule(app, after, now)
             return after
         }
+    }
+
+    private fun label(ctx: Context, pkg: String): String = try {
+        ctx.packageManager.getApplicationLabel(ctx.packageManager.getApplicationInfo(pkg, 0)).toString()
+    } catch (_: Exception) {
+        "this app"
     }
 }

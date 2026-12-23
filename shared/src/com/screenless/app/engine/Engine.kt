@@ -9,6 +9,7 @@ import com.screenless.app.data.Find
 import com.screenless.app.data.GameState
 import com.screenless.app.data.LeagueState
 import com.screenless.app.data.Power
+import com.screenless.app.data.RaidState
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
@@ -173,26 +174,29 @@ private class DayAcc(d: Day) {
     val perApp: MutableMap<String, Double> = d.perApp.toMutableMap()
     var trips = d.trips
     var bestTrip = d.bestTripMin
+    var turnBacks = d.turnBacks
 
     fun reset(newId: Long) {
         id = newId; charged = 0.0; screenOn = 0.0; distract = 0.0; drain = 0.0; nightScreen = 0.0
         slips = 0; bestH = 0; packs = 0; newCards = 0; rare = 0; scans = 0
-        claimed = emptySet(); perApp.clear(); trips = 0; bestTrip = 0
+        claimed = emptySet(); perApp.clear(); trips = 0; bestTrip = 0; turnBacks = 0
     }
 
     fun toDay() = Day(
         id, charged, screenOn, distract, drain, nightScreen, slips, bestH, packs, newCards, rare, scans,
-        claimed, perApp.toMap(), trips, bestTrip,
+        claimed, perApp.toMap(), trips, bestTrip, turnBacks,
     )
 }
 
 private enum class Boundary { SHIELD_START, SHIELD_END, MIDNIGHT }
 
 private class Work(
-    s: GameState,
+    /** Anything the engine never touches (cards, friends, the laptop) is carried through from here. */
+    private val base: GameState,
     private val classify: (String) -> AppClass,
     private val zone: ZoneId,
 ) {
+    private val s = base
     private val meta = s.meta
     private val perks = Perks.from(s.col)
 
@@ -221,6 +225,7 @@ private class Work(
 
     private val d = DayAcc(s.day)
     private var adv = s.adv
+    private var raid: RaidState = s.raid
     private var history = s.history
     private var league = s.league
     private var leagueXp = s.league.weekXp
@@ -307,7 +312,11 @@ private class Work(
         if (dur <= 0.0) return
         if (screenOn) d.screenOn += dur
         if (shield && screenOn) adv = adv.copy(nightUse = adv.nightUse + dur)
-        if (!shield && (!screenOn || keyguard)) awayTick(dur, b)
+        if (!screenOn || keyguard) {
+            if (!shield) awayTick(dur, b)
+            // Someone who installs at bedtime still gets their first mission, just not a whole night's worth of it.
+            else if (adv.totalTrips == 0 && adv.tripMin < FIRST_NIGHT_CAP) adv = adv.copy(tripMin = min(FIRST_NIGHT_CAP, adv.tripMin + dur))
+        }
 
         if (!screenOn) {
             if (!shield) credit(dur * Rules.RATE_OFF, a)
@@ -344,6 +353,8 @@ private class Work(
 
     private fun wholeMin(m: Double): Int = (m + 1e-6).toInt()
 
+    private val FIRST_NIGHT_CAP = 5.0
+
     /** Locked time moves the trip, the flame and any comeback forward. */
     private fun awayTick(dur: Double, end: Long) {
         val trip = min(Rules.TRIP_CAP, adv.tripMin + dur)
@@ -361,9 +372,20 @@ private class Work(
     /** The trip is over: the phone was unlocked, or it is bedtime. */
     private fun bankTrip(t: Long) {
         val minutes = wholeMin(adv.tripMin)
-        if (Rules.bandOf(minutes) >= 0) {
-            d.trips += 1
-            adv = adv.copy(pending = adv.pending + Find(at = t, minutes = minutes), totalTrips = adv.totalTrips + 1)
+        if (minutes >= 1) {
+            // The very first lock always wins something, even after a single minute, so nobody waits to see how this works.
+            val first = adv.totalTrips == 0
+            val call = adv.callMin
+            val made = call in 1..minutes
+            var dmg = Raid.damage(minutes) * (if (made) 1.0 + Raid.CALL_BONUS else 1.0)
+            if (first && raid.wins == 0) dmg = max(dmg, (Raid.hp(0) - raid.hurt).toDouble())
+            raid = raid.copy(queued = raid.queued + dmg)
+            if (first || minutes >= Rules.leastTrip(adv.totalTrips)) {
+                d.trips += 1
+                val find = Find(at = t, minutes = minutes, kind = if (first) "first" else "trip", call = call)
+                adv = adv.copy(pending = adv.pending + find, totalTrips = adv.totalTrips + 1)
+            }
+            if (call > 0) adv = adv.copy(callMin = 0, calls = adv.calls + 1, callHits = adv.callHits + (if (made) 1 else 0))
         }
         if (adv.tripMin > 0.0) adv = adv.copy(tripMin = 0.0)
     }
@@ -375,6 +397,7 @@ private class Work(
         val start = adv.nightStart
         if (start > 0L && t - start in Rules.NIGHT_MIN_MS..Rules.NIGHT_MAX_MS && adv.nightUse <= Rules.NIGHT_OK_MIN) {
             adv = adv.copy(pending = adv.pending + Find(at = t, kind = "night"))
+            raid = raid.copy(queued = raid.queued + Raid.NIGHT_DAMAGE)
         }
         adv = adv.copy(nightStart = 0, nightUse = 0.0)
     }
@@ -620,7 +643,7 @@ private class Work(
         while (toasts.size > 8) toasts.removeAt(0)
     }
 
-    fun build(now: Long): GameState = GameState(
+    fun build(now: Long): GameState = base.copy(
         meta = meta.copy(
             xp = xp,
             gems = gems,
@@ -648,12 +671,9 @@ private class Work(
         forge = forge.copy(charge = charge),
         day = d.toDay(),
         history = history,
-        col = colRef,
         league = league.copy(weekXp = leagueXp),
         toasts = toasts.toList(),
         adv = adv.copy(comeback = adv.comeback?.takeIf { shield || now < it.until }),
+        raid = raid,
     )
-
-    // The collection is never changed by the engine, so we carry the original through.
-    private val colRef: Col = s.col
 }

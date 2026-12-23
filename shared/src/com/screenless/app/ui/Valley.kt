@@ -1,0 +1,306 @@
+package com.screenless.app.ui
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.unit.dp
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.floor
+import kotlin.math.sin
+import kotlin.random.Random
+
+private class Sky(val hour: Float, val top: Long, val low: Long, val dark: Float)
+
+private val SKIES = listOf(
+    Sky(0f, 0xFF0E1238, 0xFF2A2F6B, 1f),
+    Sky(4.8f, 0xFF1B1F55, 0xFF6B5AA0, 0.9f),
+    Sky(6.4f, 0xFF6FA8E8, 0xFFFFC9A0, 0.25f),
+    Sky(8.5f, 0xFF6EC3FF, 0xFFE4F6FF, 0f),
+    Sky(16.2f, 0xFF6EC3FF, 0xFFEAF7FF, 0f),
+    Sky(18.4f, 0xFF5B6BD0, 0xFFFFAE7A, 0.25f),
+    Sky(20f, 0xFF2B2A7A, 0xFFB06A9A, 0.75f),
+    Sky(21.6f, 0xFF0E1238, 0xFF2A2F6B, 1f),
+    Sky(24f, 0xFF0E1238, 0xFF2A2F6B, 1f),
+)
+
+internal class SkyNow(val top: Color, val low: Color, val dark: Float)
+
+internal fun skyAt(hour: Float): SkyNow {
+    val h = hour.coerceIn(0f, 23.99f)
+    val i = SKIES.indexOfLast { it.hour <= h }
+    val a = SKIES[i]
+    val b = SKIES[i + 1]
+    val p = (h - a.hour) / (b.hour - a.hour)
+    return SkyNow(
+        lerp(Color(a.top), Color(b.top), p),
+        lerp(Color(a.low), Color(b.low), p),
+        a.dark + (b.dark - a.dark) * p,
+    )
+}
+
+/** Stars stay put; only their twinkle moves. */
+private val STARS = Random(5).let { r -> List(46) { floatArrayOf(r.nextFloat() * 400f, r.nextFloat() * 130f, 0.6f + r.nextFloat() * 1.1f, r.nextFloat() * 6f) } }
+
+/** Which piece of the valley each boss took, in the order you win them back, with the point it grows from. */
+private val PIECES = listOf("river", "windmill", "orchard", "camp", "lighthouse", "balloon", "whale", "elder")
+private val ROOTS = listOf(
+    Offset(250f, 225f), Offset(82f, 178f), Offset(150f, 208f), Offset(320f, 236f),
+    Offset(368f, 152f), Offset(212f, 52f), Offset(130f, 46f), Offset(298f, 214f),
+)
+
+/** Where the boss stands and how big it is, in the valley's 400x300 grid. */
+private val BOSS_AT = Offset(232f, 118f)
+private const val BOSS_SCALE = 0.62f
+
+/**
+ * Moss's valley. [wins] pieces are home, in colour and moving; the rest are grey ghosts.
+ * [hour] is the real time of day. [bloom] 0..1 grows the newest piece back in.
+ */
+@Composable
+fun ValleyScene(
+    wins: Int,
+    hour: Float,
+    clock: State<Float>,
+    modifier: Modifier = Modifier,
+    boss: String? = null,
+    fx: Fx? = null,
+    bloom: State<Float>? = null,
+) {
+    Canvas(modifier.fillMaxWidth().aspectRatio(4f / 3f).clipToBounds()) {
+        scale(size.width / 400f, Offset.Zero) {
+            val t = clock.value
+            valley(wins, hour, t, bloom?.value ?: 1f)
+            if (boss != null) {
+                translate(BOSS_AT.x, BOSS_AT.y) {
+                    scale(BOSS_SCALE, Offset.Zero) {
+                        drawOval(Color.Black.copy(alpha = 0.16f), Offset(35f, 182f), Size(130f, 18f))
+                        drawBoss(boss, t, Offset(-0.9f + sin(t * 0.8f) * 0.2f, 0.6f), fx?.punch?.floatValue ?: 0f)
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun DrawScope.valley(wins: Int, hour: Float, t: Float, bloom: Float) {
+    val sky = skyAt(hour)
+    val dark = sky.dark
+    drawRect(Brush.verticalGradient(listOf(sky.top, sky.low), 0f, 230f), Offset.Zero, Size(400f, 300f))
+    if (dark > 0.2f) {
+        for (s in STARS) {
+            val tw = 0.55f + 0.45f * sin(t * 1.6f + s[3])
+            drawCircle(Color.White.copy(alpha = (dark * tw).coerceIn(0f, 1f)), s[2], Offset(s[0], s[1]))
+        }
+    }
+    // Sun by day, moon by night, both riding the same arc.
+    val day = hour in 5.8f..19.2f
+    val p = if (day) (hour - 5.8f) / 13.4f else ((hour + 24f - 19.2f) % 24f) / 10.6f
+    val orb = Offset(30f + p * 340f, 118f - sin(p.coerceIn(0f, 1f) * PI.toFloat()) * 88f)
+    if (day) {
+        drawCircle(Color(0x33FFF3B0), 30f + sin(t * 1.2f) * 1.5f, orb)
+        drawCircle(Color(0xFFFFE27A), 17f, orb)
+    } else {
+        drawCircle(Color(0x22FFFFFF), 25f, orb)
+        drawCircle(Color(0xFFF4F1DC), 14f, orb)
+        drawCircle(Color(0xFFDAD6BC), 3.2f, orb + Offset(-4f, 3f))
+        drawCircle(Color(0xFFDAD6BC), 2.1f, orb + Offset(5f, -4f))
+    }
+    val cl = Color.White.copy(alpha = 0.8f - dark * 0.62f)
+    cloud((t * 5f + 60f) % 520f - 60f, 34f, 1f, cl)
+    cloud((t * 3.2f + 300f) % 520f - 60f, 62f, 0.7f, cl)
+
+    piece(6, wins, t, bloom) { translate((t * 5f + 175f) % 560f - 80f, 46f + sin(t * 0.7f) * 6f) { rotate(sin(t * 0.7f + 1f) * 3f, Offset.Zero) { art("whale", it) } } }
+    art("mountains", 1f)
+    piece(4, wins, t, bloom) { art("lighthouse", it) }
+    art("hillsBack", 1f)
+    piece(7, wins, t, bloom) { art("elder", it) }
+    piece(1, wins, t, bloom) {
+        art("windmill", it)
+        translate(82f, 116f) { rotate(if (wins > 1) t * 34f else 12f, Offset.Zero) { art("sails", it) } }
+    }
+    art("hillsFront", 1f)
+    piece(0, wins, t, bloom) {
+        art("river", it)
+        if (wins > 0) shimmer(t)
+    }
+    piece(2, wins, t, bloom) {
+        art("orchard", it)
+        if (wins > 2) leaves(t)
+    }
+    piece(3, wins, t, bloom) { art("camp", it) }
+    piece(5, wins, t, bloom) { translate(212f + sin(t * 0.35f) * 9f, 58f + sin(t * 0.6f) * 7f) { art("balloon", it) } }
+
+    if (dark > 0.02f) drawRect(Color(0xFF141A4A).copy(alpha = dark * 0.4f), Offset(0f, 0f), Size(400f, 300f))
+
+    // Lights go on last, so the night does not dim them.
+    if (wins > 3) fire(t, dark)
+    if (wins > 4) beam(t, dark)
+    if (wins > 7) lanterns(t, dark)
+}
+
+private fun DrawScope.art(key: String, alpha: Float) {
+    // Ghosts are anything drawn at less than full strength.
+    drawLayers(Art.valley(key), HEX, alpha, if (alpha < 1f) GreyFilter else null)
+}
+
+/** Draws one piece: whole when it is home, a flickering grey ghost when it is not. */
+private inline fun DrawScope.piece(i: Int, wins: Int, t: Float, bloom: Float, draw: DrawScope.(Float) -> Unit) {
+    if (i < wins) {
+        val grow = if (i == wins - 1) bloom else 1f
+        if (grow <= 0.001f) return
+        scale(grow, Offset(ROOTS[i].x, ROOTS[i].y)) { draw(1f) }
+    } else {
+        val beat = floor(t * 7f).toInt()
+        val glitch = if (!Feel.calm && (beat * 31 + i * 17) % 23 == 0) ((beat * 13 + i) % 9 - 4) * 1.6f else 0f
+        translate(glitch, 0f) { draw(if (glitch != 0f) 0.34f else 0.24f) }
+    }
+}
+
+private fun DrawScope.cloud(x: Float, y: Float, s: Float, c: Color) {
+    drawOval(c, Offset(x - 26f * s, y - 6f * s), Size(52f * s, 14f * s))
+    drawCircle(c, 11f * s, Offset(x - 7f * s, y - 6f * s))
+    drawCircle(c, 8.5f * s, Offset(x + 9f * s, y - 4f * s))
+}
+
+private val FLOW = listOf(Offset(219f, 178f), Offset(231f, 192f), Offset(212f, 210f), Offset(214f, 230f), Offset(246f, 248f), Offset(268f, 266f), Offset(252f, 292f))
+
+private fun DrawScope.shimmer(t: Float) {
+    for (k in 0 until 6) {
+        val u = ((t * 0.16f + k / 6f) % 1f) * (FLOW.size - 1)
+        val i = u.toInt().coerceAtMost(FLOW.size - 2)
+        val a = FLOW[i]
+        val b = FLOW[i + 1]
+        val q = u - i
+        val at = Offset(a.x + (b.x - a.x) * q, a.y + (b.y - a.y) * q)
+        val w = 3f + (at.y - 178f) / 16f
+        drawLine(Color.White.copy(alpha = 0.75f * sin(((t * 0.16f + k / 6f) % 1f) * PI.toFloat())), at - Offset(w, 0f), at + Offset(w, 0f), 2f, StrokeCap.Round)
+    }
+}
+
+private fun DrawScope.leaves(t: Float) {
+    for (k in 0 until 4) {
+        val q = (t * 0.17f + k * 0.27f) % 1f
+        val at = Offset(130f + k * 17f + sin(t * 2f + k) * 7f, 160f + q * 52f)
+        rotate(t * 90f + k * 70f, at) {
+            drawOval(Color(0xFF86DB8D).copy(alpha = (1f - q) * 0.95f), Offset(at.x - 3.4f, at.y - 1.7f), Size(6.8f, 3.4f))
+        }
+    }
+}
+
+private fun DrawScope.fire(t: Float, dark: Float) {
+    val c = Offset(280f, 234f)
+    val fl = 1f + sin(t * 13f) * 0.1f + sin(t * 7.3f) * 0.08f
+    drawCircle(Color(0xFFFFA23D).copy(alpha = 0.10f + dark * 0.22f), 30f * fl, c - Offset(0f, 8f))
+    for ((k, col) in listOf(0xFFFF7A2F, 0xFFFFB23D, 0xFFFFF0A0).withIndex()) {
+        val s = (1f - k * 0.28f) * fl
+        val lean = sin(t * 5f + k) * 2.5f
+        val f = Path().apply {
+            moveTo(c.x - 9f * s, c.y)
+            cubicTo(c.x - 12f * s, c.y - 12f * s, c.x - 2f * s, c.y - 14f * s, c.x + lean, c.y - 26f * s)
+            cubicTo(c.x + 4f * s, c.y - 14f * s, c.x + 12f * s, c.y - 10f * s, c.x + 9f * s, c.y)
+            close()
+        }
+        drawPath(f, Color(col))
+    }
+    for (k in 0 until 3) {
+        val q = (t * 0.6f + k * 0.33f) % 1f
+        drawCircle(Color(0xFFFFD27A).copy(alpha = 1f - q), 1.3f, c + Offset(sin(t * 3f + k * 2f) * 6f, -22f - q * 30f))
+    }
+}
+
+private fun DrawScope.beam(t: Float, dark: Float) {
+    val o = Offset(368f, 82f)
+    val a = PI.toFloat() + sin(t * 0.5f) * 0.55f
+    val b = Path().apply {
+        moveTo(o.x, o.y)
+        lineTo(o.x + cos(a - 0.09f) * 250f, o.y + sin(a - 0.09f) * 250f)
+        lineTo(o.x + cos(a + 0.09f) * 250f, o.y + sin(a + 0.09f) * 250f)
+        close()
+    }
+    drawPath(b, Brush.radialGradient(listOf(Color(0xFFFFF3B0).copy(alpha = 0.25f + dark * 0.45f), Color(0x00FFF3B0)), o, 240f))
+    drawCircle(Color(0xFFFFF6CC).copy(alpha = 0.5f + dark * 0.4f), 7f, o)
+}
+
+private val LAMPS = listOf(Offset(256f, 135f) to 0xFFFFD25E, Offset(284f, 133f) to 0xFFFF8FC0, Offset(318f, 133f) to 0xFF8CF0FF, Offset(344f, 132f) to 0xFFFFD25E)
+
+private fun DrawScope.lanterns(t: Float, dark: Float) {
+    for ((k, l) in LAMPS.withIndex()) {
+        val (at, col) = l
+        val g = 0.7f + 0.3f * sin(t * 1.8f + k * 1.7f)
+        drawCircle(Brush.radialGradient(listOf(Color(col).copy(alpha = (0.25f + dark * 0.5f) * g), Color(col).copy(alpha = 0f)), at, 22f), 22f, at)
+    }
+}
+
+/** The valley with Moss in it, and the boss if one is standing there. Both can be poked. */
+@Composable
+fun LivingValley(
+    wins: Int,
+    hour: Float,
+    boss: String?,
+    mood: Mood,
+    clock: State<Float>,
+    fx: Fx,
+    modifier: Modifier = Modifier,
+    hat: String = "none",
+    leaf: String = "s1",
+    mossHop: State<Float>? = null,
+    onMoss: () -> Unit = {},
+    onBoss: () -> Unit = {},
+) {
+    val tapMoss by rememberUpdatedState(onMoss)
+    val tapBoss by rememberUpdatedState(onBoss)
+    BoxWithConstraints(modifier.fillMaxWidth().aspectRatio(4f / 3f).clipToBounds()) {
+        val w = maxWidth
+        ValleyScene(
+            wins, hour, clock,
+            Modifier.pointerInput(boss) {
+                detectTapGestures { at ->
+                    val x = at.x / size.width * 400f
+                    val y = at.y / size.height * 300f
+                    when {
+                        x < 140f && y > 140f -> tapMoss()
+                        boss != null && x in 220f..370f && y in 110f..250f -> tapBoss()
+                    }
+                }
+            },
+            boss, fx,
+        )
+        Moss(
+            mood, w * 0.3f,
+            Modifier.offset(x = 10.dp, y = w * 0.75f - w * 0.3f * (292f / 240f) - 2.dp).graphicsLayer {
+                val h = mossHop?.value ?: 0f
+                transformOrigin = TransformOrigin(0.5f, 0.92f)
+                translationY = -h.coerceAtLeast(0f) * 46f * density
+                scaleY = 1f + h * (if (h < 0f) 0.2f else 0.08f)
+                scaleX = 1f - h * (if (h < 0f) 0.13f else 0.05f)
+            },
+            hat = hat, leaf = leaf,
+        )
+        FxLayer(fx, Modifier.fillMaxSize())
+    }
+}

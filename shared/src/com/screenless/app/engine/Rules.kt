@@ -78,6 +78,27 @@ object Rules {
         return b
     }
 
+    /** The first few trips pay out sooner, so the first evening already has something to show. */
+    const val EASY_TRIPS = 4
+    const val EASY_MIN = 5
+
+    fun leastTrip(totalTrips: Int): Int = if (totalTrips < EASY_TRIPS) EASY_MIN else TRIP_BANDS[0]
+
+    /** Targets a player can call before locking. */
+    val CALLS = intArrayOf(15, 30, 60, 120)
+
+    // ---------- Turning back at the door of a scroll app ----------
+    const val TURN_BACK_DAMAGE = 10.0
+    const val TURN_BACKS_PER_DAY = 3
+
+    // ---------- The laptop ----------
+    /** A focus minute on the laptop hits half as hard as a locked phone minute. */
+    const val DESK_DAMAGE = 0.5
+    const val DESK_CAP_MIN = 180
+    const val DESK_BONUS_GEMS = 5
+    const val DESK_BONUS_FOCUS = 30
+    const val DESK_BONUS_DISTRACT = 30
+
     // ---------- Daily flame ----------
 
     /** The player picks one: the unbroken lock that lights today's flame. */

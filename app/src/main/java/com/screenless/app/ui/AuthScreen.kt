@@ -45,7 +45,6 @@ import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -88,7 +87,7 @@ private fun GoogleG(size: androidx.compose.ui.unit.Dp) {
 }
 
 @Composable
-private fun Field(
+internal fun Field(
     label: String,
     value: String,
     onChange: (String) -> Unit,
@@ -149,7 +148,6 @@ fun AuthScreen(
     startAsSignUp: Boolean = true,
 ) {
     val ctx = LocalContext.current
-    val view = LocalView.current
     val scope = rememberCoroutineScope()
     val focus = LocalFocusManager.current
     var signUp by remember { mutableStateOf(startAsSignUp) }
@@ -163,7 +161,7 @@ fun AuthScreen(
 
     fun fail(msg: String) {
         error = msg
-        Haptics.reject(view)
+        Feel.nope()
         scope.launch { for (x in listOf(-12f, 12f, -9f, 9f, -4f, 0f)) shake.animateTo(x, tween(45)) }
     }
 
@@ -173,7 +171,7 @@ fun AuthScreen(
         val r = if (signUp) Auth.signUp(ctx, name, email, pw) else Auth.signIn(ctx, email, pw)
         when (r) {
             is Auth.Result.Ok -> {
-                Haptics.confirm(view)
+                Feel.win()
                 onAccount(r.account)
             }
             is Auth.Result.Err -> fail(r.message)
@@ -184,7 +182,7 @@ fun AuthScreen(
         error = null
         if (!GoogleAuth.configured) {
             showSetup = true
-            Haptics.reject(view)
+            Feel.nope()
             return
         }
         val act = ctx.findActivity() ?: return fail("Couldn't open Google sign-in here.")
@@ -192,7 +190,7 @@ fun AuthScreen(
         scope.launch {
             when (val r = GoogleAuth.signIn(act)) {
                 is GoogleAuth.Outcome.Ok -> {
-                    Haptics.confirm(view)
+                    Feel.win()
                     onAccount(r.account)
                 }
                 is GoogleAuth.Outcome.Cancelled -> {}

@@ -14,11 +14,57 @@ data class GameState(
     val league: LeagueState = LeagueState(),
     val toasts: List<String> = emptyList(),
     val adv: Adventure = Adventure(),
+    val raid: RaidState = RaidState(),
+    val desk: DeskLink = DeskLink(),
+    val friends: List<FriendRec> = emptyList(),
 )
 
-/** One thing Moss has waiting for you. [kind] is "trip", "night" or "trail". */
+/** The fight for Moss's valley (see engine.Raid). */
 @Serializable
-data class Find(val at: Long, val minutes: Int = 0, val kind: String = "trip")
+data class RaidState(
+    /** Bosses beaten ever. The current boss is wins % 8. */
+    val wins: Int = 0,
+    /** Damage the current boss has taken. */
+    val hurt: Int = 0,
+    /** Hits earned while the phone was locked and not shown yet. */
+    val queued: Double = 0.0,
+    val total: Int = 0,
+)
+
+/** What the laptop has handed over by code. */
+@Serializable
+data class DeskLink(
+    val day: Long = 0,
+    /** Focus minutes already paid for on [day]. */
+    val paidMin: Int = 0,
+    val distractMin: Int = 0,
+    val slips: Int = 0,
+    /** Epoch day the clean-laptop bonus was last given. */
+    val bonusDay: Long = 0,
+    val totalMin: Int = 0,
+)
+
+/** A friend's result, from a code they gave you. */
+@Serializable
+data class FriendRec(
+    val name: String,
+    val avatar: Int,
+    val week: Int,
+    val xp: Int,
+    val flame: Int,
+    val wins: Int,
+    val at: Long,
+)
+
+/** One thing Moss has waiting for you. [kind] is "trip", "first", "night" or "trail". */
+@Serializable
+data class Find(
+    val at: Long,
+    val minutes: Int = 0,
+    val kind: String = "trip",
+    /** The target the player called before locking. 0 = none. */
+    val call: Int = 0,
+)
 
 /** A second chance after a slip: lock for a while and get part of what you lost back. */
 @Serializable
@@ -60,6 +106,10 @@ data class Adventure(
     val comebackDay: Long = 0,
     val nightStart: Long = 0,
     val nightUse: Double = 0.0,
+    /** Minutes the player says the next lock will last. 0 = no call. Missing it costs nothing. */
+    val callMin: Int = 0,
+    val calls: Int = 0,
+    val callHits: Int = 0,
 )
 
 @Serializable
@@ -88,6 +138,12 @@ data class Meta(
     val hat: String = "none",
     val hats: Set<String> = setOf("none"),
     val notifyOn: Boolean = true,
+    val soundOn: Boolean = true,
+    val buzzOn: Boolean = true,
+    /** Less motion: no shaking, flashing or big bursts. */
+    val calmOn: Boolean = false,
+    /** Moss steps in front of a scroll app with a way out. Needs the "display over apps" permission. */
+    val stepInOn: Boolean = true,
     /** Last known longitude from coarse location. Only used to sanity-check the phone's timezone. */
     val lon: Double? = null,
     val lonAt: Long = 0,
@@ -171,6 +227,8 @@ data class Day(
     val perApp: Map<String, Double> = emptyMap(),
     val trips: Int = 0,
     val bestTripMin: Int = 0,
+    /** Times a scroll app was opened and closed again on Moss's word. */
+    val turnBacks: Int = 0,
 )
 
 @Serializable

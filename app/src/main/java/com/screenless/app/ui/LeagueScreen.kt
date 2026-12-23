@@ -51,7 +51,7 @@ fun LeagueBadge(tier: Int, size: Dp, modifier: Modifier = Modifier) {
 private fun rivalAvatar(name: String): Int = Math.floorMod(name.hashCode(), 12)
 
 @Composable
-fun LeagueScreen(s: GameState) {
+fun LeagueScreen(s: GameState, onAddFriend: (String) -> Boolean, onRemoveFriend: (String) -> Unit) {
     val zone = ZoneId.systemDefault()
     val now = System.currentTimeMillis()
     val today = LocalDate.now(zone)
@@ -119,6 +119,8 @@ fun LeagueScreen(s: GameState) {
             }
         }
 
+        FriendsCard(s, onAddFriend, onRemoveFriend)
+
         Card(pad = 14.dp) {
             T("How leagues work", 16, C.ink, FontWeight.Black)
             Spacer(Modifier.height(6.dp))
@@ -130,7 +132,7 @@ fun LeagueScreen(s: GameState) {
                 Icon("gem", 16.dp)
             }
             Spacer(Modifier.height(6.dp))
-            T("Your rivals are characters, not real people, so the league works offline.", 12, C.faint)
+            T("The names in this league are characters, not real people, so it works offline. Real friends go on the friends board.", 12, C.faint)
         }
         Spacer(Modifier.height(24.dp))
     }

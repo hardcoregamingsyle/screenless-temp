@@ -3,6 +3,7 @@ package com.screenless.app.engine
 import com.screenless.app.data.CardRec
 import com.screenless.app.data.Cards
 import com.screenless.app.data.Find
+import com.screenless.app.data.FriendRec
 import com.screenless.app.data.GameState
 import com.screenless.app.data.Rarity
 import kotlin.math.max
@@ -111,6 +112,120 @@ object Actions {
         return next to out
     }
 
+    /** Everything waiting at the door: what Moss carried home, and the fight he had out there. */
+    data class Homecoming(val loot: List<Loot>, val battle: Raid.Battle?, val minutes: Int, val call: Int)
+
+    /** Opens finds and lands waiting hits in one go. Returns null if there is nothing worth showing yet. */
+    fun comeHome(s: GameState, now: Long = System.currentTimeMillis()): Pair<GameState, Homecoming>? {
+        if (s.adv.pending.isEmpty() && s.raid.queued < Raid.MIN_SHOW) return null
+        val trips = s.adv.pending.filter { it.minutes > 0 }
+        val opened = collectFinds(s, now)
+        var next = opened?.first ?: s
+        val fight = Raid.fight(next.raid, next.col.cards, s.meta.createdAt + s.raid.total, s.col.cards)
+        if (fight != null) {
+            val cards = next.col.cards.toMutableMap()
+            var shards = next.col.shards
+            var gems = next.meta.gems
+            val mult = Perks.from(s.col).gemMult
+            for (tr in fight.second.trophies) {
+                addPull(cards, tr.card, now)
+                shards += tr.card.shards
+                gems += (tr.gems * mult).roundToInt()
+            }
+            next = next.copy(
+                raid = fight.first,
+                meta = next.meta.copy(gems = gems),
+                col = next.col.copy(cards = cards, shards = shards, totalPulled = next.col.totalPulled + fight.second.trophies.size),
+            )
+        }
+        val longest = trips.maxByOrNull { it.minutes }
+        return next to Homecoming(opened?.second ?: emptyList(), fight?.second, trips.sumOf { it.minutes }, longest?.call ?: 0)
+    }
+
+    /** The player calls how long the next lock will last. */
+    fun call(s: GameState, minutes: Int): GameState = s.copy(adv = s.adv.copy(callMin = minutes.coerceIn(0, Rules.TRIP_CAP.toInt())))
+
+    /** A scroll app was opened and closed again when Moss stepped in. The first few a day hit the boss. */
+    fun turnBack(s: GameState): GameState {
+        val paid = s.day.turnBacks < Rules.TURN_BACKS_PER_DAY
+        return s.copy(
+            day = s.day.copy(turnBacks = s.day.turnBacks + 1),
+            raid = if (paid) s.raid.copy(queued = s.raid.queued + Rules.TURN_BACK_DAMAGE) else s.raid,
+        )
+    }
+
+    /** What typing in a laptop code did. [state] is null when the code was refused; [text] always says why or what. */
+    data class DeskResult(val state: GameState?, val text: String, val damage: Int = 0, val gems: Int = 0)
+
+    /** The laptop's focus time for today or yesterday. The same minutes are never paid twice. */
+    fun redeemDesk(s: GameState, code: String, today: Long): DeskResult {
+        val d = Codes.readDesk(code) ?: return DeskResult(null, "That code has a typo in it. Check it once more.")
+        val day = when (d.day) {
+            (today and 63L).toInt() -> today
+            ((today - 1) and 63L).toInt() -> today - 1
+            else -> return DeskResult(null, "That code is from another day. Get a fresh one from the laptop.")
+        }
+        val old = s.desk
+        if (day < old.day) return DeskResult(null, "You already used a newer code than that one.")
+        val paidBefore = if (day == old.day) old.paidMin else 0
+        val focus = min(d.focusMin, Rules.DESK_CAP_MIN)
+        val fresh = (focus - paidBefore).coerceAtLeast(0)
+        val clean = d.focusMin >= Rules.DESK_BONUS_FOCUS && d.distractMin <= Rules.DESK_BONUS_DISTRACT
+        val bonus = clean && old.bonusDay < day
+        if (fresh == 0 && !bonus) return DeskResult(null, "Those minutes are already in. Do another focus block first.")
+        val dmg = fresh * Rules.DESK_DAMAGE
+        val gems = if (bonus) Rules.DESK_BONUS_GEMS else 0
+        val next = s.copy(
+            desk = old.copy(
+                day = day,
+                paidMin = max(paidBefore, focus),
+                distractMin = d.distractMin,
+                slips = d.slips,
+                bonusDay = if (bonus) day else old.bonusDay,
+                totalMin = old.totalMin + fresh,
+            ),
+            raid = s.raid.copy(queued = s.raid.queued + dmg),
+            meta = s.meta.copy(gems = s.meta.gems + gems),
+        )
+        val what = listOfNotNull(
+            if (fresh > 0) "$fresh focus minutes hit ${Raid.boss(s.raid.wins).name}" else null,
+            if (bonus) "+$gems gems for a clean laptop day" else null,
+        ).joinToString(", ")
+        return DeskResult(next, "$what.", dmg.roundToInt(), gems)
+    }
+
+    const val MAX_FRIENDS = 20
+
+    /** Your own result as a code a friend can type in. */
+    fun myCode(s: GameState): String = Codes.friend(
+        Codes.Friend(
+            name = s.meta.account?.name?.substringBefore(' ') ?: "",
+            avatar = s.meta.avatar,
+            week = (s.league.weekId and 15L).toInt(),
+            xp = s.league.weekXp.toInt(),
+            flame = s.adv.flame,
+            wins = s.raid.wins,
+        ),
+    )
+
+    /** Adds a friend, or updates them if the name is already on the board. Null = the code is wrong. */
+    fun addFriend(s: GameState, text: String, now: Long = System.currentTimeMillis()): GameState? {
+        val f = Codes.readFriend(text) ?: return null
+        val rec = FriendRec(f.name, f.avatar, f.week, f.xp, f.flame, f.wins, now)
+        val rest = s.friends.filter { it.name != rec.name }
+        return s.copy(friends = (listOf(rec) + rest).take(MAX_FRIENDS))
+    }
+
+    fun removeFriend(s: GameState, name: String): GameState = s.copy(friends = s.friends.filter { it.name != name })
+
+    fun setSound(s: GameState, on: Boolean): GameState = s.copy(meta = s.meta.copy(soundOn = on))
+
+    fun setBuzz(s: GameState, on: Boolean): GameState = s.copy(meta = s.meta.copy(buzzOn = on))
+
+    fun setCalm(s: GameState, on: Boolean): GameState = s.copy(meta = s.meta.copy(calmOn = on))
+
+    fun setStepIn(s: GameState, on: Boolean): GameState = s.copy(meta = s.meta.copy(stepInOn = on))
+
     /** A harder flame goal counts at once; an easier one waits until tomorrow, so it can't rescue today. */
     fun setGoal(s: GameState, minutes: Int): GameState {
         if (minutes !in Rules.FLAME_GOALS) return s
@@ -211,5 +326,5 @@ object Actions {
     fun labAddShards(s: GameState, amount: Int): GameState = s.copy(col = s.col.copy(shards = s.col.shards + amount))
 
     fun labAddFind(s: GameState, now: Long = System.currentTimeMillis()): GameState =
-        s.copy(adv = s.adv.copy(pending = s.adv.pending + Find(at = now, minutes = 75)))
+        s.copy(adv = s.adv.copy(pending = s.adv.pending + Find(at = now, minutes = 75, call = 60)), raid = s.raid.copy(queued = s.raid.queued + Raid.damage(75)))
 }

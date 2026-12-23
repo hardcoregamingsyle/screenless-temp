@@ -33,6 +33,7 @@ object Adventures {
     const val NIGHT_SHARDS = 5
     const val NIGHT_CARD_CHANCE = 0.25
     const val TRAIL_GEMS = 20
+    const val FIRST_GEMS = 5
 
     // Card rarity weights: Common, Rare, Epic, Mythic
     private val TRIP_WEIGHTS = arrayOf(
@@ -42,6 +43,7 @@ object Adventures {
         doubleArrayOf(0.0, 75.0, 21.0, 4.0),
     )
     private val NIGHT_WEIGHTS = doubleArrayOf(60.0, 30.0, 9.0, 1.0)
+    private val FIRST_WEIGHTS = doubleArrayOf(0.0, 88.0, 11.0, 1.0)
     private val TRAIL_WEIGHTS = doubleArrayOf(0.0, 0.0, 85.0, 15.0)
 
     val PLACES = listOf(
@@ -86,6 +88,10 @@ object Adventures {
                 find, null, DREAMS[rng.nextInt(DREAMS.size)], gems(NIGHT_GEMS), NIGHT_SHARDS,
                 card(NIGHT_CARD_CHANCE, NIGHT_WEIGHTS),
             )
+            "first" -> {
+                val place = PLACES.first()
+                Loot(find, place, place.story, gems(FIRST_GEMS), 0, Packs.single(FIRST_WEIGHTS, owned, rng))
+            }
             "trail" -> Loot(
                 find, null, "Five flame days in one week. Moss planted a flag.", gems(TRAIL_GEMS), 0,
                 Packs.single(TRAIL_WEIGHTS, owned, rng),

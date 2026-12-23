@@ -44,6 +44,8 @@ internal object Art {
     fun mascot(key: String): List<Layer> = memo("m.$key") { ArtData.MASCOT[key] }
     fun icon(name: String): List<Layer> = memo("i.$name") { ArtData.ICONS[name] }
     fun creature(id: String): List<Layer> = memo("c.$id") { ArtData.CREATURES[id] }
+    fun boss(key: String): List<Layer> = memo("b.$key") { ArtData.BOSSES[key] }
+    fun valley(key: String): List<Layer> = memo("v.$key") { ArtData.VALLEY[key] }
     fun avatar(i: Int): List<Layer> = memo("a.$i") { ArtData.AVATARS[Math.floorMod(i, ArtData.AVATARS.size)] }
 
     fun glyph(name: String): Path = glyphs.getOrPut(name) { PathParser().parsePathString(ArtData.GLYPHS[name] ?: "M0 0").toPath() }

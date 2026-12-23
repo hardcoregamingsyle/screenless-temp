@@ -45,6 +45,11 @@ class YouActions(
     val hat: (String) -> Unit,
     val setAvatar: (Int) -> Unit,
     val setNotify: (Boolean) -> Unit,
+    val setSound: (Boolean) -> Unit,
+    val setBuzz: (Boolean) -> Unit,
+    val setCalm: (Boolean) -> Unit,
+    val setStepIn: (Boolean) -> Unit,
+    val redeem: (String) -> Actions.DeskResult,
     val openAuth: () -> Unit,
     val signOut: () -> Unit,
     val openUsage: () -> Unit,
@@ -66,7 +71,7 @@ fun Toggle(on: Boolean, onChange: (Boolean) -> Unit) {
 }
 
 @Composable
-fun YouScreen(s: GameState, hasUsage: Boolean, hasLocation: Boolean, notificationsOk: Boolean, a: YouActions) {
+fun YouScreen(s: GameState, hasUsage: Boolean, hasLocation: Boolean, notificationsOk: Boolean, stepInOk: Boolean, a: YouActions) {
     val now = System.currentTimeMillis()
     val h = Rules.streakHours(s.meta.cleanSince, now)
     val owned = Cards.all.count { (s.col.cards[it.id]?.count ?: 0) > 0 }
@@ -169,11 +174,29 @@ fun YouScreen(s: GameState, hasUsage: Boolean, hasLocation: Boolean, notificatio
             ShopRow("shield", "Charge Guard", "Absorbs the charge penalty of one slip.", Actions.GUARD_PRICE, s.meta.guards, Actions.MAX_GUARDS, s.meta.gems, a.buyGuard)
             T("Packs can't be bought. You earn them by putting your phone down.", 12, C.faint)
 
+            SectionTitle("Laptop")
+            DeskCard(s, a.redeem)
+
+            SectionTitle("Feel")
+            Card(pad = 6.dp) {
+                SwitchRow("Sound", "Follows your ringer. On silent, nothing plays.", s.meta.soundOn, a.setSound)
+                Divider()
+                SwitchRow("Vibration", "Taps, hits and card reveals you can feel.", s.meta.buzzOn, a.setBuzz)
+                Divider()
+                SwitchRow("Less motion", "No shaking or flashing, smaller bursts.", s.meta.calmOn, a.setCalm)
+                Divider()
+                SwitchRow(
+                    "Moss steps in",
+                    "When a scroll app opens, Moss asks if you meant to. Needs Android's \"display over other apps\" permission.",
+                    s.meta.stepInOn && stepInOk, a.setStepIn,
+                )
+            }
+
             SectionTitle("Permissions")
             Card(pad = 6.dp) {
                 PermRow("Usage Access", "Needed to see which app is open.", hasUsage, "Turn on", a.openUsage)
                 Divider()
-                PermRow("Notifications", "Pack ready, slips, streak alerts.", notificationsOk, "Allow", a.askNotifications)
+                PermRow("Notifications", "Slips, comebacks and the live status.", notificationsOk, "Allow", a.askNotifications)
                 Divider()
                 PermRow("Approximate location", "Only used to check your timezone.", hasLocation, "Allow", a.askLocation)
                 Divider()
@@ -187,18 +210,12 @@ fun YouScreen(s: GameState, hasUsage: Boolean, hasLocation: Boolean, notificatio
                     }
                 }
                 Divider()
-                Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        T("Alerts", 15, C.ink, FontWeight.Bold)
-                        T("Ping me when a pack is ready or I slip.", 12, C.sub)
-                    }
-                    Toggle(s.meta.notifyOn, a.setNotify)
-                }
+                SwitchRow("Alerts", "Slips, comebacks and a heads-up before the Sleep Shield.", s.meta.notifyOn, a.setNotify)
             }
 
             if (BuildConfig.DEBUG) TestLab(a)
 
-            T("Screenless 0.3 · Everything runs on your phone. Nothing about your screen time leaves it.", 12, C.faint, align = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+            T("Screenless 0.4 · Everything runs on your phone. Nothing about your screen time leaves it.", 12, C.faint, align = TextAlign.Center, modifier = Modifier.fillMaxWidth())
             Spacer(Modifier.height(24.dp))
         }
 
@@ -218,6 +235,17 @@ fun YouScreen(s: GameState, hasUsage: Boolean, hasLocation: Boolean, notificatio
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun SwitchRow(title: String, sub: String, on: Boolean, onChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.weight(1f)) {
+            T(title, 15, C.ink, FontWeight.Bold)
+            T(sub, 12, C.sub)
+        }
+        Toggle(on, onChange)
     }
 }
 
@@ -276,6 +304,6 @@ private fun TestLab(a: YouActions) {
             Chunky("+500 shards", { a.lab("s500") }, Modifier.weight(1f), C.gold, C.goldDk, C.ink, size = 12, padV = 10.dp)
         }
         Spacer(Modifier.height(4.dp))
-        Chunky("Bring Moss home with a find", { a.lab("find") }, Modifier.fillMaxWidth(), C.blue, C.blueDk, size = 12, padV = 10.dp)
+        Chunky("Bring Moss home from a 75-minute trip", { a.lab("find") }, Modifier.fillMaxWidth(), C.blue, C.blueDk, size = 12, padV = 10.dp)
     }
 }

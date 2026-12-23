@@ -9,9 +9,11 @@ import com.screenless.app.data.Day
 import com.screenless.app.data.DayRec
 import com.screenless.app.data.Find
 import com.screenless.app.data.Forge
+import com.screenless.app.data.FriendRec
 import com.screenless.app.data.GameState
 import com.screenless.app.data.LeagueState
 import com.screenless.app.data.Meta
+import com.screenless.app.data.RaidState
 import com.screenless.app.data.Track
 import com.screenless.app.engine.Engine
 import com.screenless.app.engine.League
@@ -22,9 +24,9 @@ import java.time.ZoneId
  * `--es shot <name>`. It never runs for a normal launch.
  */
 object DemoSeed {
-    val SHOTS = mapOf("home" to 0, "debt" to 0, "night" to 0, "back" to 0, "journal" to 0, "cards" to 1, "apps" to 2, "league" to 3, "you" to 4)
+    val SHOTS = mapOf("raid" to 0, "ko" to 0, "crate" to 0, "launch" to 0, "mission" to 0, "home" to 0, "debt" to 0, "night" to 0, "back" to 0, "journal" to 0, "cards" to 1, "apps" to 2, "league" to 3, "you" to 4)
 
-    fun state(now: Long, onboarded: Boolean = true, charge: Double = 82.0, shield: Boolean = false, finds: Boolean = false): GameState {
+    fun state(now: Long, onboarded: Boolean = true, charge: Double = 82.0, shield: Boolean = false, finds: Boolean = false, hurt: Int = 420, brandNew: Boolean = false): GameState {
         val zone = ZoneId.systemDefault()
         val dayId = Engine.dayId(now, zone)
         val owned = HashMap<String, CardRec>()
@@ -65,7 +67,8 @@ object DemoSeed {
             history = (6 downTo 1).map { DayRec(dayId - it, 300.0, 140.0 + it * 45.0, 12.0, 0, 20.0) },
             adv = Adventure(
                 journal = mapOf("porch" to 2, "puddle" to 1, "orchard" to 3, "mill" to 1, "pines" to 1, "peak" to 1),
-                totalTrips = 14,
+                totalTrips = if (brandNew) 0 else 14,
+                callMin = if (brandNew) 0 else 60,
                 longestMin = 131,
                 lockedTotalMin = 3120.0,
                 flame = 5,
@@ -75,7 +78,12 @@ object DemoSeed {
                 restLeft = 1,
                 restWeek = League.weekId(dayId),
                 plan = "Homework",
-                pending = if (finds) listOf(Find(now - 60_000L, 75), Find(now - 30_000L, kind = "night")) else emptyList(),
+                pending = if (finds) listOf(Find(now - 60_000L, 75, call = 60), Find(now - 30_000L, kind = "night")) else emptyList(),
+            ),
+            raid = if (brandNew) RaidState() else RaidState(wins = 3, hurt = hurt, queued = if (finds) 131.0 else 0.0, total = 1480),
+            friends = listOf(
+                FriendRec("Maya", 5, (League.weekId(dayId) and 15L).toInt(), 2110, 8, 4, now - 3_600_000L),
+                FriendRec("Theo", 1, (League.weekId(dayId) and 15L).toInt(), 930, 2, 1, now - 7_200_000L),
             ),
             col = Col(cards = owned, shards = 64, totalPulled = 55),
             league = LeagueState(tier = 1, weekId = League.weekId(dayId), weekXp = 1480.0),

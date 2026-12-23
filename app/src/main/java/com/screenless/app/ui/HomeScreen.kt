@@ -34,19 +34,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.screenless.app.data.GameState
 import com.screenless.app.engine.Packs
 import com.screenless.app.engine.QuestDef
 import com.screenless.app.engine.Quests
 import com.screenless.app.engine.Rules
+import java.time.LocalTime
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.roundToInt
@@ -55,6 +52,9 @@ import kotlin.math.roundToInt
 fun HomeScreen(
     s: GameState,
     hasUsage: Boolean,
+    wide: Boolean,
+    onCall: (Int) -> Unit,
+    onLaunch: () -> Unit,
     onRip: () -> Unit,
     onOpenUsage: () -> Unit,
     onOpenProfile: () -> Unit,
@@ -65,39 +65,63 @@ fun HomeScreen(
     onSetPlan: (String) -> Unit,
 ) {
     val now = System.currentTimeMillis()
-    Column(
-        Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
+    val clock = LocalTime.now()
+    val hour = clock.hour + clock.minute / 60f
+    val top: @Composable () -> Unit = {
+        if (!hasUsage) UsageCard(onOpenUsage)
+        RaidHero(s, now, hour, onCall, onLaunch, Modifier.appear(1))
+        s.adv.comeback?.takeIf { s.track.shield || now < it.until }?.let { ComebackCard(it, s.track.shield, Modifier.appear(2)) }
+        ChargeCard(s, onRip, Modifier.appear(2))
+    }
+    val rest: @Composable () -> Unit = {
+        FlameCard(s, onSetGoal, onSetPlan, Modifier.appear(3))
+        QuestsCard(s, onClaimQuest, onClaimChest, Modifier.appear(4))
+        AdventureCard(s, onOpenJournal, Modifier.appear(4))
+        StreakCard(s, now, Modifier.appear(5))
+        TodayCard(s, Modifier.appear(5))
+        TimeBackCard(s, Modifier.appear(6))
+        RulesCard(Modifier.appear(6))
+        TricksCard(Modifier.appear(6))
+    }
+    val gap = Arrangement.spacedBy(14.dp)
+    Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
         Spacer(Modifier.height(6.dp))
         TopBar(s, now, onOpenProfile)
-        if (!hasUsage) {
-            Card(Modifier.appear(0), color = C.goldTint, border = C.gold, edge = C.goldDk) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Icon("shieldWarn", 44.dp)
-                    Column(Modifier.weight(1f)) {
-                        T("Turn on Usage Access", 17, C.ink, FontWeight.Black)
-                        T("Android keeps a log of which app is open. Screenless reads it on your phone to charge you up. Nothing is uploaded.", 13, C.sub)
-                    }
+        Spacer(Modifier.height(8.dp))
+        if (wide) {
+            // Side by side on a tablet: the valley stays put while the rest scrolls.
+            Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+                Column(Modifier.weight(1.1f).verticalScroll(rememberScrollState()), verticalArrangement = gap) {
+                    top()
+                    Spacer(Modifier.height(24.dp))
                 }
-                Spacer(Modifier.height(12.dp))
-                Chunky("OPEN SETTINGS", onOpenUsage, Modifier.fillMaxWidth(), C.gold, C.goldDk, C.ink)
+                Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = gap) {
+                    rest()
+                    Spacer(Modifier.height(24.dp))
+                }
+            }
+        } else {
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = gap) {
+                top()
+                rest()
+                Spacer(Modifier.height(24.dp))
             }
         }
-        Hero(s, now, Modifier.appear(2))
-        s.adv.comeback?.takeIf { s.track.shield || now < it.until }?.let { ComebackCard(it, s.track.shield, Modifier.appear(3)) }
-        ChargeCard(s, onRip, Modifier.appear(3))
-        AdventureCard(s, onOpenJournal, Modifier.appear(4))
-        FlameCard(s, onSetGoal, onSetPlan, Modifier.appear(4))
-        StreakCard(s, now, Modifier.appear(4))
-        TodayCard(s, Modifier.appear(5))
-        TimeBackCard(s, Modifier.appear(5))
-        QuestsCard(s, onClaimQuest, onClaimChest, Modifier.appear(6))
-        RulesCard(Modifier.appear(7))
-        Spacer(Modifier.height(24.dp))
+    }
+}
+
+@Composable
+private fun UsageCard(onOpenUsage: () -> Unit) {
+    Card(Modifier.appear(0), color = C.goldTint, border = C.gold, edge = C.goldDk) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Icon("shieldWarn", 44.dp)
+            Column(Modifier.weight(1f)) {
+                T("Turn on Usage Access", 17, C.ink, FontWeight.Black)
+                T("Android keeps a log of which app is open. Screenless reads it on your phone to charge you up. Nothing is uploaded.", 13, C.sub)
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+        Chunky("OPEN SETTINGS", onOpenUsage, Modifier.fillMaxWidth(), C.gold, C.goldDk, C.ink)
     }
 }
 
@@ -109,50 +133,6 @@ private fun TopBar(s: GameState, now: Long, onOpenProfile: () -> Unit) {
         TopStat("bolt", Math.round(s.forge.charge).toString(), if (s.forge.charge < 0) C.red else C.goldDk)
         TopStat("gem", s.meta.gems.toString(), C.blueDk)
         Avatar(s.meta.avatar, 36.dp, Modifier.bouncy(onOpenProfile), ring = C.line)
-    }
-}
-
-@Composable
-private fun Bubble(text: String, color: Color, textColor: Color, modifier: Modifier = Modifier) {
-    Box(
-        modifier
-            .drawBehind {
-                val d = density
-                val p = Path().apply {
-                    moveTo(1f, 30f * d); lineTo(-11f * d, 40f * d); lineTo(1f, 52f * d); close()
-                }
-                drawPath(p, color)
-            }
-            .background(color, RoundedCornerShape(20.dp))
-            .padding(horizontal = 14.dp, vertical = 12.dp),
-    ) { T(text, 15, textColor, FontWeight.Bold) }
-}
-
-@Composable
-private fun Hero(s: GameState, now: Long, modifier: Modifier) {
-    val mood = Voice.mood(s, now)
-    val night = s.track.shield
-    val debt = s.forge.charge < 0
-    val bg = when {
-        night -> C.night
-        debt -> C.redTint
-        else -> C.greenTint
-    }
-    Box(
-        modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(bg).padding(14.dp),
-    ) {
-        if (night) {
-            Icon("moon", 56.dp, Modifier.align(Alignment.TopEnd).offset(x = (-4).dp), alpha = 0.9f)
-        }
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            Moss(mood, 118.dp, hat = s.meta.hat, leaf = leafFor(s.forge.charge))
-            Bubble(
-                Voice.line(s, now),
-                color = if (night) C.nightSoft else Color.White,
-                textColor = if (night) Color.White else C.ink,
-                modifier = Modifier.weight(1f),
-            )
-        }
     }
 }
 
@@ -380,7 +360,8 @@ private fun RulesCard(modifier: Modifier) {
             Column(Modifier.padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Rule("lock", "Phone locked or off: +1 charge every minute")
                 Rule("star", "Phone on but calm (home, lock screen, an allowed app): +0.5 a minute. Time inside Screenless earns nothing")
-                Rule("chest", "Lock for 15 minutes or more and Moss goes exploring. Unlock to see what he found")
+                Rule("chest", "Lock for 15 minutes or more and Moss brings home a crate: wood, then silver at 30 minutes, gold at 60, crystal at 120. Your first few trips only need 5 minutes")
+                Rule("trophy", "Bosses lose 1 health a minute, 1.5 after half an hour, 2 after an hour. One long lock beats many short ones")
                 Rule("flame", "One long enough lock a day lights your flame. You get 2 rest days a week")
                 Rule("trophy", "Slipped? Lock for 30 minutes within 6 hours to win some of it back, once a day")
                 Rule("shieldWarn", "A distracting app: -2 a minute. After 15 seconds your charge wipes to 0, and if you had little or none you drop at least -30 into debt")
@@ -397,6 +378,29 @@ private fun RulesCard(modifier: Modifier) {
     }
 }
 
+/** The same tricks scroll apps use, pointed the other way, and said out loud. */
+@Composable
+private fun TricksCard(modifier: Modifier) {
+    var open by remember { mutableStateOf(false) }
+    Card(modifier, onClick = { open = !open }) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            T("The tricks this app uses on you", 17, C.ink, FontWeight.Black, Modifier.weight(1f))
+            Glyph(if (open) "chevD" else "chevR", 22.dp, C.sub)
+        }
+        AnimatedVisibility(open, enter = expandVertically(), exit = shrinkVertically()) {
+            Column(Modifier.padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                T("Feeds use these to keep you looking. Here they only pay out while your phone is locked.", 13, C.sub)
+                Rule("chest", "Surprise. You never know what is in the crate, and not knowing is what makes you want to look. Every chance is printed, and the crate's size depends only on your time")
+                Rule("trophy", "Nearly there. A health bar that is almost empty pulls you on. Bosses never heal, so you can walk away any time")
+                Rule("flame", "Streaks. Losing one hurts more than gaining one feels good, so you get rest days and a comeback")
+                Rule("star", "Sound, shaking and sparks. They make a win feel bigger. Here, big ones are only for things you earned")
+                Rule("shield", "Asking at the door. Moss steps in when a scroll app opens, because the first second is when it is easiest to leave")
+                T("You can turn the sound, the vibration, the motion and the step-in off in the You tab.", 12, C.faint)
+            }
+        }
+    }
+}
+
 private fun pct(v: Double): String = if (v % 1.0 == 0.0) "${v.toInt()}" else "$v"
 
 @Composable
@@ -406,6 +410,3 @@ private fun Rule(icon: String, text: String) {
         T(text, 13, C.sub, modifier = Modifier.weight(1f))
     }
 }
-
-@Suppress("unused")
-private val keep: Dp = 0.dp

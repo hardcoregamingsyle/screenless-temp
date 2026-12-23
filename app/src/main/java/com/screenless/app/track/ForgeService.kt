@@ -17,6 +17,7 @@ import androidx.work.WorkManager
 import androidx.work.Worker
 import androidx.work.WorkerParameters
 import com.screenless.app.data.Store
+import com.screenless.app.ui.AndroidFeel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -40,6 +41,12 @@ class ForgeService : Service() {
 
     private val receiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
+            if (intent?.action == Intent.ACTION_SCREEN_OFF && System.currentTimeMillis() < AndroidFeel.armedUntil) {
+                // Answers the power button the moment it is pressed: two soft steps, and Moss is gone.
+                AndroidFeel.armedUntil = 0L
+                AndroidFeel.apply(Store.state.value)
+                AndroidFeel.init(this@ForgeService).sendOff()
+            }
             wake.trySend(Unit)
         }
     }

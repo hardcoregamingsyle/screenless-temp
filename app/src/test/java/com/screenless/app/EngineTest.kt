@@ -55,7 +55,11 @@ class EngineTest {
     /** Fresh game, tracking starts at [start] with the phone locked (screen off). */
     private fun fresh(start: Long, screenOn: Boolean = false, shield: Boolean = false): GameState {
         val s = Engine.startTracking(GameState(meta = Meta(onboarded = true)), start, zone, own)
-        return s.copy(track = s.track.copy(screenOn = screenOn, keyguard = !screenOn, resumed = emptySet(), shield = shield))
+        // Past the first few trips, which have easier rules of their own (see RaidTest).
+        return s.copy(
+            track = s.track.copy(screenOn = screenOn, keyguard = !screenOn, resumed = emptySet(), shield = shield),
+            adv = Adventure(totalTrips = 10),
+        )
     }
 
     private fun run(s: GameState, ev: List<TrackEvent>, now: Long) = Engine(classify, zone).process(s, ev, now)

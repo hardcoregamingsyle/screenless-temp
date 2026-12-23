@@ -17,30 +17,23 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.screenless.app.data.Cards
 import com.screenless.app.data.Comeback
 import com.screenless.app.data.GameState
-import com.screenless.app.data.Power
-import com.screenless.app.data.Rarity
 import com.screenless.app.engine.Adventures
 import com.screenless.app.engine.League
-import com.screenless.app.engine.Loot
 import com.screenless.app.engine.Place
 import com.screenless.app.engine.Rules
 import java.time.Instant
@@ -250,80 +243,6 @@ fun TimeBackCard(s: GameState, modifier: Modifier = Modifier) {
         }
         Spacer(Modifier.height(6.dp))
         T("Phone-on time each day. Green means under your ${s.meta.baselineHours}h guess.", 12, C.faint)
-    }
-}
-
-/** What Moss brought home. It ends by sending you away again. */
-@Composable
-fun WelcomeBack(s: GameState, loot: List<Loot>, onStay: () -> Unit, onPutDown: () -> Unit) {
-    val ctx = LocalContext.current
-    val best = loot.maxOf { l -> l.card?.let { Cards.byId.getValue(it.cardId).rarity.ordinal } ?: -1 }
-    val away = loot.sumOf { it.find.minutes }
-    LaunchedEffect(Unit) {
-        if (best >= 0) Haptics.reveal(ctx, Rarity.values()[best]) else Haptics.success(ctx)
-    }
-    Box(Modifier.fillMaxSize().background(C.bg).pointerInput(Unit) { detectTapGestures { } }) {
-        Column(
-            Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 20.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Column(
-                Modifier.weight(1f).verticalScroll(rememberScrollState()),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Spacer(Modifier.height(10.dp))
-                Moss(Mood.HYPE, 120.dp, hat = s.meta.hat, wave = true)
-                T("Moss is back", 30, C.ink, FontWeight.Black)
-                if (away > 0) T("Your phone stayed locked for ${fmtMin(away.toDouble())}.", 14, C.sub, FontWeight.Bold)
-                Spacer(Modifier.height(10.dp))
-                // Only the latest are drawn; everything is already in the bag.
-                val shown = loot.takeLast(12)
-                for ((i, l) in shown.withIndex()) Postcard(l, Modifier.appear(minOf(i + 1, 4), 220L))
-                if (loot.size > shown.size) {
-                    T("And ${loot.size - shown.size} earlier finds, already in your bag.", 13, C.sub, FontWeight.Bold)
-                }
-                Spacer(Modifier.height(10.dp))
-            }
-            Chunky("PUT THE PHONE DOWN", onPutDown, Modifier.fillMaxWidth())
-            T("Stay a bit", 14, C.faint, FontWeight.Bold, Modifier.bouncy(onStay).padding(12.dp))
-        }
-        if (best >= Rarity.RARE.ordinal) Confetti(1, Modifier.fillMaxSize())
-    }
-}
-
-@Composable
-private fun Postcard(l: Loot, modifier: Modifier) {
-    val night = l.find.kind == "night"
-    val title = l.place?.name ?: if (night) "A good night" else "Trail complete"
-    val power = l.place?.power ?: if (night) Power.LUNAR else Power.SOLAR
-    Card(modifier.padding(vertical = 5.dp), pad = 14.dp) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Box(
-                Modifier.size(46.dp).background(Brush.verticalGradient(listOf(power.main(), power.deep())), CircleShape),
-                contentAlignment = Alignment.Center,
-            ) { PowerEmblem(power, 28.dp) }
-            Column(Modifier.weight(1f)) {
-                T(title, 17, C.ink, FontWeight.Black)
-                if (l.find.minutes > 0) T("${fmtMin(l.find.minutes.toDouble())} trip", 12, C.faint, FontWeight.Bold)
-            }
-        }
-        Spacer(Modifier.height(8.dp))
-        T(l.story, 13, C.sub)
-        Spacer(Modifier.height(8.dp))
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            T("+${l.gems}", 15, C.blueDk, FontWeight.Black)
-            Icon("gem", 18.dp)
-            if (l.shards > 0) T("  +${l.shards} ${if (l.shards == 1) "shard" else "shards"}", 13, C.sub, FontWeight.Bold)
-        }
-        l.card?.let { pull ->
-            Spacer(Modifier.height(10.dp))
-            Box(Modifier.width(150.dp).align(Alignment.CenterHorizontally)) {
-                CardFace(Cards.byId.getValue(pull.cardId), Modifier.fillMaxWidth(), finish = pull.finish, serial = pull.serial, isNew = pull.isNew)
-            }
-            if (!pull.isNew) {
-                T("Already yours: +${pull.shards} shards", 12, C.sub, FontWeight.Bold, Modifier.fillMaxWidth(), TextAlign.Center)
-            }
-        }
     }
 }
 

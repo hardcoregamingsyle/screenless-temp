@@ -15,6 +15,7 @@ import com.screenless.app.MainActivity
 import com.screenless.app.R
 import com.screenless.app.data.GameState
 import com.screenless.app.data.Store
+import com.screenless.app.engine.Raid
 import com.screenless.app.engine.Rules
 import kotlin.math.roundToInt
 
@@ -23,6 +24,7 @@ object Notifier {
     const val CH_FORGE = "forge"
     const val CH_ALERT = "alerts"
     const val ID_FORGE = 1
+    private val CRATE_NAMES = listOf("Wooden", "Silver", "Golden", "Crystal")
     private const val ID_RESCUE = 50
 
     /** When the running rescue countdown ends; 0 = none showing. */
@@ -35,7 +37,7 @@ object Notifier {
             setShowBadge(false)
         }
         val alerts = NotificationChannel(CH_ALERT, "Moss alerts", NotificationManager.IMPORTANCE_HIGH).apply {
-            description = "Packs ready, slips, streak milestones"
+            description = "A heads-up before a slip, and comebacks after one"
             enableVibration(true)
         }
         nm.createNotificationChannel(forge)
@@ -66,8 +68,8 @@ object Notifier {
         return when {
             !s.track.permitted -> "Turn on Usage Access so I can see your screen time"
             s.track.shield -> "Sleep Shield on · leave the phone till morning and Moss brings back a dream$streak"
-            away && stop != null -> "Next stop at $stop min · ${c.roundToInt()} charge$streak"
-            away -> "Moss is as far as he goes · ${c.roundToInt()} charge$streak"
+            away && stop != null -> "${CRATE_NAMES[Rules.TRIP_BANDS.indexOf(stop)]} crate at $stop min · ${c.roundToInt()} charge$streak"
+            away -> "Crystal crate earned, still hitting · ${c.roundToInt()} charge$streak"
             c < 0 -> "In debt ${c.roundToInt()} · lock your phone to earn it back$streak"
             t >= 0 -> "${c.roundToInt()} charge · ${Rules.TIER_NAMES[t]} pack ready$streak"
             else -> "${c.roundToInt()} / 45 to your next pack$streak"
@@ -80,7 +82,7 @@ object Notifier {
         val counting = away && s.adv.tripMin < Rules.TRIP_CAP
         val b = NotificationCompat.Builder(ctx, CH_FORGE)
             .setSmallIcon(R.drawable.ic_stat_tuft)
-            .setContentTitle(if (away) "Moss is out exploring" else "Screenless is charging your packs")
+            .setContentTitle(if (away) "Moss is fighting ${Raid.boss(s.raid.wins).name}" else "Screenless is charging your packs")
             .setContentText(statusText(s))
             .setStyle(NotificationCompat.BigTextStyle().bigText(statusText(s)))
             .setOngoing(true)

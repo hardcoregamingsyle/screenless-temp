@@ -3,6 +3,8 @@ const fs = require('fs');
 const { build, PALETTES, COMMON } = require('./mascot');
 const { ICONS, GLYPHS } = require('./icons');
 const { creature, avatar, SPEC, AVATARS } = require('./creatures');
+const { BOSS_ART } = require('./bosses');
+const { VALLEY } = require('./valley');
 
 const enc = (ls) => ls.map((l) => [l.d, l.c, +(+l.a).toFixed(2), l.sw].join('|')).join(';');
 const q = (s) => '"' + s.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\$/g, '\\$') + '"';
@@ -28,8 +30,10 @@ k += `    val PALETTES: Map<String, Map<String, String>> = mapOf(\n` +
 k += `    val ICONS: Map<String, String> = mapOf(\n` + Object.entries(ICONS).map(([n, ls]) => `        ${q(n)} to ${q(enc(ls))},`).join('\n') + `\n    )\n\n`;
 k += `    val GLYPHS: Map<String, String> = mapOf(\n` + Object.entries(GLYPHS).map(([n, d]) => `        ${q(n)} to ${q(d)},`).join('\n') + `\n    )\n\n`;
 k += `    val CREATURES: Map<String, String> = mapOf(\n` + Object.keys(SPEC).map((id) => `        ${q(id)} to ${q(enc(creature(id)))},`).join('\n') + `\n    )\n\n`;
+k += `    val BOSSES: Map<String, String> = mapOf(\n` + Object.entries(BOSS_ART).map(([n, ls]) => `        ${q(n)} to ${q(enc(ls))},`).join('\n') + `\n    )\n\n`;
+k += `    val VALLEY: Map<String, String> = mapOf(\n` + Object.entries(VALLEY).map(([n, ls]) => `        ${q(n)} to ${q(enc(ls))},`).join('\n') + `\n    )\n\n`;
 k += `    val AVATARS: List<String> = listOf(\n` + AVATARS.map((_, i) => `        ${q(enc(avatar(i)))},`).join('\n') + `\n    )\n\n`;
 k += `    val AVATAR_NAMES: List<String> = listOf(${AVATARS.map((a) => q(a.n)).join(', ')})\n}\n`;
-const out = __dirname + '/../app/src/main/java/com/screenless/app/ui/ArtData.kt';
+const out = __dirname + '/../shared/src/com/screenless/app/ui/ArtData.kt';
 fs.writeFileSync(out, k);
 console.log('wrote', out, (k.length / 1024).toFixed(0) + ' KB');

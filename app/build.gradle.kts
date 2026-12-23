@@ -13,14 +13,21 @@ android {
         applicationId = "com.screenless.app"
         minSdk = 28
         targetSdk = 35
-        versionCode = 3
-        versionName = "0.3.0"
+        versionCode = 4
+        versionName = "0.4.0"
 
         // Google sign-in needs a "Web application" OAuth client ID from Google Cloud.
         // Pass it with -PGOOGLE_WEB_CLIENT_ID=... or the GOOGLE_WEB_CLIENT_ID env var. Blank = sign-in explains what is missing.
         val googleClient = (project.findProperty("GOOGLE_WEB_CLIENT_ID") as String?)
             ?: System.getenv("GOOGLE_WEB_CLIENT_ID") ?: ""
         buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"" + googleClient.trim() + "\"")
+    }
+
+    // Game rules, art, sounds and the big scenes are shared with the desktop app.
+    sourceSets["main"].apply {
+        java.srcDir("../shared/src")
+        kotlin.srcDir("../shared/src")
+        res.srcDir("../shared/res")
     }
 
     signingConfigs {

@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -60,8 +61,9 @@ fun Onboarding(
     var step by remember { mutableIntStateOf(startStep) }
     var baseline by remember { mutableIntStateOf(4) }
 
+    Box(Modifier.fillMaxSize().background(C.bg), contentAlignment = Alignment.TopCenter) {
     Column(
-        Modifier.fillMaxSize().background(C.bg).statusBarsPadding().navigationBarsPadding(),
+        Modifier.widthIn(max = 560.dp).fillMaxSize().statusBarsPadding().navigationBarsPadding(),
     ) {
         if (step == STEP_ACCOUNT) {
             AuthScreen(
@@ -101,15 +103,16 @@ fun Onboarding(
                         T("Make yourself Screenless", 18, C.ink, FontWeight.ExtraBold, align = TextAlign.Center)
                         Spacer(Modifier.height(14.dp))
                         T(
-                            "Put your phone down and charge up card packs. Open a scroll app and watch it all burn. I'm Moss. I live on your charge, so look after it.",
+                            "The Feed wrecked my valley and took the colour with it. I can win it back, but I only fight while your phone is locked. I'm Moss.",
                             16, C.sub, align = TextAlign.Center,
                         )
                     }
                     STEP_HOW -> {
                         T("How it works", 30, C.ink, FontWeight.Black)
                         Spacer(Modifier.height(14.dp))
-                        Rule("lock", "Lock it, get charge", "Phone locked: +1 charge every minute. 45 charge makes a Basic pack, and every +30 upgrades it up to Mythic.")
-                        Rule("chest", "Moss goes exploring", "The longer it stays locked, the further he gets. Unlock to see what he brought home.")
+                        Rule("trophy", "Every locked minute is a hit", "Eight bosses, one for each trick apps use to keep you looking. Beat one and a piece of the valley comes back.")
+                    Rule("lock", "Lock it, get charge", "Phone locked: +1 charge every minute. 45 charge makes a Basic pack, and every +30 upgrades it up to Mythic.")
+                        Rule("chest", "Moss goes exploring", "The longer it stays locked, the better the crate he drags home. Wood, silver, gold, crystal.")
                         Rule("star", "On but calm is half speed", "Home screen, lock screen or an allowed app: +0.5 a minute. Staring at Screenless earns nothing.")
                         Rule("shieldWarn", "Scrolling burns it", "A distracting app costs -2 a minute. Stay in one for 15 seconds and your charge and tiers wipe out.")
                         Rule("moon", "Sleep Shield", "From 10 PM until your first pick-up after 4 AM, sleeping earns nothing and using your phone costs charge.")
@@ -141,15 +144,15 @@ fun Onboarding(
                         T("Everything stays on your phone. Nothing is uploaded.", 14, C.sub, align = TextAlign.Center)
                         Spacer(Modifier.height(16.dp))
                         PermCard("phone", "Usage Access", "Required. Lets Android tell me which app is open and when your screen turns on and off.", usageOk, "OPEN SETTINGS", onOpenUsage)
-                        PermCard("bell", "Notifications", "Recommended. Pack ready, slips and streak pings.", notifOk, "ALLOW", onAskNotif)
+                        PermCard("bell", "Notifications", "Recommended. Tells you when you are about to slip. Never buzzes to call you back.", notifOk, "ALLOW", onAskNotif)
                         PermCard("info", "Rough location", "Optional. Double-checks your timezone so the Sleep Shield can't be dodged.", locOk, "ALLOW", onAskLoc)
                     }
                     else -> {
                         Moss(Mood.HYPE, 210.dp, hat = "flower", wave = true)
                         Spacer(Modifier.height(8.dp))
-                        T("You're set", 34, C.green, FontWeight.Black)
+                        T("First mission", 34, C.green, FontWeight.Black)
                         Spacer(Modifier.height(6.dp))
-                        T("Your first pack is 45 minutes of locked phone away. Put it down and go touch some grass.", 16, C.ink, align = TextAlign.Center)
+                        T("Lock your phone for 60 seconds. That is all The Ping can take. You will bring back your first card.", 16, C.ink, align = TextAlign.Center)
                         if (!usageOk) {
                             Spacer(Modifier.height(12.dp))
                             T("Usage Access is still off, so nothing will charge yet. You can fix that from the Home tab.", 13, C.goldDk, FontWeight.Bold, align = TextAlign.Center)
@@ -160,7 +163,7 @@ fun Onboarding(
         }
         val label = when (step) {
             STEP_WELCOME -> "GET STARTED"
-            STEP_DONE -> "START CHARGING"
+            STEP_DONE -> "SEND MOSS"
             STEP_PERMS -> if (usageOk) "CONTINUE" else "CONTINUE ANYWAY"
             else -> "CONTINUE"
         }
@@ -170,6 +173,7 @@ fun Onboarding(
             Modifier.fillMaxWidth().padding(horizontal = 22.dp).padding(top = 8.dp),
         )
         Spacer(Modifier.height(10.dp))
+    }
     }
 }
 
