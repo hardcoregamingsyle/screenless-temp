@@ -52,6 +52,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 
 /** Springy press feedback with a light tap you can feel. Used by every tappable thing. */
 fun Modifier.bouncy(
@@ -152,7 +153,9 @@ fun HoldButton(
             fired = false
             val hum = Feel.play("charge", volume = 0.8f)
             try {
-                p.animateTo(1f, tween(((1f - p.value) * ms).toInt().coerceAtLeast(1), easing = LinearEasing)) { progress(value) }
+                withContext(RealTime) {
+                    p.animateTo(1f, tween(((1f - p.value) * ms).toInt().coerceAtLeast(1), easing = LinearEasing)) { progress(value) }
+                }
                 fired = true
                 done()
             } finally {

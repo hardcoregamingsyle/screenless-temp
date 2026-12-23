@@ -4,6 +4,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.MotionDurationScale
 
 /** The vocabulary of touches. Each platform turns these into whatever its hardware does best. */
 enum class Buzz { TICK, SOFT, CLICK, HIT, HEAVY, RIP, HEART, LAUNCH, COMMON, RARE, EPIC, MYTHIC, WIN, NOPE }
@@ -60,6 +61,14 @@ object Feel {
     /** Climbs a five-note scale, so a run of hits turns into a tune. Holds at the top. */
     fun step(i: Int): Float = SCALE[i.coerceIn(0, SCALE.lastIndex)]
     private val SCALE = floatArrayOf(0.749f, 0.841f, 0.944f, 1f, 1.122f, 1.26f, 1.498f, 1.682f, 1.888f, 2f)
+}
+
+/**
+ * For motion that carries time and not only looks, like holding a button or the beat of a fight.
+ * It runs at its real speed even when the phone's animations are switched off, where others jump to the end.
+ */
+object RealTime : MotionDurationScale {
+    override val scaleFactor = 1f
 }
 
 /** Waits on the frame clock, so timelines stay in step with what is drawn. */

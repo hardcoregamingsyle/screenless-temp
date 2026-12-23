@@ -89,6 +89,9 @@ object Rules {
     /** Targets a player can call before locking. */
     val CALLS = intArrayOf(15, 30, 60, 120)
 
+    /** Minutes a call may still be short of when bedtime ends it: tapping the button and locking takes a moment. */
+    const val CALL_SLACK = 10
+
     /** A call has to fit in before the Sleep Shield. [hour] is the local time, 21.5 = half past nine. */
     fun callFits(minutes: Int, hour: Float): Boolean = hour + minutes / 60f <= SHIELD_START_HOUR
 

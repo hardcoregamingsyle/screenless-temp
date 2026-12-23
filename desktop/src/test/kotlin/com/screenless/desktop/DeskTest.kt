@@ -108,6 +108,14 @@ class DeskTest {
         assertEquals(Ended.BROKEN, run(started(), 16, Desk.behind(mine, "youtube")).ended)
     }
 
+    /** Runs on Windows, Mac and Linux in the cloud, so the calls into each system are really made. */
+    @Test
+    fun lookingWorksOnThisComputer() {
+        val watch = Watch.forThisComputer()
+        repeat(3) { assertTrue(watch.look().idleSec >= 0) }
+        if ("mac" in System.getProperty("os.name").lowercase()) assertNotNull("a Mac tells how long it was left alone", macIdleSec())
+    }
+
     // Titles as real browsers write them.
     @Test
     fun sitesAreFoundInRealTitles() {
@@ -145,6 +153,9 @@ class DeskTest {
         assertNull(chrome(""))
         assertNull(chrome("YouTube - Wikipedia"))
         assertNull(chrome("youtube - Google Search"))
+        assertNull(Distractions.find("brave.exe", "youtube - Brave Search - Brave"))
+        assertEquals("youtube", Distractions.find("firefox.exe", "Lofi beats - YouTube \u2014 Firefox Developer Edition"))
+        assertEquals("youtube", Distractions.find("firefox.exe", "Lofi beats - YouTube \u2014 Firefox Nightly Private Browsing"))
         assertNull(chrome("Instagram - Google Docs"))
         assertNull(Distractions.find("msedge.exe", "YouTube - Wikipedia - Personal - Microsoft\u200b Edge"))
         assertNull(Distractions.find("msedge.exe", "YouTube - Wikipedia - Microsoft\u200b Edge"))

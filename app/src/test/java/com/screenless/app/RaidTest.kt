@@ -263,15 +263,21 @@ class RaidTest {
 
     @Test
     fun bedtimeDoesNotBreakACall() {
-        val s = lock(game(t(10, 21, 30), trips = 9, call = 60), t(11, 7))
+        val s = lock(game(t(10, 21, 4), trips = 9, call = 60), t(11, 7))
         assertEquals(1, s.adv.callHits)
         assertEquals(0, s.adv.callMin)
-        assertEquals(30 * 1.25 + Raid.NIGHT_DAMAGE, s.raid.queued, 0.6)
+        assertEquals(Raid.damage(56) * 1.25 + Raid.NIGHT_DAMAGE, s.raid.queued, 2.0)
         val home = Actions.comeHome(s, t(11, 7, 1))!!.second
         assertEquals(60, home.call)
         assertTrue(home.callAtBedtime)
         assertFalse("too late in the evening to offer", Rules.callFits(60, 21.5f))
         assertTrue(Rules.callFits(30, 21.5f))
+        // Called at noon, locked just before ten: that is not a two-hour lock.
+        val late = lock(game(t(10, 21, 50), trips = 9, call = 120), t(11, 7))
+        assertEquals(0, late.adv.callHits)
+        assertEquals("not held against them either", 0, late.adv.calls)
+        assertEquals(Raid.damage(10) + Raid.NIGHT_DAMAGE, late.raid.queued, 1.1)
+        assertEquals(0, Actions.comeHome(late, t(11, 7, 1))!!.second.call)
         // Set but never used: it must not hang over the next day.
         val awake = game(t(10, 21), trips = 9, call = 60).let { it.copy(track = it.track.copy(screenOn = true, keyguard = false)) }
         assertEquals(0, Engine({ AppClass.CORE }, utc).process(awake, emptyList(), t(10, 22, 5)).adv.callMin)

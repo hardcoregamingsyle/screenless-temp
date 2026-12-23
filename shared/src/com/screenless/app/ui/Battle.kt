@@ -47,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import com.screenless.app.engine.Pull
 import com.screenless.app.engine.Raid
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.math.sqrt
@@ -146,7 +147,7 @@ fun BattleScreen(
                     }
                 }
                 lunge.snapTo(1f)
-                lunge.animateTo(0f, tween(gap.toInt().coerceIn(60, 160)))
+                withContext(RealTime) { lunge.animateTo(0f, tween(gap.toInt().coerceIn(60, 160))) }
                 pause((gap - 160).toInt())
                 gap = (gap * 0.86f).coerceAtLeast(62f)
             }

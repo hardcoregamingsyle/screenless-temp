@@ -375,7 +375,8 @@ private class Work(
         if (minutes >= 1) {
             // The very first lock always wins something, even after a single minute, so nobody waits to see how this works.
             val first = adv.totalTrips == 0
-            val call = adv.callMin
+            // A call that never had a chance to fit in before bedtime is no call at all: no bonus, and no miss either.
+            val call = if (bedtime && adv.callMin > minutes + Rules.CALL_SLACK) 0 else adv.callMin
             val made = call > 0 && (bedtime || minutes >= call)
             var dmg = Raid.damage(minutes) * (if (made) 1.0 + Raid.CALL_BONUS else 1.0)
             if (first && raid.wins == 0) dmg = max(dmg, (Raid.hp(0) - raid.hurt).toDouble())

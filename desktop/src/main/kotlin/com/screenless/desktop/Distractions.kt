@@ -29,7 +29,7 @@ object Distractions {
 
     /** What browsers add to the end of every title. */
     private val TAIL = Regex(
-        "\\s+[-\u2013\u2014]\\s+(Google Chrome|Chromium|Brave|Opera( GX)?|Vivaldi|Mozilla Firefox( Private Browsing)?|Zen Browser|Safari|Microsoft Edge)$",
+        "\\s+[-\u2013\u2014]\\s+(Google Chrome|Chromium|Brave|Opera( GX)?|Vivaldi|(Mozilla Firefox|Firefox Developer Edition|Firefox Nightly)( Private Browsing)?|Zen Browser|Safari|Microsoft Edge)$",
     )
 
     /** Edge counts the other tabs in the title. */
@@ -39,7 +39,8 @@ object Distractions {
 
     /** Pages about a site, not the site: homework, a search, an article. */
     private val ABOUT = setOf(
-        "wikipedia", "wiktionary", "google search", "search", "google docs", "google slides", "google sheets", "google drive",
+        "wikipedia", "wiktionary", "google search", "search", "brave search", "yahoo search results", "yahoo india search results", "startpage search results",
+        "google docs", "google slides", "google sheets", "google drive",
         "google classroom", "google scholar", "google translate", "word", "powerpoint", "excel", "onenote", "stack overflow",
         "khan academy", "britannica", "notion", "canva",
     )

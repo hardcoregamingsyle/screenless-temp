@@ -34,10 +34,19 @@ shot() {
   adb exec-out screencap -p > "$OUT/${3:-$1}.png"
   log "${3:-$1}"
   echo "$(date +%T) ${3:-$1}"
+  # Without this, a dead emulator would be asked forty more questions, each waiting for its time to run out.
+  if [ "$(adb shell echo ok | tr -d '\r')" != ok ]; then
+    echo "The emulator stopped answering after ${3:-$1}" | tee "$OUT/STOPPED_$PART.txt"
+    exit 0
+  fi
 }
 
 snap() { adb exec-out screencap -p > "$OUT/$1.png"; }
 tap() { adb shell input tap "$1" "$2"; sleep "$3"; }
+
+# At its exact native size the emulator locks up for good as soon as an app animates without a pause.
+# Two pixels narrower makes it take another path for drawing, and the layout is the same.
+if [ "$PART" != tablet ]; then adb shell wm size 1078x2400; sleep 4; fi
 
 if [ "$PART" = main ]; then
   shot onboard 6

@@ -1,6 +1,7 @@
 package com.screenless.desktop
 
 import com.sun.jna.Native
+import com.sun.jna.NativeLibrary
 import com.sun.jna.platform.win32.Kernel32
 import com.sun.jna.platform.win32.User32
 import com.sun.jna.platform.win32.WinDef
@@ -94,13 +95,25 @@ private class MacWatch : Watch {
     override val canPutAway = false
     override fun look(): Seen {
         val front = ask("lsappinfo", "front")
-        if (front.isEmpty()) return Seen(own = true)
+        val idle = macIdleSec() ?: 0
+        if (front.isEmpty()) return Seen(null, idle, own = true)
         val name = Regex("\"LSDisplayName\"=\"([^\"]*)\"").find(ask("lsappinfo", "info", "-only", "name", front))?.groupValues?.get(1) ?: ""
-        return Seen(Distractions.find(name, ""), own = name.isEmpty() || name == "Screenless")
+        return Seen(Distractions.find(name, ""), idle, own = name.isEmpty() || name == "Screenless")
     }
 }
 
-/** Works on X11 desktops that have xdotool. */
+/** Seconds since the last key or mouse move on a Mac, or null if it would not say. Asks for no permission. */
+internal fun macIdleSec(): Int? = try {
+    // Any session (0), any kind of input (all bits set).
+    NativeLibrary.getInstance("/System/Library/Frameworks/ApplicationServices.framework/ApplicationServices")
+        .getFunction("CGEventSourceSecondsSinceLastEventType")
+        .invokeDouble(arrayOf<Any>(0, -1))
+        .takeIf { it >= 0.0 }?.coerceAtMost(1_000_000.0)?.toInt()
+} catch (_: Throwable) {
+    null
+}
+
+/** For people who build it on Linux. Works on X11 desktops that have xdotool; it does not notice an empty chair. */
 private class LinuxWatch : Watch {
     override val seesSites = true
 
