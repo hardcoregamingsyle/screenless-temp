@@ -26,6 +26,7 @@ import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import kotlin.math.PI
@@ -92,20 +93,24 @@ fun ValleyScene(
     bloom: State<Float>? = null,
 ) {
     Canvas(modifier.fillMaxWidth().aspectRatio(4f / 3f).clipToBounds()) {
-        scale(size.width / 400f, Offset.Zero) {
+        val px = size.width / 400f
+        scale(px, Offset.Zero) {
             val t = clock.value
-            valley(wins, hour, t, bloom?.value ?: 1f)
+            valley(wins, hour, px, t, bloom?.value ?: 1f)
             if (boss != null) {
                 translate(BOSS_AT.x, BOSS_AT.y) {
                     scale(BOSS_SCALE, Offset.Zero) {
                         drawOval(Color.Black.copy(alpha = 0.16f), Offset(35f, 182f), Size(130f, 18f))
-                        drawBoss(boss, t, Offset(-0.9f + sin(t * 0.8f) * 0.2f, 0.6f), fx?.punch?.floatValue ?: 0f)
+                        drawBoss(boss, px * BOSS_SCALE, t, Offset(-0.9f + sin(t * 0.8f) * 0.2f, 0.6f), fx?.punch?.floatValue ?: 0f)
                     }
                 }
             }
         }
     }
 }
+
+private val RIVER_ON = PathParser().parsePathString("M214 299C176 320 138 352 132 424V600H322V424C318 384 292 338 318 299Z").toPath()
+private val RIVER_ON_LIGHT = PathParser().parsePathString("M238 299.5C198 325 174 362 172 424V600H214V424C212 372 230 326 262 299.5Z").toPath()
 
 /** Where the hills meet the sky on the fight screen, as a share of its height. */
 internal const val ARENA_HORIZON = 0.5f
@@ -134,18 +139,22 @@ internal fun Arena(wins: Int, hour: Float, clock: State<Float>, modifier: Modifi
                 val cl = Color.White.copy(alpha = 0.7f - sky.dark * 0.55f)
                 cloud((t * 5f + 90f) % 520f - 60f, 20f, 1.1f, cl)
                 cloud((t * 3.2f + 330f) % 520f - 60f, 66f, 0.8f, cl)
-                pieces(wins, t, 1f, ghosts = false)
+                pieces(wins, z, t, 1f, ghosts = false)
+                // The art ends at 300. Tall screens show more ground than that, and the river runs on through it.
+                drawRect(Color(0xFF4FAE6B), Offset(-400f, 299.5f), Size(1200f, 300f))
+                if (wins > 0) {
+                    drawPath(RIVER_ON, Color(0xFF4FA9F0))
+                    drawPath(RIVER_ON_LIGHT, Color(0xFF8AD0FF), 0.75f)
+                }
             }
         }
-        val floor = h * ARENA_HORIZON + 122f * z
-        if (floor < h) drawRect(Color(0xFF4FAE6B), Offset(0f, floor), Size(w, h - floor))
         if (sky.dark > 0.02f) drawRect(Color(0xFF141A4A).copy(alpha = sky.dark * 0.42f))
         // Dark at both ends, where the words are.
         drawRect(Brush.verticalGradient(0f to Color(0xC8101436), 0.16f to Color(0x80101436), 0.32f to Color.Transparent, 0.74f to Color.Transparent, 1f to Color(0xB00B2A20)))
     }
 }
 
-private fun DrawScope.valley(wins: Int, hour: Float, t: Float, bloom: Float) {
+private fun DrawScope.valley(wins: Int, hour: Float, px: Float, t: Float, bloom: Float) {
     val sky = skyAt(hour)
     val dark = sky.dark
     drawRect(Brush.verticalGradient(listOf(sky.top, sky.low), 0f, 230f), Offset.Zero, Size(400f, 300f))
@@ -172,7 +181,7 @@ private fun DrawScope.valley(wins: Int, hour: Float, t: Float, bloom: Float) {
     cloud((t * 5f + 60f) % 520f - 60f, 34f, 1f, cl)
     cloud((t * 3.2f + 300f) % 520f - 60f, 62f, 0.7f, cl)
 
-    pieces(wins, t, bloom, ghosts = true)
+    pieces(wins, px, t, bloom, ghosts = true)
 
     if (dark > 0.02f) drawRect(Color(0xFF141A4A).copy(alpha = dark * 0.4f), Offset(0f, 0f), Size(400f, 300f))
 
@@ -183,32 +192,32 @@ private fun DrawScope.valley(wins: Int, hour: Float, t: Float, bloom: Float) {
 }
 
 /** The land and everything on it, back to front. */
-private fun DrawScope.pieces(wins: Int, t: Float, bloom: Float, ghosts: Boolean) {
-    piece(6, wins, t, bloom, ghosts) { translate((t * 5f + 175f) % 560f - 80f, 46f + sin(t * 0.7f) * 6f) { rotate(sin(t * 0.7f + 1f) * 3f, Offset.Zero) { art("whale", it) } } }
-    art("mountains", 1f)
-    piece(4, wins, t, bloom, ghosts) { art("lighthouse", it) }
-    art("hillsBack", 1f)
-    piece(7, wins, t, bloom, ghosts) { art("elder", it) }
+private fun DrawScope.pieces(wins: Int, px: Float, t: Float, bloom: Float, ghosts: Boolean) {
+    piece(6, wins, t, bloom, ghosts) { translate((t * 5f + 175f) % 560f - 80f, 46f + sin(t * 0.7f) * 6f) { rotate(sin(t * 0.7f + 1f) * 3f, Offset.Zero) { art("whale", px, it) } } }
+    art("mountains", px, 1f)
+    piece(4, wins, t, bloom, ghosts) { art("lighthouse", px, it) }
+    art("hillsBack", px, 1f)
+    piece(7, wins, t, bloom, ghosts) { art("elder", px, it) }
     piece(1, wins, t, bloom, ghosts) {
-        art("windmill", it)
-        translate(82f, 116f) { rotate(if (wins > 1) t * 34f else 12f, Offset.Zero) { art("sails", it) } }
+        art("windmill", px, it)
+        translate(82f, 116f) { rotate(if (wins > 1) t * 34f else 12f, Offset.Zero) { art("sails", px, it) } }
     }
-    art("hillsFront", 1f)
+    art("hillsFront", px, 1f)
     piece(0, wins, t, bloom, ghosts) {
-        art("river", it)
+        art("river", px, it)
         if (wins > 0) shimmer(t)
     }
     piece(2, wins, t, bloom, ghosts) {
-        art("orchard", it)
+        art("orchard", px, it)
         if (wins > 2) leaves(t)
     }
-    piece(3, wins, t, bloom, ghosts) { art("camp", it) }
-    piece(5, wins, t, bloom, ghosts) { translate(212f + sin(t * 0.35f) * 9f, 58f + sin(t * 0.6f) * 7f) { art("balloon", it) } }
+    piece(3, wins, t, bloom, ghosts) { art("camp", px, it) }
+    piece(5, wins, t, bloom, ghosts) { translate(212f + sin(t * 0.35f) * 9f, 58f + sin(t * 0.6f) * 7f) { art("balloon", px, it) } }
 }
 
-private fun DrawScope.art(key: String, alpha: Float) {
+private fun DrawScope.art(key: String, px: Float, alpha: Float) {
     // Ghosts are anything drawn at less than full strength.
-    drawLayers(Art.valley(key), HEX, alpha, if (alpha < 1f) GreyFilter else null)
+    stamp(key, Art.valley(key), HEX, px, alpha, if (alpha < 1f) GreyFilter else null)
 }
 
 /** Draws one piece: whole when it is home, a flickering grey ghost when it is not. */

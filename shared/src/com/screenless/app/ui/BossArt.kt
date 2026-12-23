@@ -36,9 +36,9 @@ fun bossColor(id: String): Color = when (id) {
 
 /**
  * Draws a boss on its 200x200 grid.
- * [t] seconds, for breathing. [look] moves the pupils, -1..1. [punch] 1 = just hit. [hurt] swaps in the crossed eyes.
+ * [px] is how many pixels one unit takes up. [t] seconds, for breathing. [look] moves the pupils, -1..1. [punch] 1 = just hit. [hurt] swaps in the crossed eyes.
  */
-internal fun DrawScope.drawBoss(id: String, t: Float, look: Offset = Offset.Zero, punch: Float = 0f, hurt: Boolean = false, alpha: Float = 1f) {
+internal fun DrawScope.drawBoss(id: String, px: Float, t: Float, look: Offset = Offset.Zero, punch: Float = 0f, hurt: Boolean = false, alpha: Float = 1f) {
     val breathe = sin(t * 2.6f)
     val float = if (id in FLOATERS) sin(t * 1.7f) * 7f else 0f
     // The Ping cannot keep still: it rings every few seconds.
@@ -47,9 +47,9 @@ internal fun DrawScope.drawBoss(id: String, t: Float, look: Offset = Offset.Zero
     translate(ring + punch * 13f, float) {
         rotate(punch * 9f + breathe * 0.7f, Offset(100f, 190f)) {
             scale(1f + punch * 0.13f - breathe * 0.012f, 1f - punch * 0.17f + breathe * 0.018f, Offset(100f, 190f)) {
-                drawLayers(Art.boss("$id.body"), HEX, alpha, filter)
+                stamp("b.$id.body", Art.boss("$id.body"), HEX, px, alpha, filter)
                 if (hurt) {
-                    drawLayers(Art.boss("$id.hurt"), HEX, alpha, filter)
+                    stamp("b.$id.hurt", Art.boss("$id.hurt"), HEX, px, alpha, filter)
                 } else {
                     translate(look.x * 5f, look.y * 4f) { drawLayers(Art.boss("$id.pupils"), HEX, alpha, filter) }
                 }
@@ -63,8 +63,9 @@ fun BossArt(id: String, size: Dp, clock: State<Float>, modifier: Modifier = Modi
     Canvas(modifier.size(size)) {
         val t = clock.value
         val wander = Offset(sin(t * 0.9f) * 0.3f, abs(sin(t * 0.6f * PI.toFloat())) * 0.2f)
-        scale(this.size.width / 200f, Offset.Zero) {
-            drawBoss(id, t, look + wander, fx?.punch?.floatValue ?: 0f, hurt)
+        val px = this.size.width / 200f
+        scale(px, Offset.Zero) {
+            drawBoss(id, px, t, look + wander, fx?.punch?.floatValue ?: 0f, hurt)
         }
     }
 }

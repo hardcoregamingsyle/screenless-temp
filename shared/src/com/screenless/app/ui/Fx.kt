@@ -10,6 +10,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -27,6 +28,7 @@ import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.exp
@@ -34,15 +36,26 @@ import kotlin.math.min
 import kotlin.math.sin
 import kotlin.random.Random
 
-/** Seconds since this appeared. Read it inside drawing code, so only the drawing repeats. */
+/**
+ * Seconds since this appeared. Read it inside drawing code, so only the drawing repeats.
+ * It ticks at most 90 times a second, and stands still when the system's animations are switched off.
+ */
 @Composable
 fun rememberClock(): State<Float> {
     val t = remember { mutableFloatStateOf(0f) }
     LaunchedEffect(Unit) {
         var last = withFrameNanos { it }
-        while (true) withFrameNanos { now ->
-            t.floatValue += ((now - last) / 1e9f).coerceIn(0f, 0.05f)
-            last = now
+        while (true) {
+            if (coroutineContext[MotionDurationScale]?.scaleFactor == 0f) {
+                delay(1_000)
+                continue
+            }
+            withFrameNanos { now ->
+                if (now - last >= 10_000_000L) {
+                    t.floatValue += ((now - last) / 1e9f).coerceIn(0f, 0.05f)
+                    last = now
+                }
+            }
         }
     }
     return t

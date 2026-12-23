@@ -42,6 +42,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -59,6 +60,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import androidx.core.view.WindowCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import com.screenless.app.data.Rarity
@@ -224,6 +226,17 @@ private fun Root(shot: String?) {
         if (atEnd && ctx.getSystemService(PowerManager::class.java)?.isInteractive == false) found = null
     }
     LaunchedEffect(launching) { if (!launching) dim(ctx, false) }
+    // The clock and battery turn white over the dark scenes.
+    val dark = launching || (found != null && !atEnd)
+    DisposableEffect(dark) {
+        (ctx as? Activity)?.window?.let { w ->
+            WindowCompat.getInsetsController(w, w.decorView).apply {
+                isAppearanceLightStatusBars = !dark
+                isAppearanceLightNavigationBars = !dark
+            }
+        }
+        onDispose {}
+    }
     LaunchedEffect(s.meta.soundOn, s.meta.buzzOn, s.meta.calmOn) { AndroidFeel.apply(s) }
 
     // Every installed app gets checked on its own. Nothing for the player to start.
@@ -241,7 +254,7 @@ private fun Root(shot: String?) {
                 r?.first
             }
             if (res != null) {
-                atEnd = false
+                atEnd = false // before the page opens, so it starts from the fight
                 found = res
             }
         }

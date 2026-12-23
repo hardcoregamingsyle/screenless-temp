@@ -254,6 +254,8 @@ fun BattleScreen(
                 if (act == Act.LAST_WORDS) {
                     Quote(boss.lastWords, Modifier.align(Alignment.TopCenter).offset(y = h * BOSS_Y - w * 0.43f))
                 }
+                // On a short screen the words step back so they do not cover the fight.
+                val short = maxHeight < 640.dp || maxHeight < maxWidth * 1.5f
                 Column(
                     Modifier.align(Alignment.BottomCenter).padding(start = 16.dp, end = 16.dp, bottom = 14.dp).fillMaxWidth()
                         .then(if (act == Act.STANDING) Modifier.background(Color(0xCC0E1A33), RoundedCornerShape(24.dp)) else Modifier)
@@ -262,12 +264,12 @@ fun BattleScreen(
                 ) {
                     if (act == Act.STANDING) {
                         val left = blow.hp - blow.to
-                        T("$dealt damage", 32, Color.White, FontWeight.Black)
-                        T("${boss.name} has $left left. ${locksLeft(left)}", 14, Color.White.copy(alpha = 0.92f), FontWeight.Bold, align = TextAlign.Center)
+                        T("$dealt damage", if (short) 24 else 32, Color.White, FontWeight.Black)
+                        T("${boss.name} has $left left. ${locksLeft(left)}", if (short) 12 else 14, Color.White.copy(alpha = 0.92f), FontWeight.Bold, align = TextAlign.Center)
                     } else if (dealt > 0) {
-                        T("$dealt", 40, Color.White, FontWeight.Black)
+                        T("$dealt", if (short) 30 else 40, Color.White, FontWeight.Black)
                     }
-                    for (n in notes) T(n, 13, Color(0xFFFFE27A), FontWeight.ExtraBold, align = TextAlign.Center)
+                    if (!short || act == Act.STANDING) for (n in notes) T(n, if (short) 12 else 13, Color(0xFFFFE27A), FontWeight.ExtraBold, align = TextAlign.Center)
                     Spacer(Modifier.height(4.dp))
                     T(if (act == Act.STANDING) "Tap to go on" else " ", 13, Color.White.copy(alpha = 0.7f), FontWeight.Bold)
                 }

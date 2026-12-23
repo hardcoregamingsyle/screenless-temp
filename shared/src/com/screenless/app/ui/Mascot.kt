@@ -66,6 +66,11 @@ fun Moss(
     val leafL = remember(leaf) { Art.mascot("leaf.$leaf") }
     val hatL = remember(hat) { if (hat == "none") emptyList() else Art.mascot("hat.$hat") }
 
+    // The big still parts are stamped. Eyes, brows and mouth are a few shapes each and stay drawn.
+    val keys = remember(palette, leaf, hat) {
+        listOf("shadow", "body", "feet", "armL", "armR", "head", "leaf.$leaf", "hat.$hat").map { "m.$it.$palette" }
+    }
+
     val inf = rememberInfiniteTransition(label = "moss")
     val breathe = inf.animateFloat(
         0f, 1f, infiniteRepeatable(tween(2300, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "breathe",
@@ -98,24 +103,24 @@ fun Moss(
 
         scale(k, Offset.Zero) {
             translate(0f, 30f) {
-                drawLayers(shadow, res)
+                stamp(keys[0], shadow, res, k)
                 scale(1f, py * (1f + b * 0.012f), Offset(120f, 252f)) {
-                    drawLayers(body, res)
-                    drawLayers(feet, res)
-                    rotate(angL, Offset(66f, 146f)) { drawLayers(armL, res) }
-                    rotate(angR, Offset(174f, 146f)) { drawLayers(armR, res) }
+                    stamp(keys[1], body, res, k)
+                    stamp(keys[2], feet, res, k)
+                    rotate(angL, Offset(66f, 146f)) { stamp(keys[3], armL, res, k) }
+                    rotate(angR, Offset(174f, 146f)) { stamp(keys[4], armR, res, k) }
                     translate(0f, -b * 2.5f) {
                         rotate(tilt, Offset(120f, 170f)) {
-                            drawLayers(head, res)
+                            stamp(keys[5], head, res, k)
                             scale(1f, blinkY, Offset(88f, 106f)) { drawLayers(eyeL, res) }
                             scale(1f, blinkY, Offset(152f, 106f)) { drawLayers(eyeR, res) }
                             drawLayers(brows, res)
                             drawLayers(mouth, res)
                             translate(0f, if (mood == Mood.SLEEPY) -b * 8f else 0f) { drawLayers(extra, res) }
                             if (hat != "crown") {
-                                rotate(sw * 4f, Offset(120f, 34f)) { drawLayers(leafL, res) }
+                                rotate(sw * 4f, Offset(120f, 34f)) { stamp(keys[6], leafL, res, k) }
                             }
-                            drawLayers(hatL, res)
+                            stamp(keys[7], hatL, res, k)
                         }
                     }
                 }

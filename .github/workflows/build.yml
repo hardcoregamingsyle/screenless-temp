@@ -142,7 +142,9 @@ jobs:
           arch: x86_64
           target: google_apis
           profile: pixel_6
-          disable-animations: true
+          # With animations off the scenes stand still, which is quick and also a test of that setting. The fight part runs them.
+          disable-animations: ${{ matrix.part != 'fight' }}
+          cores: 4
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
           script: bash scripts/shots.sh ${{ matrix.part }}
 

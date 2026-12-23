@@ -1,5 +1,6 @@
 package com.screenless.app.ui
 
+import android.animation.ValueAnimator
 import android.content.Context
 import android.media.AudioAttributes
 import android.media.AudioManager
@@ -181,7 +182,8 @@ class AndroidFeel private constructor(ctx: Context) : FeelDriver {
         fun apply(s: GameState) {
             Feel.soundOn = s.meta.soundOn
             Feel.buzzOn = s.meta.buzzOn
-            Feel.calm = s.meta.calmOn
+            // Someone who switched animations off for the whole phone means here too.
+            Feel.calm = s.meta.calmOn || !ValueAnimator.areAnimatorsEnabled()
         }
     }
 }
