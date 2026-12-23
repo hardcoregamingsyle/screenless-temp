@@ -109,8 +109,8 @@ fun ValleyScene(
     }
 }
 
-private val RIVER_ON = PathParser().parsePathString("M214 299C176 320 138 352 132 424V600H322V424C318 384 292 338 318 299Z").toPath()
-private val RIVER_ON_LIGHT = PathParser().parsePathString("M238 299.5C198 325 174 362 172 424V600H214V424C212 372 230 326 262 299.5Z").toPath()
+private val RIVER_ON = PathParser().parsePathString("M214 298.6C176 320 138 352 132 424V600H322V424C318 384 292 338 318 298.6Z").toPath()
+private val RIVER_ON_LIGHT = PathParser().parsePathString("M238 298.6C198 325 174 362 172 424V600H214V424C212 372 230 326 262 298.6Z").toPath()
 
 /** Where the hills meet the sky on the fight screen, as a share of its height. */
 internal const val ARENA_HORIZON = 0.5f
@@ -144,7 +144,7 @@ internal fun Arena(wins: Int, hour: Float, clock: State<Float>, modifier: Modifi
                 drawRect(Color(0xFF4FAE6B), Offset(-400f, 299.5f), Size(1200f, 300f))
                 if (wins > 0) {
                     drawPath(RIVER_ON, Color(0xFF4FA9F0))
-                    drawPath(RIVER_ON_LIGHT, Color(0xFF8AD0FF), 0.75f)
+                    drawPath(RIVER_ON_LIGHT, Color(0xFF7BC6FB))
                 }
             }
         }

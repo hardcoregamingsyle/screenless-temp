@@ -29,7 +29,7 @@ log() {
 shot() {
   adb shell am force-stop $PKG
   adb logcat -c
-  adb shell am start -n $PKG/.MainActivity --es shot "$1" > /dev/null
+  adb shell am start -W -n $PKG/.MainActivity --es shot "$1" > /dev/null
   sleep "$2"
   adb exec-out screencap -p > "$OUT/${3:-$1}.png"
   log "${3:-$1}"
@@ -55,10 +55,6 @@ if [ "$PART" = main ]; then
   tap 540 2240 2; snap onboard_perms
   shot auth 6
   tap 540 1855 2; snap auth_error
-  shot home 7
-  adb shell input swipe 540 1900 540 700 400; sleep 2; snap home_2
-  adb shell input swipe 540 1900 540 500 400; sleep 2; snap home_3
-  shot debt 6
   shot back 8
   shot journal 6
   shot cards 6
@@ -71,6 +67,11 @@ if [ "$PART" = main ]; then
   tap 153 290 2; snap you_avatars
   shot you 5 you_top
   adb shell input swipe 540 1900 540 200 300; sleep 1; adb shell input swipe 540 1900 540 700 400; sleep 2; snap you_settings
+  # Last, because scrolling the busiest screen is what the emulator copes with worst.
+  shot debt 6
+  shot home 7
+  adb shell input swipe 540 1900 540 700 400; sleep 4; snap home_2
+  adb shell input swipe 540 1900 540 500 400; sleep 4; snap home_3
 fi
 
 if [ "$PART" = fight ]; then
@@ -99,6 +100,8 @@ if [ "$PART" = tablet ]; then
   # A small, short phone first: the tightest screen the app has to fit.
   adb shell wm size 720x1280; adb shell wm density 320; sleep 4
   shot home 8 small_home
+  adb shell input swipe 360 1000 360 300 400; sleep 4; snap small_home_2
+  adb shell input swipe 360 1000 360 300 400; sleep 4; snap small_home_3
   shot raid 9 small_raid
   shot ko 9 small_ko; tap 360 640 3; snap small_ko_restored
   shot pack 6 small_pack
