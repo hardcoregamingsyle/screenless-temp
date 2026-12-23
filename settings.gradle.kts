@@ -15,3 +15,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "Screenless"
 include(":app")
+include(":desktop")

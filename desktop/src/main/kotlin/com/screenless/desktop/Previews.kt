@@ -1,0 +1,134 @@
+package com.screenless.desktop
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.ImageComposeScene
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
+import com.screenless.app.data.Adventure
+import com.screenless.app.data.CardRec
+import com.screenless.app.data.Cards
+import com.screenless.app.data.Forge
+import com.screenless.app.data.GameState
+import com.screenless.app.data.Meta
+import com.screenless.app.data.RaidState
+import com.screenless.app.data.Track
+import com.screenless.app.engine.Raid
+import com.screenless.app.ui.BattleScreen
+import com.screenless.app.ui.BossArt
+import com.screenless.app.ui.C
+import com.screenless.app.ui.CrateArt
+import com.screenless.app.ui.LaunchScreen
+import com.screenless.app.ui.RaidHero
+import com.screenless.app.ui.ScreenlessTheme
+import com.screenless.app.ui.ValleyScene
+import com.screenless.app.ui.rememberClock
+import org.jetbrains.skia.EncodedImageFormat
+import java.io.File
+
+private const val W = 540
+private const val H = 1170
+
+/**
+ * Plays a scene on a made-up clock and saves the frames asked for.
+ * [at] seconds to save. [taps] seconds at which to tap the middle of the screen.
+ */
+@OptIn(ExperimentalComposeUiApi::class)
+private fun film(out: File, name: String, at: List<Double>, taps: List<Double> = emptyList(), w: Int = W, h: Int = H, scale: Float = 1.35f, content: @Composable () -> Unit) {
+    val scene = ImageComposeScene(w, h, Density(scale)) { ScreenlessTheme { content() } }
+    try {
+        val fps = 40
+        val end = (at + taps).max()
+        var f = 0
+        while (f <= end * fps + 1) {
+            val img = scene.render(f * 1_000_000_000L / fps)
+            // Some entrances wait on the real clock, so let a little of it pass.
+            Thread.sleep(6)
+            if (at.any { (it * fps).toInt() == f }) {
+                File(out, "%s_%04.1f.png".format(java.util.Locale.ROOT, name, f.toDouble() / fps)).writeBytes(img.encodeToData(EncodedImageFormat.PNG)!!.bytes)
+            }
+            if (taps.any { (it * fps).toInt() == f }) {
+                scene.sendPointerEvent(PointerEventType.Press, Offset(w / 2f, h * 0.55f))
+                scene.sendPointerEvent(PointerEventType.Release, Offset(w / 2f, h * 0.55f))
+            }
+            f++
+        }
+        println("$name: ${f - 1} frames")
+    } finally {
+        scene.close()
+    }
+}
+
+private fun battle(wins: Int, hurt: Int, queued: Double): Raid.Battle {
+    val cards = Cards.all.filterIndexed { i, _ -> i % 2 == 0 }.associate { it.id to CardRec(count = 1) }
+    return Raid.fight(RaidState(wins = wins, hurt = hurt, queued = queued), cards, 3L)!!.second
+}
+
+private fun game(wins: Int, trips: Int = 9, call: Int = 60) = GameState(
+    meta = Meta(onboarded = true),
+    track = Track(permitted = true, cursor = 1),
+    forge = Forge(charge = 62.0),
+    adv = Adventure(totalTrips = trips, callMin = call),
+    raid = RaidState(wins = wins, hurt = Raid.hp(wins) / 3),
+)
+
+fun main(args: Array<String>) {
+    val out = File(args.firstOrNull() ?: "previews").apply { mkdirs() }
+
+    film(out, "valley", listOf(1.0), w = 1000, h = 1500, scale = 1f) {
+        val clock = rememberClock()
+        Column {
+            for ((hour, wins) in listOf(6.5f to 0, 13f to 3, 18.6f to 6, 23f to 8)) {
+                Row {
+                    ValleyScene(wins, hour, clock, Modifier.weight(1f), boss = if (wins == 8) null else Raid.boss(wins).id)
+                    ValleyScene((wins + 2).coerceAtMost(8), hour, clock, Modifier.weight(1f))
+                }
+            }
+        }
+    }
+    film(out, "bosses", listOf(1.3), w = 1000, h = 1020, scale = 1f) {
+        val clock = rememberClock()
+        Column(Modifier.fillMaxSize().background(Color(0xFF6EC3FF))) {
+            for (row in Raid.BOSSES.chunked(4)) {
+                Row { for (b in row) BossArt(b.id, 250.dp, clock) }
+                Row { for (b in row) BossArt(b.id, 250.dp, clock, hurt = true) }
+            }
+        }
+    }
+    film(out, "crates", listOf(1.0), w = 1000, h = 750, scale = 1f) {
+        val clock = rememberClock()
+        Column(Modifier.fillMaxSize().background(Color(0xFF3A2A50))) {
+            Row { for (t in 0..3) CrateArt(t, 0f, clock, Modifier.weight(1f)) }
+            Row { for (t in 0..3) CrateArt(t, 0.3f + t * 0.23f, clock, Modifier.weight(1f)) }
+            Row { for (t in 0..3) CrateArt(t, 1f, clock, Modifier.weight(1f), open = 0.25f + t * 0.25f) }
+        }
+    }
+    film(out, "hero_first", listOf(1.5)) { Box(Modifier.background(C.bg).fillMaxSize().padding(16.dp)) { RaidHero(game(0, trips = 0, call = 0), 0L, 9f, {}, {}) } }
+    film(out, "hero", listOf(1.5)) { Box(Modifier.background(C.bg).fillMaxSize().padding(16.dp)) { RaidHero(game(3), 0L, 19f, {}, {}) } }
+    film(out, "fight", listOf(0.4, 1.2, 2.0, 2.6, 3.2, 3.6, 4.0, 5.5)) {
+        BattleScreen(battle(3, 420, 131.0), 14f, "While your phone was locked for 1h 15m", listOf("You called 60 minutes and made it: +25%")) {}
+    }
+    film(out, "win", listOf(3.4, 4.6, 5.4, 5.8, 6.2, 7.0, 8.0, 9.5)) {
+        BattleScreen(battle(1, 240, 90.0), 17.6f, "While your phone was locked for 45m", emptyList()) {}
+    }
+    film(out, "launch", listOf(0.3, 0.45, 0.8, 1.1, 1.5, 3.0)) { LaunchScreen(15f, "Now press the power button", "See you in 60 minutes.", "none", {}, {}) }
+
+    val day = DeskState(day = 20_500, focusMin = 75.0, distractMin = 6.0, blocks = 3, laptop = 9)
+    val noop = {}
+    @Composable
+    fun desk(s: DeskState, e: Step?) = DeskScreen(s, e, true, {}, noop, noop, noop, noop, {}, noop, noop, hour = 11f)
+    film(out, "laptop_ready", listOf(1.5), w = 860, h = 1900, scale = 2f) { desk(day, null) }
+    film(out, "laptop_running", listOf(1.5), w = 860, h = 1580, scale = 2f) { desk(day.copy(block = Block(25, 700.0, 4.0)), null) }
+    film(out, "laptop_done", listOf(0.5, 1.4, 3.5), w = 860, h = 1580, scale = 2f) { desk(day, Step(day, Ended.FINISHED, 25)) }
+    film(out, "laptop_popup", listOf(1.5), w = 940, h = 860, scale = 2f) { StepOut("YouTube", {}, {}) }
+}
