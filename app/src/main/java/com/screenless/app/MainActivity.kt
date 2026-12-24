@@ -69,7 +69,7 @@ import com.screenless.app.engine.Actions
 import com.screenless.app.engine.Engine
 import com.screenless.app.engine.PackResult
 import com.screenless.app.engine.QuestDef
-import com.screenless.app.engine.Raid
+import com.screenless.app.engine.Nest
 import com.screenless.app.engine.Rules
 import com.screenless.app.engine.Zones
 import com.screenless.app.track.AutoScan
@@ -87,6 +87,7 @@ import com.screenless.app.ui.C
 import com.screenless.app.ui.CollectionScreen
 import com.screenless.app.ui.DemoSeed
 import com.screenless.app.ui.Feel
+import com.screenless.app.ui.HomePart
 import com.screenless.app.ui.HomecomingScreen
 import com.screenless.app.ui.HomeScreen
 import com.screenless.app.ui.Icon
@@ -95,6 +96,7 @@ import com.screenless.app.ui.LaunchScreen
 import com.screenless.app.ui.LeagueScreen
 import com.screenless.app.ui.Onboarding
 import com.screenless.app.ui.PackOpening
+import com.screenless.app.ui.PetsScreen
 import com.screenless.app.ui.ScreenlessTheme
 import com.screenless.app.ui.StepInActivity
 import com.screenless.app.ui.T
@@ -124,7 +126,7 @@ class MainActivity : ComponentActivity() {
             val now = System.currentTimeMillis()
             val charge = when (shot) { "pack" -> 112.0; "debt" -> -40.0; "night" -> 18.0; else -> 82.0 }
             Store.update {
-                DemoSeed.state(now, onboarded = shot != "onboard" && shot != "auth", charge = charge, shield = shot == "night", finds = shot in listOf("back", "raid", "ko", "crate"), hurt = if (shot == "ko") 1110 else 420, brandNew = shot == "mission")
+                DemoSeed.state(now, onboarded = shot != "onboard" && shot != "auth", charge = charge, shield = shot == "night", finds = shot in listOf("back", "raid", "ko", "crate", "grow"), egg = if (shot == "hatch") 120.0 else 58.0, hurt = if (shot == "ko") 1110 else 420, brandNew = shot == "mission")
             }
         }
         setContent { ScreenlessTheme { Root(shot) } }
@@ -207,6 +209,7 @@ private fun Root(shot: String?) {
     var looking by remember { mutableStateOf(false) }
     var overlayOk by remember { mutableStateOf(StepInActivity.allowed(ctx)) }
     var journalOpen by remember { mutableStateOf(shot == "journal") }
+    var petsOpen by remember { mutableStateOf(shot == "pets") }
     var usageOk by remember { mutableStateOf(UsageReader.hasPermission(ctx)) }
     var notifOk by remember { mutableStateOf(notificationsGranted(ctx)) }
     var locOk by remember { mutableStateOf(Locator.hasPermission(ctx)) }
@@ -227,7 +230,7 @@ private fun Root(shot: String?) {
     }
     LaunchedEffect(launching) { if (!launching) dim(ctx, false) }
     // The clock and battery turn white over the dark scenes.
-    val dark = launching || (found != null && !atEnd)
+    val dark = launching || pack != null || (found != null && !atEnd)
     DisposableEffect(dark) {
         (ctx as? Activity)?.window?.let { w ->
             WindowCompat.getInsetsController(w, w.decorView).apply {
@@ -245,7 +248,7 @@ private fun Root(shot: String?) {
     }
 
     // The fight and whatever Moss brought home start as soon as you look, never behind a lock screen.
-    LaunchedEffect(s.adv.pending.size, s.raid.queued, pack == null, found == null, launching, looking, authOpen) {
+    LaunchedEffect(s.adv.pending.size, s.raid.queued, Nest.ready(s.nest), pack == null, found == null, launching, looking, authOpen) {
         if (s.meta.onboarded && looking && pack == null && found == null && !launching && !authOpen) {
             var res: Actions.Homecoming? = null
             Store.tryUpdate { cur ->
@@ -357,6 +360,7 @@ private fun Root(shot: String?) {
 
     BackHandler(enabled = authOpen) { authOpen = false }
     BackHandler(enabled = journalOpen) { journalOpen = false }
+    BackHandler(enabled = petsOpen) { petsOpen = false }
     BackHandler(enabled = found != null) { found = null }
     BackHandler(enabled = launching) {
         AndroidFeel.armedUntil = 0L
@@ -393,6 +397,7 @@ private fun Root(shot: String?) {
                         onOpenJournal = { journalOpen = true },
                         onSetGoal = { m -> Store.update { Actions.setGoal(it, m) } },
                         onSetPlan = { p -> Store.update { Actions.setPlan(it, p) } },
+                        onOpenPets = { petsOpen = true },
                     )
                     1 -> CollectionScreen(s) { id ->
                         if (Store.tryUpdate { Actions.craft(it, id) }) rarityFeel(Rarity.EPIC.ordinal) else Feel.nope()
@@ -416,7 +421,7 @@ private fun Root(shot: String?) {
                     key(toastNo) {
                         ToastBanner(
                             // Held back while something covers it, so it isn't used up unseen.
-                            message = if (found == null && !journalOpen && !launching && pack == null) s.toasts.firstOrNull() else null,
+                            message = if (found == null && !journalOpen && !petsOpen && !launching && pack == null) s.toasts.firstOrNull() else null,
                             onDone = {
                                 toastNo++
                                 Store.update(false) { it.copy(toasts = it.toasts.drop(1)) }
@@ -455,6 +460,7 @@ private fun Root(shot: String?) {
             }
         }
         if (journalOpen) JournalScreen(s) { journalOpen = false }
+        if (petsOpen) PetsScreen(s, { id -> Store.update { Nest.toggle(it, id) } }) { petsOpen = false }
         val f = found
         if (f != null) {
             HomecomingScreen(
@@ -462,12 +468,12 @@ private fun Root(shot: String?) {
                 onStay = { found = null },
                 onSendOut = {
                     // If more came in while this was open, that plays first instead of being put off again.
-                    val more = s.adv.pending.isNotEmpty() || s.raid.queued >= Raid.MIN_SHOW
+                    val more = Actions.waiting(s)
                     found = null
                     if (!more) send()
                 },
                 onEnd = { atEnd = true },
-                start = when (shot) { "crate" -> 1; "back" -> 2; else -> 0 },
+                start = when (shot) { "crate" -> HomePart.CRATE; "back" -> HomePart.BAG; "grow" -> HomePart.GROW; else -> HomePart.FIGHT },
             )
         }
         if (launching) {
@@ -491,6 +497,7 @@ private fun Root(shot: String?) {
                     AndroidFeel.armedUntil = 0L
                     launching = false
                 },
+                stars = s.day.trips,
             )
         }
         val p = pack

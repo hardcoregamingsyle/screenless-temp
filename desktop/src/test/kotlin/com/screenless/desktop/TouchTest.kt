@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.Modifier
@@ -15,10 +16,20 @@ import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import com.screenless.app.data.CardRec
+import com.screenless.app.data.Cards
 import com.screenless.app.data.GameState
+import com.screenless.app.data.RaidState
+import com.screenless.app.engine.Nest
+import com.screenless.app.engine.Raid
+import com.screenless.app.ui.BattleScreen
+import com.screenless.app.ui.GrowScreen
+import com.screenless.app.ui.HatchScreen
 import com.screenless.app.ui.HoldButton
+import com.screenless.app.ui.PetArt
 import com.screenless.app.ui.RaidHero
 import com.screenless.app.ui.ScreenlessTheme
+import com.screenless.app.ui.rememberClock
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -51,8 +62,14 @@ class TouchTest {
             wait(600)
         }
 
-        private fun send(type: PointerEventType, y: Float) =
-            scene.sendPointerEvent(type, Offset(200f, y), timeMillis = ms, type = PointerType.Touch)
+        fun tap(x: Float, y: Float) {
+            send(PointerEventType.Press, y, x)
+            wait(32)
+            send(PointerEventType.Release, y, x)
+        }
+
+        private fun send(type: PointerEventType, y: Float, x: Float = 200f) =
+            scene.sendPointerEvent(type, Offset(x, y), timeMillis = ms, type = PointerType.Touch)
     }
 
     /** A hold button from y=300 down, on a page long enough to scroll. */
@@ -111,6 +128,76 @@ class TouchTest {
             }
             assertEquals("sent from $from", 0, sent)
             assertTrue("from $from it moved only ${scroll.value}", scroll.value > 40)
+        }
+    }
+
+    private fun battle(hurt: Int) = Raid.fight(RaidState(wins = 3, hurt = hurt, queued = 131.0), Cards.all.take(12).associate { it.id to CardRec(count = 1) }, 3L)!!.second
+
+    /** Plays [content] with a tap at (x, y) at each of the given times, in ms. */
+    private fun play(taps: List<Triple<Int, Float, Float>>, until: Int, content: @Composable () -> Unit) {
+        val scene = ImageComposeScene(400, 800, Density(1f)) { ScreenlessTheme { content() } }
+        try {
+            val finger = Finger(scene)
+            var now = 0
+            for ((at, x, y) in taps) {
+                finger.wait(at - now)
+                finger.tap(x, y)
+                now = at + 32
+            }
+            finger.wait(until - now)
+        } finally {
+            scene.close()
+        }
+    }
+
+    @Test
+    fun aFightLeftAloneWaitsAtTheEnd() {
+        var done = 0
+        play(emptyList(), 20_000) { BattleScreen(battle(420), 14f, "", emptyList()) { done++ } }
+        assertEquals("it does not run off by itself", 0, done)
+        play(listOf(Triple(20_000, 200f, 500f)), 21_000) { BattleScreen(battle(420), 14f, "", emptyList()) { done++ } }
+        assertEquals("one tap goes on", 1, done)
+    }
+
+    @Test
+    fun tappingFastThrowsHitsAndDoesNotSkipTheFight() {
+        var done = 0
+        val mash = (0 until 22).map { Triple(900 + it * 100, 200f, 500f) }
+        play(mash, 3_200) { BattleScreen(battle(420), 14f, "", emptyList()) { done++ } }
+        assertEquals("still fighting", 0, done)
+        play(mash + Triple(12_000, 200f, 500f), 13_000) { BattleScreen(battle(420), 14f, "", emptyList()) { done++ } }
+        assertEquals(1, done)
+    }
+
+    @Test
+    fun skipGoesToTheResult() {
+        var done = 0
+        // The button sits in the bottom corner.
+        play(listOf(Triple(1_200, 356f, 770f), Triple(4_000, 200f, 500f)), 4_600) { BattleScreen(battle(420), 14f, "", emptyList()) { done++ } }
+        assertEquals(1, done)
+    }
+
+    @Test
+    fun anEggOpensByItselfAndTheButtonEndsItOnce() {
+        var done = 0
+        play(listOf(Triple(16_000, 200f, 755f), Triple(17_000, 200f, 300f)), 18_000) { HatchScreen(Nest.Hatched("sol9")) { done++ } }
+        assertEquals(1, done)
+        done = 0
+        play(listOf(Triple(16_000, 200f, 755f)), 17_000) { GrowScreen(Nest.Grew("vol1", 2)) { done++ } }
+        assertEquals(1, done)
+    }
+
+    @Test
+    fun everyPetCanBeDrawnAtEveryStage() {
+        val scene = ImageComposeScene(400, 400, Density(1f)) {
+            val clock = rememberClock()
+            Column { for (c in Cards.all) for (stage in 0..2) PetArt(c.id, stage, 40.dp, clock) }
+        }
+        try {
+            scene.render(0)
+            scene.render(1_000_000_000)
+        } finally {
+            scene.close()
         }
     }
 }

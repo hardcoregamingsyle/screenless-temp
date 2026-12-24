@@ -2,6 +2,7 @@ package com.screenless.app.ui
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -10,6 +11,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -27,6 +29,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -53,24 +56,37 @@ import com.screenless.app.engine.Rules
 import kotlinx.coroutines.launch
 import kotlin.math.sin
 
-private const val FIGHT = 0
-private const val CRATE = 1
-private const val BAG = 2
+/** The parts of a homecoming, in the order they play. */
+object HomePart {
+    const val FIGHT = 0
+    const val HATCH = 1
+    const val GROW = 2
+    const val CRATE = 3
+    const val BAG = 4
+}
 
 /**
- * Unlocking the phone after a lock. First the fight plays, then Moss drops a crate, then you see what was in it.
+ * Unlocking the phone after a lock. First the fight, then the egg if it is ready, then a crate, then what was in it.
  * It takes a few seconds, every part can be skipped, and the big button at the end sends you away again.
  */
 @Composable
-fun HomecomingScreen(s: GameState, h: Actions.Homecoming, hour: Float, onSendOut: () -> Unit, onStay: () -> Unit, onEnd: () -> Unit = {}, start: Int = FIGHT) {
-    val hasLoot = h.loot.isNotEmpty()
-    var stage by remember {
-        mutableIntStateOf(if (h.battle != null && start == FIGHT) FIGHT else if (hasLoot && start <= CRATE) CRATE else BAG)
+fun HomecomingScreen(s: GameState, h: Actions.Homecoming, hour: Float, onSendOut: () -> Unit, onStay: () -> Unit, onEnd: () -> Unit = {}, start: Int = HomePart.FIGHT) {
+    val parts = remember {
+        listOfNotNull(
+            HomePart.FIGHT.takeIf { h.battle != null }, HomePart.HATCH.takeIf { h.hatched != null }, HomePart.GROW.takeIf { h.grew != null },
+            HomePart.CRATE.takeIf { h.loot.isNotEmpty() }, HomePart.BAG,
+        ).filter { it >= start }
     }
+    var at by remember { mutableIntStateOf(0) }
+    val stage = parts[at]
+    val next = { at = (at + 1).coerceAtMost(parts.lastIndex) }
+    val bars = Modifier.statusBarsPadding().navigationBarsPadding()
+    LaunchedEffect(stage) { if (stage == HomePart.BAG) onEnd() }
     val battle = h.battle
-    LaunchedEffect(stage) { if (stage == BAG) onEnd() }
+    val hatched = h.hatched
+    val grew = h.grew
     when {
-        stage == FIGHT && battle != null -> BattleScreen(
+        stage == HomePart.FIGHT && battle != null -> BattleScreen(
             battle, hour,
             headline = if (h.minutes > 0) "While your phone was locked for ${fmtMin(h.minutes.toDouble())}" else "While you were away",
             notes = listOfNotNull(
@@ -82,15 +98,17 @@ fun HomecomingScreen(s: GameState, h: Actions.Homecoming, hour: Float, onSendOut
                 if (battle.bonusPct > 0) "Your cards helped: +${battle.bonusPct}%" else null,
             ),
             hat = s.meta.hat,
-            inset = Modifier.statusBarsPadding().navigationBarsPadding(),
+            inset = bars,
             trophyCard = { pull ->
                 Box(Modifier.width(118.dp)) {
                     CardFace(Cards.byId.getValue(pull.cardId), Modifier.fillMaxWidth(), finish = pull.finish, serial = pull.serial, isNew = pull.isNew)
                 }
             },
-            onDone = { stage = if (hasLoot) CRATE else BAG },
+            onDone = next,
         )
-        stage == CRATE && hasLoot -> CrateStage(h.loot) { stage = BAG }
+        stage == HomePart.HATCH && hatched != null -> HatchScreen(hatched, bars, next)
+        stage == HomePart.GROW && grew != null -> GrowScreen(grew, bars, next)
+        stage == HomePart.CRATE -> CrateStage(h.loot, next)
         else -> BagStage(s, h, onSendOut, onStay)
     }
 }
@@ -172,7 +190,8 @@ private fun CrateStage(loot: List<Loot>, onOpen: () -> Unit) {
                 fx.ring(50f, y, 56f + top * 12f, look.glow, 0.6f)
                 fx.burst(30 + top * 22, 50f, y, listOf(look.glow, look.body, C.gold, Color.White), Bit.STAR, speed = 110f + top * 14f, size = 1.8f, life = 1.2f)
                 launch { pop.animateTo(1.12f, spring(dampingRatio = 0.4f, stiffness = 500f)) }
-                lid.animateTo(1f, tween(480, easing = FastOutSlowInEasing))
+                Feel.play("gem", rate = 1.1f, volume = 0.7f)
+                lid.animateTo(1f, tween(820, easing = LinearOutSlowInEasing))
                 onOpen()
             }
         }
@@ -181,10 +200,11 @@ private fun CrateStage(loot: List<Loot>, onOpen: () -> Unit) {
     val look = CRATES[level]
     val left = (top - level + if (taps == 0) 2 else 1).coerceAtLeast(1)
     Box(
-        Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(look.dark.darken(0.55f), look.dark.darken(0.2f))))
+        Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(STAGE_TOP, look.dark.darken(0.45f))))
             .clickable(remember { MutableInteractionSource() }, null) { hit() },
         contentAlignment = Alignment.Center,
     ) {
+        Rays(look.glow, clock) { (0.3f + (if (taps == 0) 0f else 0.2f) + level * 0.14f) * (1f - fall.value) + lid.value * 0.6f }
         Column(
             fx.shaken(Modifier.widthIn(max = 520.dp).fillMaxSize()).statusBarsPadding().navigationBarsPadding().padding(24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -201,16 +221,21 @@ private fun CrateStage(loot: List<Loot>, onOpen: () -> Unit) {
                 15, Color.White.copy(alpha = 0.85f), FontWeight.Bold, align = TextAlign.Center,
             )
             Spacer(Modifier.height(12.dp))
-            CrateArt(
+            Box(Modifier.fillMaxWidth(0.82f), contentAlignment = Alignment.Center) { CrateArt(
                 level, if (taps == 0) 0f else ((level + 1f) / (top + 1f)).coerceIn(0.3f, 1f), clock,
-                Modifier.fillMaxWidth(0.82f).graphicsLayer {
-                    translationY = -fall.value * size.height * 2f + sin(clock.value * 2.2f) * 4f * density
-                    rotationZ = wob.value * 9f
+                Modifier.fillMaxWidth().graphicsLayer {
+                    // Something inside wants out: every so often it jumps by itself.
+                    val q = (clock.value % 1.7f) / 0.42f
+                    val kick = if (q < 1f && lid.value == 0f && fall.value == 0f) sin(q * 3.1416f) else 0f
+                    translationY = -fall.value * size.height * 2f + sin(clock.value * 2.2f) * 4f * density - kick * (12f + level * 5f) * density
+                    rotationZ = wob.value * 9f + kick * sin(q * 19f) * 5f
                     scaleX = pop.value * (2f - pop.value).coerceIn(0.8f, 1.2f)
                     scaleY = pop.value
                 },
                 open = lid.value,
             )
+                Spill(lid.asState())
+            }
             Spacer(Modifier.height(20.dp))
             T(if (bursting) " " else if (left == 1) "Tap to open it" else "Tap to crack it", 18, Color.White, FontWeight.Black)
             Spacer(Modifier.height(14.dp))
@@ -228,6 +253,27 @@ private fun CrateStage(loot: List<Loot>, onOpen: () -> Unit) {
     }
 }
 
+/** What flies out as the lid goes. */
+@Composable
+private fun Spill(lid: State<Float>) {
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val w = maxWidth
+        for (i in 0 until 9) {
+            Icon(if (i % 3 == 2) "star" else "gem", (22 + i % 4 * 6).dp, Modifier.align(Alignment.Center).graphicsLayer {
+                val p = lid.value
+                val side = (i - 4) / 4f
+                translationX = side * p * w.toPx() * 0.62f
+                translationY = (-(1.5f - kotlin.math.abs(side) * 0.5f) * p + 1.15f * p * p) * w.toPx() * 0.72f
+                rotationZ = p * (200f + i * 40f) * (if (i % 2 == 0) 1f else -1f)
+                alpha = if (p <= 0f) 0f else ((1f - p) / 0.25f).coerceIn(0f, 1f)
+                val s = 0.4f + p
+                scaleX = s
+                scaleY = s
+            })
+        }
+    }
+}
+
 @Composable
 private fun BagStage(s: GameState, h: Actions.Homecoming, onSendOut: () -> Unit, onStay: () -> Unit) {
     val fx = remember { Fx(41) }
@@ -236,6 +282,7 @@ private fun BagStage(s: GameState, h: Actions.Homecoming, onSendOut: () -> Unit,
     fun rank(l: Loot) = l.card?.let { Cards.byId.getValue(it.cardId).rarity.ordinal } ?: -1
     val best = shown.maxOfOrNull { rank(it) } ?: -1
     LaunchedEffect(Unit) {
+        if (shown.isNotEmpty()) fx.rain(36 + crateTier(shown) * 16, listOf(C.green, C.gold, C.blue, C.purple, C.orange))
         for ((i, l) in shown.withIndex().take(5)) {
             Feel.play("pop", rate = Feel.step(i + 3), volume = 0.8f)
             Feel.buzz(Buzz.TICK)
@@ -323,6 +370,8 @@ private fun NextUp(s: GameState) {
         BossHud(boss.name, hp, s.raid.hurt.toFloat())
         Spacer(Modifier.height(8.dp))
         T(locksLeft(hp - s.raid.hurt), 13, Color(0xFFCBD3FF), FontWeight.Bold)
+        Spacer(Modifier.height(10.dp))
+        EggRow(s)
     }
 }
 

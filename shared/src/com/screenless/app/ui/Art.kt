@@ -84,6 +84,8 @@ private fun slotResolver(slots: Map<String, Color>): (String) -> Color = { c ->
     slots[c] ?: DEFAULT_SLOTS[c] ?: if (c.startsWith("#")) Art.hex(c) else Color.Magenta
 }
 
+internal val CREATURE_COLORS: (String) -> Color = slotResolver(emptyMap())
+
 /** A full-colour illustrated icon from the design set. */
 @Composable
 fun Icon(name: String, size: Dp, modifier: Modifier = Modifier, grey: Boolean = false, alpha: Float = 1f, slots: Map<String, Color> = emptyMap()) {

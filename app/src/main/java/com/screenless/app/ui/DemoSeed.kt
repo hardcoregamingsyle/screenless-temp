@@ -13,6 +13,8 @@ import com.screenless.app.data.FriendRec
 import com.screenless.app.data.GameState
 import com.screenless.app.data.LeagueState
 import com.screenless.app.data.Meta
+import com.screenless.app.data.NestState
+import com.screenless.app.data.Pet
 import com.screenless.app.data.RaidState
 import com.screenless.app.data.Track
 import com.screenless.app.engine.Engine
@@ -24,9 +26,9 @@ import java.time.ZoneId
  * `--es shot <name>`. It never runs for a normal launch.
  */
 object DemoSeed {
-    val SHOTS = mapOf("raid" to 0, "ko" to 0, "crate" to 0, "launch" to 0, "mission" to 0, "home" to 0, "debt" to 0, "night" to 0, "back" to 0, "journal" to 0, "cards" to 1, "apps" to 2, "league" to 3, "you" to 4)
+    val SHOTS = mapOf("raid" to 0, "ko" to 0, "crate" to 0, "hatch" to 0, "grow" to 0, "pets" to 0, "launch" to 0, "mission" to 0, "home" to 0, "debt" to 0, "night" to 0, "back" to 0, "journal" to 0, "cards" to 1, "apps" to 2, "league" to 3, "you" to 4)
 
-    fun state(now: Long, onboarded: Boolean = true, charge: Double = 82.0, shield: Boolean = false, finds: Boolean = false, hurt: Int = 420, brandNew: Boolean = false): GameState {
+    fun state(now: Long, onboarded: Boolean = true, charge: Double = 82.0, shield: Boolean = false, finds: Boolean = false, hurt: Int = 420, brandNew: Boolean = false, egg: Double = 58.0): GameState {
         val zone = ZoneId.systemDefault()
         val dayId = Engine.dayId(now, zone)
         val owned = HashMap<String, CardRec>()
@@ -82,6 +84,17 @@ object DemoSeed {
                 pending = if (finds) listOf(Find(now - 60_000L, 75, call = 60, made = true), Find(now - 30_000L, kind = "night")) else emptyList(),
             ),
             raid = if (brandNew) RaidState() else RaidState(wins = 3, hurt = hurt, queued = if (finds) 131.0 else 0.0, total = 1480),
+            nest = if (brandNew) NestState() else NestState(
+                no = 6, warm = egg,
+                pets = listOf(
+                    // This one has grown but nobody has seen it yet.
+                    Pet("ter7", now - 5 * 86_400_000L, bornMin = 2900.0, out = false),
+                    Pet("vol1", now - 8 * 86_400_000L, bornMin = 300.0, shown = 2),
+                    Pet("flo2", now - 6 * 86_400_000L, bornMin = 2300.0, shown = 1),
+                    Pet("hyd2", now - 3 * 86_400_000L, bornMin = 2980.0),
+                    Pet("lun5", now - 86_400_000L, bornMin = 3060.0),
+                ),
+            ),
             friends = listOf(
                 FriendRec("Maya", 5, (League.weekId(dayId) and 15L).toInt(), 2110, 8, 4, now - 3_600_000L),
                 FriendRec("Theo", 1, (League.weekId(dayId) and 15L).toInt(), 930, 2, 1, now - 7_200_000L),

@@ -39,6 +39,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.screenless.app.data.GameState
+import com.screenless.app.engine.Nest
 import com.screenless.app.engine.Packs
 import com.screenless.app.engine.QuestDef
 import com.screenless.app.engine.Quests
@@ -63,13 +64,14 @@ fun HomeScreen(
     onOpenJournal: () -> Unit,
     onSetGoal: (Int) -> Unit,
     onSetPlan: (String) -> Unit,
+    onOpenPets: () -> Unit,
 ) {
     val now = System.currentTimeMillis()
     val clock = LocalTime.now()
     val hour = clock.hour + clock.minute / 60f
     val top: @Composable () -> Unit = {
         if (!hasUsage) UsageCard(onOpenUsage)
-        RaidHero(s, now, hour, onCall, onLaunch, Modifier.appear(1))
+        RaidHero(s, now, hour, onCall, onLaunch, Modifier.appear(1), onOpenPets)
         s.adv.comeback?.takeIf { s.track.shield || now < it.until }?.let { ComebackCard(it, s.track.shield, Modifier.appear(2)) }
         ChargeCard(s, onRip, Modifier.appear(2))
     }
@@ -366,6 +368,8 @@ private fun RulesCard(modifier: Modifier) {
                 Rule("star", "Phone on but calm (home, lock screen, an allowed app): +0.5 a minute. Time inside Screenless earns nothing")
                 Rule("chest", "Lock for 15 minutes or more and Moss brings home a crate: wood, then silver at 30 minutes, gold at 60, crystal at 120. Your first few trips only need 5 minutes")
                 Rule("trophy", "Bosses lose 1 health a minute, 1.5 after half an hour, 2 after an hour. One long lock beats many short ones")
+                Rule("star", "Locked minutes keep the egg warm, and a quiet night adds ${Nest.NIGHT_WARM.toInt()}. It hatches into a pet that grows up after ${Nest.GROWN_MIN / 60} more locked hours and turns golden after ${Nest.GOLD_MIN / 60}. Pets are company: they change nothing about your luck or your damage")
+                Rule("bolt", "In a fight every tap throws a hit, and you can time the last one. That is for show. The damage was settled by how long the phone was locked")
                 Rule("flame", "One long enough lock a day lights your flame. You get 2 rest days a week")
                 Rule("trophy", "Slipped? Lock for 30 minutes within 6 hours to win some of it back, once a day")
                 Rule("shieldWarn", "A distracting app: -2 a minute. After 15 seconds your charge wipes to 0, and if you had little or none you drop at least -30 into debt")
@@ -373,6 +377,7 @@ private fun RulesCard(modifier: Modifier) {
                 Rule("moon", "Sleep Shield, 10 PM until your first pick-up after 4 AM: sleeping earns nothing, phone on costs -2 a minute (-4 in distracting apps)")
                 Rule("flame", "Your streak grows each hour with no slip")
                 Rule("shield", "Allowed apps are checked automatically. Review them in the Apps tab")
+                T("Egg odds: ${eggOdds()}. What is inside is settled when the egg is laid. The first egg is always Rare or better.", 12, C.sub)
                 T("Card odds per pack: Common / Rare / Epic / Mythic, in %. The last card is always Rare or better.", 12, C.sub)
                 for (tier in 0..3) {
                     T("${Rules.TIER_NAMES[tier]} pack: " + Packs.odds(tier, false).joinToString(" / ") { pct(it) }, 12, C.faint, FontWeight.Bold)
@@ -396,6 +401,7 @@ private fun TricksCard(modifier: Modifier) {
                 T("Feeds use these to keep you looking. Here they only pay out while your phone is locked.", 13, C.sub)
                 Rule("chest", "Surprise. You never know what is in the crate, and not knowing is what makes you want to look. Every chance is printed, and the crate's size depends only on your time")
                 Rule("trophy", "Nearly there. A health bar that is almost empty pulls you on. Bosses never heal, so you can walk away any time")
+                Rule("star", "Something to look after. A pet that is yours is hard to leave. So yours never go hungry, sad or cold, and they grow while you are gone")
                 Rule("flame", "Streaks. Losing one hurts more than gaining one feels good, so you get rest days and a comeback")
                 Rule("star", "Sound, shaking and sparks. They make a win feel bigger. Here, big ones are only for things you earned")
                 Rule("shield", "Asking at the door. Moss steps in when a scroll app opens, because the first second is when it is easiest to leave")

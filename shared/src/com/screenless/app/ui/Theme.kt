@@ -11,6 +11,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.sp
+import com.screenless.app.data.Power
+import com.screenless.app.data.Rarity
 import kotlin.math.roundToInt
 
 /** Screenless palette. Light, clean, with one confident green and a few bright accents. */
@@ -49,6 +51,10 @@ object C {
     val locked = Color(0xFFE5E9EE)
     val lockedDk = Color(0xFFCBD2DA)
 }
+
+fun Rarity.tint(): Color = Color(color)
+fun Power.main(): Color = Color(c1)
+fun Power.deep(): Color = Color(c2)
 
 fun tierColor(tier: Int): Color = when (tier) {
     0 -> C.green

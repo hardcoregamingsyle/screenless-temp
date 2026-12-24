@@ -226,6 +226,7 @@ private class Work(
     private val d = DayAcc(s.day)
     private var adv = s.adv
     private var raid: RaidState = s.raid
+    private var nest = s.nest
     private var history = s.history
     private var league = s.league
     private var leagueXp = s.league.weekXp
@@ -355,10 +356,11 @@ private class Work(
 
     private val FIRST_NIGHT_CAP = 5.0
 
-    /** Locked time moves the trip, the flame and any comeback forward. */
+    /** Locked time moves the trip, the egg, the flame and any comeback forward. */
     private fun awayTick(dur: Double, end: Long) {
         val trip = min(Rules.TRIP_CAP, adv.tripMin + dur)
         val minutes = wholeMin(trip)
+        nest = nest.copy(warm = nest.warm + (trip - adv.tripMin).coerceAtLeast(0.0))
         adv = adv.copy(
             tripMin = trip,
             lockedTotalMin = adv.lockedTotalMin + dur,
@@ -399,6 +401,7 @@ private class Work(
         if (start > 0L && t - start in Rules.NIGHT_MIN_MS..Rules.NIGHT_MAX_MS && adv.nightUse <= Rules.NIGHT_OK_MIN) {
             adv = adv.copy(pending = adv.pending + Find(at = t, kind = "night"))
             raid = raid.copy(queued = raid.queued + Raid.NIGHT_DAMAGE)
+            nest = nest.copy(warm = nest.warm + Nest.NIGHT_WARM)
         }
         adv = adv.copy(nightStart = 0, nightUse = 0.0)
     }
@@ -676,5 +679,6 @@ private class Work(
         toasts = toasts.toList(),
         adv = adv.copy(comeback = adv.comeback?.takeIf { shield || now < it.until }),
         raid = raid,
+        nest = nest,
     )
 }

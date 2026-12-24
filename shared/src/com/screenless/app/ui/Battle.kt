@@ -2,8 +2,11 @@ package com.screenless.app.ui
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutLinearInEasing
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -25,12 +28,14 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -39,20 +44,26 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.screenless.app.engine.Pull
 import com.screenless.app.engine.Raid
+import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.withContext
+import kotlinx.coroutines.launch
+import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.math.sqrt
 
-private enum class Act { FIGHT, LAST_WORDS, RESTORE, STANDING }
+private enum class Act { FIGHT, AIM, LAST_WORDS, RESTORE, STANDING }
 
 private val LEAVES = listOf(Color(0xFF7DE08A), Color(0xFF4FC36B), Color(0xFFB9F27C))
 private val PARTY = listOf(C.green, C.gold, C.blue, C.purple, C.orange, Color(0xFFFF8FC0))
@@ -60,11 +71,62 @@ private val PARTY = listOf(C.green, C.gold, C.blue, C.purple, C.orange, Color(0x
 /** How many separate hits a stretch of damage is shown as. More damage, longer flurry, but never a slog. */
 fun hitsFor(damage: Int): Int = (4f + sqrt(damage.toFloat()) * 0.9f).roundToInt().coerceIn(4, 22)
 
+/** The colours a flurry heats up through. */
+private val HEAT = listOf(Color.White, Color(0xFFFFF0A0), Color(0xFFFFC83D), Color(0xFFFF9A3D), Color(0xFFFF6B8F))
+
+private fun heatColor(p: Float): Color {
+    val u = p.coerceIn(0f, 1f) * (HEAT.size - 1)
+    val i = u.toInt().coerceAtMost(HEAT.size - 2)
+    return lerp(HEAT[i], HEAT[i + 1], u - i)
+}
+
+/** The closing ring of the last throw. 1 is a perfect fit. */
+private const val AIM_FROM = 3.2f
+private const val AIM_TO = 0.55f
+private const val AIM_MS = 1250
+
+/** Taps before the ring is this small are left over from the flurry and do not count. */
+private const val AIM_OPEN = 1.9f
+private const val PERFECT = 0.2f
+private const val GREAT = 0.5f
+
+/** Waits up to [ms], or until the screen is tapped. True for a tap. */
+internal suspend fun beat(ms: Int, taps: Channel<Unit>): Boolean {
+    val start = withFrameNanos { it }
+    while (true) {
+        if (taps.tryReceive().isSuccess) return true
+        if (withFrameNanos { it } - start >= ms * 1_000_000L) return false
+    }
+}
+
+internal fun drain(taps: Channel<Unit>) {
+    while (taps.tryReceive().isSuccess) Unit
+}
+
+/** Closes the ring. Returns how far from a perfect fit the tap was, or 1 if there was none. */
+private suspend fun closeIn(taps: Channel<Unit>, stop: () -> Boolean, ring: (Float) -> Unit): Float {
+    val start = withFrameNanos { it }
+    var ticks = 0
+    while (true) {
+        val p = (withFrameNanos { it } - start) / (AIM_MS * 1_000_000f)
+        val r = AIM_FROM + (AIM_TO - AIM_FROM) * p.coerceAtMost(1f)
+        ring(r)
+        if (p * 7f > ticks && r > 1f) {
+            Feel.play("tick", rate = 0.8f + ticks * 0.16f, volume = 0.7f)
+            Feel.buzz(Buzz.TICK, 0.3f + ticks * 0.1f)
+            ticks++
+        }
+        if (taps.tryReceive().isSuccess && r < AIM_OPEN) return abs(r - 1f)
+        if (p >= 1f || stop()) return 1f
+    }
+}
+
 /**
- * The fight Moss had while the phone was locked, played back in a few seconds. Hits come faster and climb a
- * scale, the last one lands heavy. Beating a boss brings a piece of the valley back and hands over a card.
+ * The fight for the minutes the phone was locked. Every tap throws a hit and the last one is about timing, but
+ * the total was settled by the lock: tapping changes how it looks, never how much it hurts. Left alone it plays
+ * by itself. Beating a boss brings a piece of the valley back and hands over a card.
  *
- * Tap to skip ahead. It ends on its own and never asks you to stay.
+ * It ends on its own and never asks you to stay.
  * [inset] keeps the words clear of the phone's own bars; the picture still fills the screen.
  */
 @Composable
@@ -80,16 +142,27 @@ fun BattleScreen(
 ) {
     val fx = remember { Fx() }
     val clock = rememberClock()
-    val taps = remember { Channel<Unit>(Channel.CONFLATED) }
+    val taps = remember { Channel<Unit>(3, BufferOverflow.DROP_OLDEST) }
     var skip by remember { mutableStateOf(false) }
     var act by remember { mutableStateOf(Act.FIGHT) }
     var at by remember { mutableIntStateOf(0) }
     var hurt by remember { mutableFloatStateOf(battle.blows.first().from.toFloat()) }
     var dealt by remember { mutableIntStateOf(0) }
+    var combo by remember { mutableIntStateOf(0) }
+    var threw by remember { mutableStateOf(false) }
+    var dasher by remember { mutableIntStateOf(0) }
+    val ring = remember { mutableFloatStateOf(AIM_FROM) }
     val enter = remember { Animatable(0f) }
     val leave = remember { Animatable(0f) }
     val bloom = remember { Animatable(0f) }
     val lunge = remember { Animatable(0f) }
+    val dash = remember { Animatable(0f) }
+    val pop = remember { Animatable(0f) }
+    val focus = remember { Animatable(0f) }
+    val hits = remember { battle.blows.sumOf { hitsFor(it.dealt) } }
+    val heat = animateFloatAsState(combo.toFloat() / hits, tween(200), label = "heat")
+
+    val hyped by remember { derivedStateOf { heat.value >= 0.4f } }
 
     val blow = battle.blows[at]
     val boss = Raid.boss(blow.wins)
@@ -108,48 +181,106 @@ fun BattleScreen(
             Feel.play("roar", rate = if (who.id == "feed") 0.7f else 1f, volume = 0.8f)
             Feel.buzz(Buzz.SOFT, 0.6f)
             enter.animateTo(1f, spring(dampingRatio = 0.55f, stiffness = 260f))
-            pause(120)
+            drain(taps)
 
             val n = hitsFor(b.dealt)
-            var gap = 250f
             val bossY = fx.height * BOSS_Y
             val mossY = fx.height * 0.68f
-            for (h in 1..n) {
+            // The last throw carries almost a third, so it is worth waiting for.
+            fun upTo(h: Int) = (b.dealt * 0.7f * h / (n - 1)).toInt()
+            // The first gap is long enough to notice that tapping does something.
+            var gap = if (threw) 420f else 750f
+            for (h in 1 until n) {
                 if (skip) break
-                val last = h == n
-                val share = b.dealt * h / n - b.dealt * (h - 1) / n
-                val upTo = b.from + b.dealt * h / n
-                if (last) {
-                    pause(180)
-                    lunge.snapTo(0f)
-                }
-                val kind = if (last) Bit.STAR else if (h % 3 == 0) Bit.STAR else Bit.LEAF
-                Feel.play("swish", rate = 0.9f + (h % 4) * 0.12f, volume = 0.35f)
-                fx.shoot(27f, mossY, 56f + (h * 7 % 19) - 9f, bossY + (h * 11 % 21) - 10f, if (last) 0.30f else 0.2f, if (last) 6.5f else 3.4f, if (last) C.gold else LEAVES[h % 3], kind) {
-                    hurt = upTo.toFloat()
-                    dealt += share
-                    fx.punch.floatValue = if (last) 1f else 0.72f
-                    if (last) {
-                        Feel.play("crit")
-                        Feel.buzz(Buzz.HEAVY)
-                        fx.freeze(90)
-                        fx.shake(3.4f)
-                        fx.ring(56f, bossY, 44f, Color.White)
-                        fx.burst(46, 56f, bossY, listOf(tint, Color.White, C.gold), Bit.SPARK, speed = 120f, size = 1.7f)
-                        fx.word("$share!", 58f, bossY - 16f, 13f, C.gold)
-                    } else {
-                        Feel.play("hit", rate = Feel.step(h * 9 / n), volume = 0.75f)
-                        // Buzzes closer than this blur into one long drone.
-                        if (gap > 95f || h % 2 == 0) Feel.buzz(Buzz.HIT, 0.35f + 0.5f * h / n)
-                        fx.shake(0.9f)
-                        fx.burst(9, 56f, bossY, listOf(tint, Color.White), Bit.DOT, speed = 62f, size = 1.1f, life = 0.45f)
-                        fx.word("$share", 40f + (h * 13 % 33), bossY - 6f - (h * 5 % 14), 6.4f, Color.White)
+                if (beat(gap.toInt(), taps)) threw = true
+                if (skip) break
+                val quick = gap < 150f && !threw
+                gap = if (threw) 420f else if (h == 1) 290f else (gap * 0.88f).coerceAtLeast(110f)
+                val share = upTo(h) - upTo(h - 1)
+                val total = b.from + upTo(h)
+                val friend = if (battle.crew.isNotEmpty() && h % 4 == 0) (h / 4 - 1) % battle.crew.size else -1
+                if (friend >= 0) {
+                    dasher = friend
+                    Feel.play("chirp", rate = 0.85f + friend * 0.16f, volume = 0.8f)
+                    launch(RealTime) {
+                        dash.snapTo(0f)
+                        dash.animateTo(1f, tween(190, easing = FastOutLinearInEasing))
+                        dash.animateTo(0f, tween(320, easing = FastOutSlowInEasing))
+                    }
+                } else {
+                    Feel.play("swish", rate = 0.9f + (h % 4) * 0.12f, volume = 0.35f)
+                    launch(RealTime) {
+                        lunge.snapTo(1f)
+                        lunge.animateTo(0f, tween(170))
                     }
                 }
-                lunge.snapTo(1f)
-                withContext(RealTime) { lunge.animateTo(0f, tween(gap.toInt().coerceIn(60, 160))) }
-                pause((gap - 160).toInt())
-                gap = (gap * 0.86f).coerceAtLeast(62f)
+                val warm = h.toFloat() / n
+                fx.shoot(
+                    if (friend >= 0) 54f + friend * 17f else 27f, mossY, 56f + (h * 7 % 19) - 9f, bossY + (h * 11 % 21) - 10f,
+                    0.19f, 3.4f + warm * 1.4f, if (friend >= 0) Color.White else LEAVES[h % 3], if (friend >= 0 || h % 3 == 0) Bit.STAR else Bit.LEAF,
+                ) {
+                    combo++
+                    hurt = total.toFloat()
+                    dealt += share
+                    fx.punch.floatValue = if (friend >= 0) 0.95f else 0.72f
+                    launch(RealTime) {
+                        pop.snapTo(1f)
+                        pop.animateTo(0f, spring(dampingRatio = 0.4f, stiffness = 500f))
+                    }
+                    Feel.play("hit", rate = Feel.step(h * 9 / n), volume = 0.75f)
+                    // Buzzes closer together than this blur into one long drone.
+                    if (!quick || h % 2 == 0) Feel.buzz(if (friend >= 0) Buzz.HEAVY else Buzz.HIT, 0.35f + 0.5f * warm)
+                    fx.shake(0.9f + warm)
+                    fx.burst(9 + (warm * 9).toInt(), 56f, bossY, listOf(tint, Color.White, heatColor(warm)), Bit.DOT, speed = 62f + warm * 30f, size = 1.1f, life = 0.45f)
+                    if (share > 0) fx.word("$share", 40f + (h * 13 % 33), bossY - 6f - (h * 5 % 14), 6.6f + warm * 3.4f, heatColor(warm))
+                    if (combo % 5 == 0) {
+                        Feel.play("upgrade", rate = 0.85f + combo * 0.02f, volume = 0.5f)
+                        fx.ring(56f, bossY, 34f + combo, heatColor(warm), 0.5f)
+                    }
+                }
+                // Two throws closer than this would land as one.
+                pause(55)
+            }
+            while (fx.busy && !skip) pause(16)
+
+            if (!skip) {
+                act = Act.AIM
+                ring.floatValue = AIM_FROM
+                drain(taps)
+                Feel.play("whoosh", rate = 1.2f)
+                fx.gather(34, 21f, mossY, 38f, LEAVES + C.gold, Bit.LEAF, 0.7f, 1.7f)
+                launch(RealTime) { focus.animateTo(1f, tween(280)) }
+                val off = closeIn(taps, { skip }) { ring.floatValue = it }
+                if (!skip) {
+                    val share = b.dealt - upTo(n - 1)
+                    val perfect = off < PERFECT
+                    ring.floatValue = AIM_FROM
+                    Feel.play("swish", rate = 0.7f)
+                    launch(RealTime) {
+                        lunge.snapTo(1f)
+                        lunge.animateTo(0f, tween(420, easing = FastOutSlowInEasing))
+                    }
+                    fx.shoot(27f, mossY, 56f, bossY, 0.22f, if (perfect) 9f else 6.5f, C.gold, Bit.STAR) {
+                        combo++
+                        hurt = b.to.toFloat()
+                        dealt = battle.blows.take(i + 1).sumOf { it.dealt }
+                        fx.punch.floatValue = 1f
+                        Feel.play(if (perfect) "perfect" else "crit")
+                        Feel.buzz(if (perfect) Buzz.MYTHIC else Buzz.HEAVY)
+                        fx.freeze(if (perfect) 150 else 90)
+                        fx.shake(if (perfect) 5f else 3.4f)
+                        fx.ring(56f, bossY, 44f, Color.White)
+                        fx.burst(46, 56f, bossY, listOf(tint, Color.White, C.gold), Bit.SPARK, speed = 120f, size = 1.7f)
+                        fx.word("$share!", 58f, bossY - 12f, 14f, C.gold)
+                        if (perfect) {
+                            fx.flash(0.45f)
+                            fx.ring(56f, bossY, 80f, C.gold, 0.8f)
+                            fx.burst(60, 56f, bossY, PARTY, Bit.STAR, speed = 150f, size = 2f, life = 1.2f)
+                        }
+                        if (off < GREAT) fx.word(if (perfect) "PERFECT!" else "GREAT!", 50f, bossY - 32f, 12f, Color.White)
+                    }
+                    while (fx.busy && !skip) pause(16)
+                }
             }
             if (skip) {
                 fx.clearShots()
@@ -158,35 +289,37 @@ fun BattleScreen(
                 Feel.play("crit", volume = 0.8f)
                 Feel.buzz(Buzz.HEAVY)
                 fx.punch.floatValue = 1f
-            } else {
-                while (fx.busy) pause(16)
             }
-            pause(260)
+            act = Act.FIGHT
+            launch(RealTime) { focus.animateTo(0f, tween(380)) }
+            pause(if (skip) 260 else 700)
+            drain(taps)
 
             if (!b.beaten) {
                 act = Act.STANDING
-                taps.tryReceive()
                 taps.receive()
                 break
             }
 
             act = Act.LAST_WORDS
             Feel.play("nope", rate = 0.7f, volume = 0.6f)
-            taps.tryReceive()
-            skip = false
-            var waited = 0
-            while (waited < 1500 && !skip) { pause(50); waited += 50 }
+            beat(1500, taps)
             Feel.play("ko")
             Feel.buzz(Buzz.MYTHIC)
             fx.flash(0.5f)
             fx.shake(4.5f)
             fx.ring(56f, bossY, 70f, tint, 0.7f)
             fx.burst(80, 56f, bossY, PARTY, Bit.PAPER, speed = 150f, size = 2.2f, life = 1.5f, up = 30f)
-            leave.animateTo(1f, tween(760, easing = FastOutLinearInEasing))
+            leave.animateTo(1f, tween(820, easing = FastOutLinearInEasing))
+            // Gone, with one last twinkle.
+            Feel.play("tick", rate = 1.8f)
+            fx.ring(GONE_X * 100f, fx.height * GONE_Y, 14f, Color.White)
+            fx.burst(14, GONE_X * 100f, fx.height * GONE_Y, listOf(Color.White, C.gold), Bit.STAR, speed = 40f, size = 1.5f, life = 0.7f, gravity = 0f)
+            pause(420)
 
             act = Act.RESTORE
             // "Tap to go on" is up from here, so a tap from here on counts.
-            taps.tryReceive()
+            drain(taps)
             bloom.snapTo(0f)
             pause(260)
             Feel.play("grow")
@@ -201,16 +334,26 @@ fun BattleScreen(
     Box(
         Modifier.fillMaxSize()
             .background(Brush.verticalGradient(listOf(sky.top.darken(0.35f), sky.low.darken(0.18f), Color(0xFF3E9A5C), Color(0xFF2A7A46))))
-            .pointerInput(Unit) { detectTapGestures { skip = true; taps.trySend(Unit) } },
+            .pointerInput(Unit) { detectTapGestures(onPress = { taps.trySend(Unit) }) },
         contentAlignment = Alignment.TopCenter,
     ) {
         if (act == Act.RESTORE) {
             Restored(blow, boss, hour, clock, bloom.asState(), battle.trophies.firstOrNull { it.wins == blow.wins }, inset, trophyCard)
         } else {
-            Arena(Raid.restored(blow.wins), hour, clock)
+            // The picture leans in as the flurry heats up, and more for the last throw.
+            Arena(Raid.restored(blow.wins), hour, clock, Modifier.graphicsLayer {
+                val z = 1f + heat.value * 0.05f + focus.value * 0.12f
+                transformOrigin = TransformOrigin(0.56f, BOSS_Y)
+                scaleX = z
+                scaleY = z
+            })
+            Box(Modifier.fillMaxSize().drawBehind { drawRect(STAGE_TOP, alpha = focus.value * 0.6f) })
+            SpeedLines(Offset(0.56f, BOSS_Y), clock) { focus.value }
             BoxWithConstraints(fx.shaken(inset.widthIn(max = 560.dp).fillMaxSize())) {
                 val w = maxWidth
                 val h = maxHeight
+                // On a short screen the words step back so they do not cover the fight.
+                val short = maxHeight < 640.dp || maxHeight < maxWidth * 1.5f
                 Column(Modifier.fillMaxWidth().padding(horizontal = 22.dp).padding(top = h * 0.045f), horizontalAlignment = Alignment.CenterHorizontally) {
                     T(headline, 15, Color.White.copy(alpha = 0.92f), FontWeight.ExtraBold, align = TextAlign.Center)
                     Spacer(Modifier.height(10.dp))
@@ -226,19 +369,36 @@ fun BattleScreen(
                     Modifier.offset(x = w * 0.25f, y = h * BOSS_Y - w * 0.31f).graphicsLayer {
                         val e = enter.value
                         val l = leave.value
-                        translationX = (1f - e) * size.width * 1.2f + l * size.width * 1.1f
-                        translationY = -l * size.height * 2.1f
-                        rotationZ = l * 900f
-                        scaleX = 1f - l * 0.85f
-                        scaleY = 1f - l * 0.85f
+                        val hit = fx.punch.floatValue
+                        translationX = (1f - e) * size.width * 1.2f + hit * size.width * 0.07f + l * (w * (GONE_X - 0.56f)).toPx()
+                        translationY = -l * (h * (BOSS_Y - GONE_Y)).toPx() - sin(l * PI.toFloat()) * size.height * 0.2f
+                        rotationZ = l * 1080f + hit * 7f
+                        scaleX = 1f - l * 0.96f
+                        scaleY = 1f - l * 0.96f
+                        alpha = if (l >= 1f) 0f else 1f
                     },
                     fx, hurt = act == Act.LAST_WORDS,
                 )
+                // Moss glows hotter with every hit.
+                Canvas(Modifier.offset(x = w * -0.04f, y = h * 0.66f - w * 0.22f).size(w * 0.56f)) {
+                    val k = maxOf(heat.value * 0.7f, focus.value)
+                    if (k > 0.02f) {
+                        val r = size.minDimension / 2f * (0.94f + 0.06f * sin(clock.value * 12f))
+                        val c = heatColor(k)
+                        drawCircle(Brush.radialGradient(listOf(c.copy(alpha = 0.7f * k), c.copy(alpha = 0f)), center, r), r)
+                    }
+                }
                 Moss(
-                    if (act == Act.FIGHT) Mood.HAPPY else Mood.HYPE, w * 0.42f,
+                    if (act == Act.FIGHT && !hyped) Mood.HAPPY else Mood.HYPE, w * 0.42f,
                     Modifier.offset(x = w * 0.03f, y = h * 0.66f - w * 0.2f).graphicsLayer {
-                        translationX = lunge.value * size.width * 0.16f
-                        rotationZ = lunge.value * 7f
+                        val l = lunge.value
+                        val f = focus.value * (1f - l)
+                        transformOrigin = TransformOrigin(0.5f, 0.9f)
+                        translationX = l * size.width * 0.22f - f * size.width * 0.07f
+                        translationY = -sin(l * PI.toFloat()) * size.height * 0.08f
+                        rotationZ = l * 12f - f * 8f
+                        scaleY = 1f - f * 0.1f
+                        scaleX = 1f + f * 0.06f
                     },
                     hat = hat, wave = act == Act.STANDING,
                 )
@@ -248,37 +408,95 @@ fun BattleScreen(
                 ) {
                     for ((k, id) in battle.crew.withIndex()) {
                         CreatureArt(id, Modifier.size(w * 0.17f).graphicsLayer {
-                            translationY = -kotlin.math.abs(sin(clock.value * 7f + k * 1.1f)) * size.height * 0.16f
+                            val d = if (k == dasher) dash.value else 0f
+                            translationX = d * (w * (0.56f - 0.545f - 0.17f * k)).toPx()
+                            translationY = -abs(sin(clock.value * 7f + k * 1.1f)) * size.height * 0.16f * (1f - d) - d * (h * (0.70f - BOSS_Y) + w * 0.04f).toPx()
+                            rotationZ = d * 360f
+                            scaleX = 1f + d * 0.35f
+                            scaleY = 1f + d * 0.35f
                         })
+                    }
+                }
+                if (act == Act.AIM) Target(ring)
+                if (combo >= 2 && (act == Act.FIGHT || act == Act.AIM)) {
+                    Column(
+                        Modifier.offset(x = w * 0.04f, y = h * (if (short) 0.2f else 0.25f)).graphicsLayer {
+                            val s = 1f + pop.value * 0.35f + heat.value * 0.25f
+                            transformOrigin = TransformOrigin(0f, 0.5f)
+                            scaleX = s
+                            scaleY = s
+                            rotationZ = -7f
+                        }.background(Color(0xB3101436), RoundedCornerShape(16.dp)).padding(horizontal = 12.dp, vertical = 4.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        T("x$combo", 30, heatColor(combo.toFloat() / hits), FontWeight.Black)
+                        T("COMBO", 11, Color.White, FontWeight.Black, spacing = 1f)
                     }
                 }
                 if (act == Act.LAST_WORDS) {
                     Quote(boss.lastWords, Modifier.align(Alignment.TopCenter).offset(y = h * BOSS_Y - w * 0.43f))
                 }
-                // On a short screen the words step back so they do not cover the fight.
-                val short = maxHeight < 640.dp || maxHeight < maxWidth * 1.5f
                 Column(
                     Modifier.align(Alignment.BottomCenter).padding(start = 16.dp, end = 16.dp, bottom = 14.dp).fillMaxWidth()
                         .then(if (act == Act.STANDING) Modifier.background(Color(0xCC0E1A33), RoundedCornerShape(24.dp)) else Modifier)
                         .padding(horizontal = 14.dp, vertical = 10.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
+                    val near by remember { derivedStateOf { abs(ring.floatValue - 1f) < PERFECT } }
                     if (act == Act.STANDING) {
                         val left = blow.hp - blow.to
                         T("$dealt damage", if (short) 24 else 32, Color.White, FontWeight.Black)
                         T("${boss.name} has $left left. ${locksLeft(left)}", if (short) 12 else 14, Color.White.copy(alpha = 0.92f), FontWeight.Bold, align = TextAlign.Center)
+                    } else if (act == Act.AIM) {
+                        T(if (near) "NOW!" else "Wait for the ring...", if (short) 24 else 30, if (near) C.gold else Color.White, FontWeight.Black)
                     } else if (dealt > 0) {
-                        T("$dealt", if (short) 30 else 40, Color.White, FontWeight.Black)
+                        T("$dealt", if (short) 30 else 44, Color.White, FontWeight.Black)
+                    }
+                    if (act == Act.FIGHT && !threw && hurt < blow.to) {
+                        T("Tap to throw!", 20, C.gold, FontWeight.Black, Modifier.graphicsLayer {
+                            val s = 1f + 0.07f * sin(clock.value * 8f)
+                            scaleX = s
+                            scaleY = s
+                        })
                     }
                     if (!short || act == Act.STANDING) for (n in notes) T(n, if (short) 12 else 13, Color(0xFFFFE27A), FontWeight.ExtraBold, align = TextAlign.Center)
                     Spacer(Modifier.height(4.dp))
                     T(if (act == Act.STANDING) "Tap to go on" else " ", 13, Color.White.copy(alpha = 0.7f), FontWeight.Bold)
+                }
+                if ((act == Act.FIGHT || act == Act.AIM) && !skip) {
+                    T(
+                        "Skip", 13, Color.White.copy(alpha = 0.85f), FontWeight.ExtraBold,
+                        Modifier.align(Alignment.BottomEnd).padding(10.dp).bouncy({
+                            skip = true
+                            taps.trySend(Unit)
+                        }).background(Color(0x66101436), RoundedCornerShape(50)).padding(horizontal = 16.dp, vertical = 10.dp),
+                    )
                 }
                 FxLayer(fx)
             }
         }
     }
 }
+
+/** A ring closing on the boss. It turns gold when it fits. */
+@Composable
+private fun Target(ring: State<Float>) {
+    Canvas(Modifier.fillMaxSize()) {
+        val o = Offset(size.width * 0.56f, size.height * BOSS_Y)
+        val r = size.width * 0.17f
+        val k = ring.value
+        val near = abs(k - 1f) < PERFECT
+        val c = if (near) C.gold else Color.White
+        drawCircle(Color.Black.copy(alpha = 0.25f), r, o, style = Stroke(9.dp.toPx()))
+        drawCircle(c, r, o, style = Stroke((if (near) 6.dp else 4.dp).toPx()))
+        val seen = ((AIM_FROM - k) / 0.5f).coerceIn(0f, 1f)
+        drawCircle(c.copy(alpha = seen), r * k, o, style = Stroke((if (near) 8.dp else 5.dp).toPx()))
+    }
+}
+
+/** Where a beaten boss vanishes, as shares of the screen. */
+private const val GONE_X = 0.84f
+private const val GONE_Y = 0.12f
 
 /** How far down the screen the boss floats. */
 private const val BOSS_Y = 0.39f
@@ -320,8 +538,10 @@ private fun Restored(
         pause(520)
         party.burst(60, 50f, 26f, PARTY, Bit.PAPER, speed = 110f, size = 1.9f, life = 1.7f, up = 40f)
         party.burst(24, 50f, 26f, listOf(Color.White, C.gold), Bit.STAR, speed = 80f, size = 1.5f, life = 1.1f)
+        party.rain(70, PARTY)
     }
     val again = blow.wins >= Raid.BOSSES.size
+    Rays(C.gold, clock, y = 0.36f) { bloom.value }
     BoxWithConstraints(inset.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         // On short, wide screens the picture gives up some width so the prize still fits under it.
         val picture = maxHeight * 0.66f

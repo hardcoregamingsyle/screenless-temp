@@ -270,6 +270,32 @@ def build():
     s["dream"] = (room(mix((0, pad(["F3", "A3", "C4", "E4"], 3.0, .6), 1.0),
                            *run(["C5", "A5", "G5", "E5", "C5"], .34, lambda k: kalimba(k, 1.4), .4, .3)), 1.2, .4), .50)
     s["code"] = (room(mix(*run(["G4", "C5", "G5"], .1, lambda k: bell(k, .8), .5), (.3, sparkle(.4, 6), .4)), .5, .2), .60)
+
+    # eggs, pets and the big throw. New sounds go last, so the ones above keep coming out exactly the same.
+    s["chirp"] = (mix(
+        (0, sweep(1050, 1750, .07, .7) * env(int(SR * .07), .006, .09), .9),
+        (.09, sweep(1250, 2300, .10, .6) * env(int(SR * .10), .006, .13), 1.0)), .34)
+    shell = np.concatenate([band(noise(.014), 1500, 9500) * g for g in (1, .5, .9, .3, .7, .2, .5, .3, .2, .1)])
+    s["hatch"] = (room(mix(
+        (0, shell, .9), (0, thump(220, 50, .3), 1.1),
+        (.04, sweep_noise(.5, 5600, 700) * env(int(SR * .5), .002, .4), .6),
+        *run(["G4", "C5", "E5", "G5", "C6", "E6"], .06, lambda k: kalimba(k, 1.0), .55, .10),
+        (.42, pad(["C4", "G4", "C5", "E5"], 1.7, .06), 1.0), (.42, bell("G6", 1.2), .4), (.5, sparkle(.9, 16), .5)), .9, .26), .88)
+    n = int(SR * 2.0)
+    up = np.linspace(0, 1, n)
+    pulse = .6 + .4 * np.sin(2 * np.pi * np.cumsum(3 + 11 * up ** 1.6) / SR)
+    s["evolve"] = (room(mix(
+        (0, sweep(196, 784, 2.0, 1.5) * pulse * up ** .8, .5), (0, sweep(294, 1175, 2.0, 1.5) * pulse * up ** 1.3, .35),
+        (0, sweep_noise(2.0, 500, 7000) * up ** 2.4, .45),
+        *[(2.0 * (1 - (1 - i / 16) ** 1.6), bell(k, .5), .16 + .02 * i)
+          for i, k in enumerate(["G4", "A4", "C5", "D5", "E5", "G5", "A5", "C6", "D6", "E6", "G6", "A6", "C7", "D7", "E7", "G7"])]), .6, .22), .66)
+    s["perfect"] = (room(mix(
+        (0, thump(260, 40, .4), 1.2), (0, band(noise(.2), 500, 8500) * env(int(SR * .2), .0005, .14), .8),
+        *run(["E6", "G6", "C7", "E7"], .045, lambda k: bell(k, 1.1), .5), (.05, pad(["C5", "E5", "G5"], 1.0, .02), .7),
+        (.12, sparkle(.7, 14), .55)), .7, .24), .92)
+    s["whoosh"] = (room(mix(
+        (0, sweep_noise(1.6, 320, 4200, 1.9) * np.sin(np.pi * np.linspace(0, 1, int(SR * 1.6)) ** .7) ** 1.4, 1.0),
+        (.2, sweep(110, 330, 1.3, 1.2) * np.sin(np.pi * np.linspace(0, 1, int(SR * 1.3))) ** 1.5, .25)), .7, .25), .52)
     return s
 
 

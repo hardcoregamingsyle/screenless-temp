@@ -70,6 +70,7 @@ if [ "$PART" = main ]; then
   tap 540 1855 2; snap auth_error
   shot back 8
   shot journal 6
+  shot pets 6
   shot cards 6
   tap 198 1215 2; snap cards_sheet
   shot apps 14
@@ -89,8 +90,10 @@ if [ "$PART" = fight ]; then
   shot home 7; tap 156 540 1; snap poke_moss
   tap 519 455 1; snap poke_boss
   # The fight, caught halfway and at the end, then the send-off.
-  shot raid 4; sleep 6; snap raid_end
-  shot ko 9; tap 360 640 3; snap ko_restored
+  shot raid 4; sleep 10; snap raid_end
+  shot ko 18; snap ko_restored
+  shot hatch 5; tap 360 700 1; tap 360 700 1; tap 360 700 5; snap hatch_open
+  shot grow 8
   shot crate 6; tap 360 640 1; tap 360 640 1; snap crate_up
   tap 360 640 1; tap 360 640 3; snap crate_open
   shot launch 6
@@ -111,10 +114,10 @@ if [ "$PART" = tablet ]; then
   # The same app on a tablet, both ways round.
   adb shell wm size 1600x2560; sleep 4
   shot home 8 tablet_home
-  shot raid 9 tablet_raid
+  shot raid 12 tablet_raid
   adb shell wm size 2560x1600; sleep 4
   shot home 8 tablet_wide_home
-  shot raid 9 tablet_wide_raid
+  shot raid 12 tablet_wide_raid
   shot league 6 tablet_wide_league
   shot launch 6 tablet_wide_launch
   adb shell wm size reset; adb shell wm density reset

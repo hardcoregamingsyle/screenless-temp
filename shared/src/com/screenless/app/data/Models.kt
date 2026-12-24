@@ -17,6 +17,7 @@ data class GameState(
     val raid: RaidState = RaidState(),
     val desk: DeskLink = DeskLink(),
     val friends: List<FriendRec> = emptyList(),
+    val nest: NestState = NestState(),
 )
 
 /** The fight for Moss's valley (see engine.Raid). */
@@ -29,6 +30,29 @@ data class RaidState(
     /** Hits earned while the phone was locked and not shown yet. */
     val queued: Double = 0.0,
     val total: Int = 0,
+)
+
+/** The egg in the valley and everyone who hatched from one (see engine.Nest). */
+@Serializable
+data class NestState(
+    /** Which egg is in the nest, counting from 1. This also settles what is inside. */
+    val no: Int = 1,
+    /** Locked minutes it has been kept warm. */
+    val warm: Double = 0.0,
+    val pets: List<Pet> = emptyList(),
+)
+
+/** A pet that hatched. [id] is the card it looks like. */
+@Serializable
+data class Pet(
+    val id: String,
+    val at: Long = 0,
+    /** Locked minutes ever, at the moment it hatched. It ages from there. */
+    val bornMin: Double = 0.0,
+    /** The last growth stage the player has seen it reach. */
+    val shown: Int = 0,
+    /** Walking around in the valley, and not resting in the book. */
+    val out: Boolean = true,
 )
 
 /** What the laptop has handed over by code. */

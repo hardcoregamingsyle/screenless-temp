@@ -34,14 +34,19 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.screenless.app.data.Cards
 import com.screenless.app.data.GameState
+import com.screenless.app.engine.Nest
 import com.screenless.app.engine.Raid
 import com.screenless.app.engine.Rules
 import kotlinx.coroutines.launch
@@ -56,6 +61,7 @@ fun previewDamage(s: GameState, minutes: Int): Int =
 /**
  * The top of Home: the valley, whoever is standing in it, and the button that sends Moss off.
  * Everything here points at one thing, which is putting the phone down.
+ * [onNest] opens the pet book.
  */
 @Composable
 fun RaidHero(
@@ -65,6 +71,7 @@ fun RaidHero(
     onCall: (Int) -> Unit,
     onLaunch: () -> Unit,
     modifier: Modifier = Modifier,
+    onNest: (() -> Unit)? = null,
 ) {
     val clock = rememberClock()
     val fx = remember { Fx(13) }
@@ -82,6 +89,9 @@ fun RaidHero(
     var said by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
     var pokes by remember { mutableIntStateOf(0) }
     var hold by remember { mutableFloatStateOf(0f) }
+    val pulled = remember { floatArrayOf(0f) }
+    val family = remember(s.nest, s.meta.createdAt) { familyOf(s) }
+    val eggLeft = Nest.left(s.nest)
 
     LaunchedEffect(said) {
         if (said != null) {
@@ -91,9 +101,16 @@ fun RaidHero(
     }
 
     Column(modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(Color(0xFF1C2350))) {
-        Box {
+        Box(Modifier.clipToBounds()) {
             LivingValley(
                 Raid.restored(wins), hour, boss.id, if (hold > 0.02f) Mood.HYPE else Voice.mood(s, now), clock, fx,
+                Modifier.graphicsLayer {
+                    // The picture leans in on Moss while he charges up.
+                    val z = 1f + hold * 0.09f
+                    transformOrigin = TransformOrigin(0.17f, 0.85f)
+                    scaleX = z
+                    scaleY = z
+                },
                 hat = s.meta.hat, leaf = leafFor(s.forge.charge), mossHop = hop.asState(),
                 onMoss = {
                     pokes++
@@ -110,6 +127,20 @@ fun RaidHero(
                     fx.punch.floatValue = 0.42f
                     fx.word("0", 72f, fx.height * 0.46f, 8f, Color.White)
                     said = (if (pokes % 3 == 0) "Taps don't hurt me. A locked phone does." else boss.taunts[pokes % boss.taunts.size]) to true
+                },
+                family = family,
+                onPet = { k, at ->
+                    family.pets.getOrNull(k)?.let { pet ->
+                        greet(pet.id, fx, at.x, at.y, pokes++)
+                        fx.word(Cards.byId.getValue(pet.id).name, at.x.coerceIn(20f, 78f), at.y - 3f, 4.6f, Color.White)
+                    }
+                },
+                onEgg = { at ->
+                    pokes++
+                    Feel.play("pop", rate = 1.3f + (pokes % 3) * 0.1f, volume = 0.6f)
+                    Feel.buzz(Buzz.SOFT)
+                    fx.burst(6, at.x, at.y, listOf(family.egg.main().lighten(0.4f), Color.White), Bit.STAR, speed = 24f, size = 1f, life = 0.6f, up = 16f)
+                    said = EGG_LINES[pokes % EGG_LINES.size] to false
                 },
             )
             // A dark band behind the name keeps it readable at noon and at midnight.
@@ -130,6 +161,8 @@ fun RaidHero(
             }
         }
         Column(Modifier.fillMaxWidth().padding(14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            EggRow(s, extra = if (night) 0 else call, onOpen = onNest)
+            Spacer(Modifier.height(12.dp))
             when {
                 first -> T("First mission: lock your phone for 60 seconds. That is all it takes to beat The Ping.", 15, Color.White, FontWeight.Bold, align = TextAlign.Center)
                 night -> T(
@@ -156,13 +189,23 @@ fun RaidHero(
                                 horizontalAlignment = Alignment.CenterHorizontally,
                             ) {
                                 T(callLabel(m), 17, if (on) C.ink else Color.White, FontWeight.Black)
-                                T("${previewDamage(s, m)} dmg", 11, if (on) C.ink.copy(alpha = 0.75f) else Color(0xFFAEB8F0), FontWeight.ExtraBold)
+                                val hits = previewDamage(s, m)
+                                T("$hits dmg", 11, if (on) C.ink.copy(alpha = 0.75f) else Color(0xFFAEB8F0), FontWeight.ExtraBold)
+                                // What this lock would finish: the egg, the boss, or both.
+                                Row(Modifier.height(20.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                                    if (m >= eggLeft) EggArt(family.egg, clock, Modifier.height(18.dp))
+                                    if (s.raid.hurt + s.raid.queued + hits >= hp) Icon("trophy", 17.dp)
+                                }
                             }
                         }
                     }
                     Spacer(Modifier.height(7.dp))
                     T(
-                        if (call > 0) "Make it and hits land 25% harder. Miss it and you still get everything else." else "Call it before you lock. Making it adds 25% damage.",
+                        when {
+                            call == 0 -> "Call it before you lock. Making it adds 25% damage."
+                            s.raid.hurt + s.raid.queued + previewDamage(s, call) >= hp -> "Make it and ${boss.name} goes down. Miss it and you still keep every minute."
+                            else -> "Make it and hits land 25% harder. Miss it and you still keep every minute."
+                        },
                         12, Color(0xFFAEB8F0), FontWeight.Bold, align = TextAlign.Center,
                     )
                 }
@@ -177,6 +220,11 @@ fun RaidHero(
                     hold = it
                     if (it > 0f) scope.launch { hop.snapTo(-it) }
                     if (it > 0.25f) fx.shake(it * 0.5f)
+                    if (it < pulled[0]) pulled[0] = 0f
+                    if (it > pulled[0] + 0.05f) {
+                        pulled[0] = it
+                        fx.gather(2 + (it * 5).toInt(), 17f, fx.height * 0.76f, 20f + it * 16f, listOf(Color(0xFFB9F27C), C.gold, Color.White), Bit.LEAF, 0.4f, 1f + it * 0.5f)
+                    }
                     if (it == 0f) scope.launch { hop.animateTo(0f, spring(dampingRatio = 0.4f, stiffness = 400f)) }
                 },
             )
@@ -191,6 +239,13 @@ private val MOSS_LINES = listOf(
     "Poke me later. Lock me in now.",
     "I'm fast. For a sloth.",
     "Every minute you're gone, I land a hit.",
+)
+
+private val EGG_LINES = listOf(
+    "It moved. Did you see that?",
+    "It only gets warm while your phone is locked.",
+    "I'm guarding it. You go outside.",
+    "Shh. It can hear notifications.",
 )
 
 @Composable

@@ -11,6 +11,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
@@ -91,6 +92,11 @@ fun ValleyScene(
     boss: String? = null,
     fx: Fx? = null,
     bloom: State<Float>? = null,
+) = Scene(wins, hour, clock, modifier, boss, fx, bloom, null, null)
+
+@Composable
+private fun Scene(
+    wins: Int, hour: Float, clock: State<Float>, modifier: Modifier, boss: String?, fx: Fx?, bloom: State<Float>?, family: Family?, herd: Herd?,
 ) {
     Canvas(modifier.fillMaxWidth().aspectRatio(4f / 3f).clipToBounds()) {
         val px = size.width / 400f
@@ -105,6 +111,7 @@ fun ValleyScene(
                     }
                 }
             }
+            if (family != null && herd != null) family(family, herd, px, t, asleepAt(hour))
         }
     }
 }
@@ -308,7 +315,10 @@ private fun DrawScope.lanterns(t: Float, dark: Float) {
     }
 }
 
-/** The valley with Moss in it, and the boss if one is standing there. Both can be poked. */
+/**
+ * The valley with Moss in it, the boss if one is standing there, and the egg and pets of [family]. All can be poked.
+ * [onPet] and [onEgg] get the spot, in units where the width is 100, so sparks can come from there.
+ */
 @Composable
 fun LivingValley(
     wins: Int,
@@ -323,24 +333,35 @@ fun LivingValley(
     mossHop: State<Float>? = null,
     onMoss: () -> Unit = {},
     onBoss: () -> Unit = {},
+    family: Family? = null,
+    onPet: (Int, Offset) -> Unit = { _, _ -> },
+    onEgg: (Offset) -> Unit = {},
 ) {
+    val herd = remember { Herd() }
+    val folks by rememberUpdatedState(family)
+    val tapPet by rememberUpdatedState(onPet)
+    val tapEgg by rememberUpdatedState(onEgg)
     val tapMoss by rememberUpdatedState(onMoss)
     val tapBoss by rememberUpdatedState(onBoss)
     BoxWithConstraints(modifier.fillMaxWidth().aspectRatio(4f / 3f).clipToBounds()) {
         val w = maxWidth
-        ValleyScene(
+        Scene(
             wins, hour, clock,
-            Modifier.pointerInput(boss) {
+            Modifier.pointerInput(boss, hour) {
                 detectTapGestures { at ->
                     val x = at.x / size.width * 400f
                     val y = at.y / size.height * 300f
+                    val who = folks?.let { herd.at(it, x, y, clock.value, asleepAt(hour)) } ?: -1
+                    if (who >= 0) herd.poke(who, clock.value)
                     when {
+                        who == EGG -> tapEgg(herd.head(who) / 4f)
+                        who >= 0 -> tapPet(who, herd.head(who) / 4f)
                         x < 140f && y > 140f -> tapMoss()
                         boss != null && x in 220f..370f && y in 110f..250f -> tapBoss()
                     }
                 }
             },
-            boss, fx,
+            boss, fx, null, family, herd,
         )
         Moss(
             mood, w * 0.3f,

@@ -3,12 +3,15 @@ package com.screenless.app.ui
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutLinearInEasing
+import androidx.compose.animation.core.VectorConverter
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -29,9 +32,11 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
@@ -42,6 +47,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -50,6 +56,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -71,8 +78,7 @@ fun PackOpening(result: PackResult, onDone: () -> Unit) {
     Box(
         Modifier
             .fillMaxSize()
-            .background(Color.White)
-            .background(Brush.radialGradient(listOf(tierTint(result.tier), Color.White), radius = 1400f))
+            .background(Brush.verticalGradient(listOf(STAGE_TOP, lerp(STAGE_LOW, tierDark(result.tier), 0.45f))))
             .pointerInput(Unit) { detectTapGestures { } },
         contentAlignment = Alignment.TopCenter,
     ) {
@@ -86,6 +92,9 @@ fun PackOpening(result: PackResult, onDone: () -> Unit) {
         }
     }
 }
+
+/** Quiet words on the dark stage. */
+private val SOFT = Color(0xFFB9C2E8)
 
 /** How far down the pack the tear runs, as a share of its height. */
 private const val TEAR_Y = 0.235f
@@ -120,13 +129,15 @@ private fun TearStage(tier: Int, fx: Fx, onOpen: () -> Unit) {
         }
     }
 
+    // The room fills with light as the pack opens.
+    Rays(color, clock) { 0.35f + torn.value * 0.75f + off.value * 0.3f }
     Column(
         Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        T("${Rules.TIER_NAMES[tier]} pack", 32, tierDark(tier), FontWeight.Black, align = TextAlign.Center)
-        T("Drag across the top to tear it", 15, C.sub, FontWeight.Bold, align = TextAlign.Center)
+        T("${Rules.TIER_NAMES[tier]} pack", 32, Color.White, FontWeight.Black, align = TextAlign.Center)
+        T("Drag across the top to tear it", 15, SOFT, FontWeight.Bold, align = TextAlign.Center)
         Spacer(Modifier.height(30.dp))
         Box(
             Modifier
@@ -205,7 +216,7 @@ private fun TearStage(tier: Int, fx: Fx, onOpen: () -> Unit) {
             }
         }
         Spacer(Modifier.height(30.dp))
-        T("Just open it", 14, C.faint, FontWeight.Bold, modifier = Modifier.clickable { open() }.padding(12.dp))
+        T("Just open it", 14, SOFT, FontWeight.Bold, modifier = Modifier.clickable { open() }.padding(12.dp))
     }
 }
 
@@ -222,16 +233,22 @@ private fun FlipCard(
     onTap: () -> Unit,
 ) {
     val def = Cards.byId.getValue(cardId)
-    val tilt = rememberTilt()
+    val lean = rememberTilt()
     val clock = rememberClock()
+    val scope = rememberCoroutineScope()
+    val push = remember { Animatable(Offset.Zero, Offset.VectorConverter) }
+    val tilt = remember { derivedStateOf { Offset((lean.value.x + push.value.x).coerceIn(-1f, 1f), (lean.value.y + push.value.y).coerceIn(-1f, 1f)) } }
+    val shine = remember { Animatable(0f) }
+    val face = turn.value > 90f
+    LaunchedEffect(face) { if (face) shine.animateTo(1f, tween(900, delayMillis = 160)) }
     Box(
         // The shape is set here and not only on the card inside, so it can shrink on a short screen.
         Modifier
             .widthIn(max = 270.dp)
             .aspectRatio(0.72f)
             .graphicsLayer {
-                rotationY = turn.value
-                rotationX = -(tilt.value.y - 0.5f) * 9f
+                rotationY = turn.value + push.value.x * 26f
+                rotationX = -(lean.value.y - 0.5f) * 9f - push.value.y * 22f
                 cameraDistance = 14f * density
                 val s = 1f + lift.value * 0.09f
                 scaleX = s; scaleY = s
@@ -241,6 +258,17 @@ private fun FlipCard(
                     rotationZ = sin(clock.value * 61f) * 0.9f
                 }
             }
+            // A finger can turn it around in the light.
+            .pointerInput(Unit) {
+                detectDragGestures(
+                    onDragEnd = { scope.launch { push.animateTo(Offset.Zero, spring(dampingRatio = 0.4f, stiffness = 260f)) } },
+                    onDragCancel = { scope.launch { push.animateTo(Offset.Zero, spring(dampingRatio = 0.4f, stiffness = 260f)) } },
+                ) { change, by ->
+                    change.consume()
+                    val p = push.value + Offset(by.x / size.width, by.y / size.height) * 1.6f
+                    scope.launch { push.snapTo(Offset(p.x.coerceIn(-1f, 1f), p.y.coerceIn(-1f, 1f))) }
+                }
+            }
             .clickable(indication = null, interactionSource = remember { MutableInteractionSource() }) { onTap() },
     ) {
         if (turn.value <= 90f) {
@@ -248,10 +276,20 @@ private fun FlipCard(
         } else {
             Box(Modifier.graphicsLayer { rotationY = 180f }) {
                 CardFace(def, Modifier.fillMaxWidth(), finish = finish, serial = serial, tilt = tilt, isNew = isNew)
+                Canvas(Modifier.matchParentSize().clip(RoundedCornerShape(23.dp))) {
+                    val p = shine.value
+                    if (p > 0f && p < 1f) {
+                        val x = size.width * (-0.6f + p * 2.4f)
+                        drawRect(Brush.linearGradient(listOf(Color.Transparent, Color.White.copy(alpha = 0.55f), Color.Transparent), Offset(x, 0f), Offset(x + size.width * 0.4f, size.height * 0.28f)))
+                    }
+                }
             }
         }
     }
 }
+
+/** How bright the room gets for each rarity. */
+private val LIGHT = floatArrayOf(0.4f, 0.75f, 1f, 1.35f)
 
 @Composable
 private fun RevealStage(result: PackResult, fx: Fx, onFinish: () -> Unit) {
@@ -270,7 +308,11 @@ private fun RevealStage(result: PackResult, fx: Fx, onFinish: () -> Unit) {
     val turn = remember(idx) { Animatable(0f) }
     val lift = remember(idx) { Animatable(0f) }
     val rise = remember(idx) { Animatable(1f) }
-    val dim by animateColorAsState(if (trembling) Color(0xE60B0D22) else Color.Transparent, tween(500), label = "dim")
+    val dim by animateColorAsState(if (trembling) Color(0xA805060F) else Color.Transparent, tween(500), label = "dim")
+    val clock = rememberClock()
+    // The light only says how rare a card is once it is face up, or while the build for a truly rare one runs.
+    val light by animateColorAsState(if (flipped || trembling) tint else Color(0xFF8C97D8), tween(if (flipped) 120 else 500), label = "light")
+    val power by animateFloatAsState(if (flipped) LIGHT[r.ordinal] else if (trembling) 0.3f + charge * 0.8f else 0.22f, tween(if (flipped) 160 else 400), label = "power")
 
     LaunchedEffect(idx) {
         Feel.play("swish", rate = 0.95f + idx * 0.06f, volume = 0.6f)
@@ -283,7 +325,10 @@ private fun RevealStage(result: PackResult, fx: Fx, onFinish: () -> Unit) {
         val y = fx.height * 0.45f
         val colors = listOf(tint, Color.White, C.gold)
         when (r) {
-            Rarity.COMMON -> fx.burst(6, 50f, y, listOf(tint, Color.White), Bit.DOT, speed = 60f, size = 1f)
+            Rarity.COMMON -> {
+                fx.ring(50f, y, 40f, tint)
+                fx.burst(16, 50f, y, listOf(tint, Color.White), Bit.DOT, speed = 80f, size = 1.2f)
+            }
             Rarity.RARE -> {
                 fx.ring(50f, y, 46f, tint)
                 fx.burst(24, 50f, y, colors, Bit.SPARK, speed = 100f)
@@ -346,7 +391,9 @@ private fun RevealStage(result: PackResult, fx: Fx, onFinish: () -> Unit) {
         }
     }
 
-    Box(Modifier.fillMaxSize().background(dim)) {
+    Box(Modifier.fillMaxSize()) {
+        Rays(light, clock, y = 0.45f) { power }
+        Box(Modifier.fillMaxSize().background(dim))
         Column(
             Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(20.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -354,7 +401,7 @@ private fun RevealStage(result: PackResult, fx: Fx, onFinish: () -> Unit) {
         ) {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 for (i in result.pulls.indices) {
-                    Box(Modifier.size(if (i == idx) 22.dp else 8.dp, 8.dp).background(if (i <= idx) C.green else C.line, CircleShape))
+                    Box(Modifier.size(if (i == idx) 22.dp else 8.dp, 8.dp).background(if (i <= idx) C.green else Color.White.copy(alpha = 0.25f), CircleShape))
                 }
             }
             Spacer(Modifier.height(16.dp))
@@ -370,14 +417,14 @@ private fun RevealStage(result: PackResult, fx: Fx, onFinish: () -> Unit) {
             Spacer(Modifier.height(18.dp))
             Column(Modifier.heightIn(min = 132.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 if (flipped) {
-                    if (pull.isNew) Pill("NEW CARD", C.green, modifier = Modifier.appear()) else Pill("Duplicate  +${pull.shards} ${if (pull.shards == 1) "shard" else "shards"}", C.bgSoft, C.sub, Modifier.appear())
+                    if (pull.isNew) Pill("NEW CARD", C.green, modifier = Modifier.appear()) else Pill("Duplicate  +${pull.shards} ${if (pull.shards == 1) "shard" else "shards"}", Color.White.copy(alpha = 0.16f), Color.White, Modifier.appear())
                     Spacer(Modifier.height(6.dp))
-                    T(def.name, 22, C.ink, FontWeight.Black, align = TextAlign.Center)
-                    T(def.flavor, 13, C.sub, align = TextAlign.Center, modifier = Modifier.padding(horizontal = 12.dp))
+                    T(def.name, 24, Color.White, FontWeight.Black, align = TextAlign.Center)
+                    T(def.flavor, 13, SOFT, align = TextAlign.Center, modifier = Modifier.padding(horizontal = 12.dp))
                     Spacer(Modifier.height(10.dp))
-                    T(if (idx < result.pulls.lastIndex) "Tap for the next card" else "Tap to see them all", 13, C.faint, FontWeight.Bold)
+                    T(if (idx < result.pulls.lastIndex) "Tap for the next card" else "Tap to see them all", 13, SOFT, FontWeight.Bold)
                 } else if (!busy) {
-                    T("Tap to flip", 16, C.sub, FontWeight.Bold)
+                    T("Tap to flip", 18, Color.White, FontWeight.Black)
                 }
             }
         }
@@ -397,6 +444,7 @@ private fun SummaryStage(result: PackResult, fx: Fx, onDone: () -> Unit) {
         }
         if (best >= Rarity.RARE.ordinal) {
             fx.burst(40, 50f, fx.height * 0.3f, listOf(C.green, C.gold, C.blue, C.purple), Bit.PAPER, speed = 110f, size = 1.7f, life = 1.6f, up = 40f)
+            fx.rain(30 + best * 25, listOf(C.green, C.gold, C.blue, C.purple, Color.White))
         }
     }
     Column(
@@ -404,8 +452,8 @@ private fun SummaryStage(result: PackResult, fx: Fx, onDone: () -> Unit) {
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Spacer(Modifier.height(12.dp))
-        T("Pack opened", 30, C.ink, FontWeight.Black)
-        T("$newCount new" + if (shards > 0) "  ·  +$shards shards" else "", 15, C.sub, FontWeight.Bold)
+        T("Pack opened", 30, Color.White, FontWeight.Black)
+        T("$newCount new" + if (shards > 0) "  ·  +$shards shards" else "", 15, SOFT, FontWeight.Bold)
         Spacer(Modifier.height(14.dp))
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
             result.pulls.withIndex().chunked(3).forEach { row ->
@@ -414,7 +462,7 @@ private fun SummaryStage(result: PackResult, fx: Fx, onDone: () -> Unit) {
                         Column(Modifier.weight(1f).appear(i, 80L).padding(4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                             CardFace(Cards.byId.getValue(pull.cardId), Modifier.fillMaxWidth(), finish = pull.finish, serial = pull.serial, isNew = pull.isNew)
                             Spacer(Modifier.height(4.dp))
-                            if (!pull.isNew) T("+${pull.shards} ${if (pull.shards == 1) "shard" else "shards"}", 11, C.sub, FontWeight.Bold)
+                            if (!pull.isNew) T("+${pull.shards} ${if (pull.shards == 1) "shard" else "shards"}", 11, SOFT, FontWeight.Bold)
                         }
                     }
                     repeat(3 - row.size) { Spacer(Modifier.weight(1f).padding(4.dp)) }

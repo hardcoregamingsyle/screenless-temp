@@ -121,11 +121,17 @@ object Actions {
         val call: Int,
         /** That call was cut short by bedtime and still counted. */
         val callAtBedtime: Boolean = false,
+        /** The egg that hatched, and a pet that grew up. */
+        val hatched: Nest.Hatched? = null,
+        val grew: Nest.Grew? = null,
     )
 
-    /** Opens finds and lands waiting hits in one go. Returns null if there is nothing worth showing yet. */
+    /** Whether there is anything worth showing yet. */
+    fun waiting(s: GameState): Boolean = s.adv.pending.isNotEmpty() || s.raid.queued >= Raid.MIN_SHOW || Nest.ready(s.nest)
+
+    /** Opens finds, lands waiting hits and hatches the egg in one go. Returns null if there is nothing worth showing yet. */
     fun comeHome(s: GameState, now: Long = System.currentTimeMillis()): Pair<GameState, Homecoming>? {
-        if (s.adv.pending.isEmpty() && s.raid.queued < Raid.MIN_SHOW) return null
+        if (!waiting(s)) return null
         val trips = s.adv.pending.filter { it.minutes > 0 }
         val opened = collectFinds(s, now)
         var next = opened?.first ?: s
@@ -149,9 +155,11 @@ object Actions {
             )
         }
         val called = trips.filter { it.made }.maxByOrNull { it.call }
+        val (settled, hatched, grew) = Nest.settle(next, now)
+        next = settled
         return next to Homecoming(
             opened?.second ?: emptyList(), fight?.second, trips.sumOf { it.minutes },
-            called?.call ?: 0, called != null && called.minutes < called.call,
+            called?.call ?: 0, called != null && called.minutes < called.call, hatched, grew,
         )
     }
 
@@ -354,5 +362,9 @@ object Actions {
     fun labAddShards(s: GameState, amount: Int): GameState = s.copy(col = s.col.copy(shards = s.col.shards + amount))
 
     fun labAddFind(s: GameState, now: Long = System.currentTimeMillis()): GameState =
-        s.copy(adv = s.adv.copy(pending = s.adv.pending + Find(at = now, minutes = 75, call = 60, made = true)), raid = s.raid.copy(queued = s.raid.queued + Raid.damage(75)))
+        s.copy(
+            adv = s.adv.copy(pending = s.adv.pending + Find(at = now, minutes = 75, call = 60, made = true), lockedTotalMin = s.adv.lockedTotalMin + 75),
+            raid = s.raid.copy(queued = s.raid.queued + Raid.damage(75)),
+            nest = s.nest.copy(warm = s.nest.warm + 75),
+        )
 }

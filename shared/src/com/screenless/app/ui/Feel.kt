@@ -77,3 +77,12 @@ suspend fun pause(ms: Int) {
     val start = withFrameNanos { it }
     while (withFrameNanos { it } - start < ms * 1_000_000L) Unit
 }
+
+/** The sound and touch that belong to each rarity. */
+fun rarityFeel(ordinal: Int) {
+    val names = listOf("common", "rare", "epic", "mythic")
+    val kinds = listOf(Buzz.COMMON, Buzz.RARE, Buzz.EPIC, Buzz.MYTHIC)
+    val i = ordinal.coerceIn(0, 3)
+    Feel.play(names[i])
+    Feel.buzz(kinds[i])
+}

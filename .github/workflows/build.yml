@@ -31,10 +31,12 @@ jobs:
           gradle-version: 8.9
 
       - name: Unit tests
-        run: gradle --no-daemon --stacktrace :app:testDebugUnitTest
+        shell: bash
+        run: gradle --no-daemon --stacktrace :app:testDebugUnitTest 2>&1 | bash scripts/loud.sh
 
       - name: Build debug APK
-        run: gradle --no-daemon --stacktrace :app:assembleDebug
+        shell: bash
+        run: gradle --no-daemon --stacktrace :app:assembleDebug 2>&1 | bash scripts/loud.sh
         env:
           # Optional repository variable. Google sign-in stays switched off when it is empty.
           GOOGLE_WEB_CLIENT_ID: ${{ vars.GOOGLE_WEB_CLIENT_ID }}
@@ -69,9 +71,11 @@ jobs:
       - name: Graphics libraries
         run: sudo apt-get update -q && sudo apt-get install -y -q libgl1 libegl1 libfontconfig1 fonts-roboto
       - name: Laptop tests
-        run: gradle --no-daemon --stacktrace --configure-on-demand :desktop:test
+        shell: bash
+        run: gradle --no-daemon --stacktrace --configure-on-demand :desktop:test 2>&1 | bash scripts/loud.sh
       - name: Draw the scenes
-        run: gradle --no-daemon --stacktrace --configure-on-demand :desktop:previews
+        shell: bash
+        run: gradle --no-daemon --stacktrace --configure-on-demand :desktop:previews 2>&1 | bash scripts/loud.sh
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -98,7 +102,8 @@ jobs:
         with:
           gradle-version: 8.9
       - name: Test and build the app
-        run: gradle --no-daemon --stacktrace --configure-on-demand :desktop:test :desktop:createDistributable
+        shell: bash
+        run: gradle --no-daemon --stacktrace --configure-on-demand :desktop:test :desktop:createDistributable 2>&1 | bash scripts/loud.sh
       - name: Pack it
         shell: bash
         run: |

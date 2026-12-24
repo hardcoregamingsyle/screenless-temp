@@ -46,10 +46,6 @@ import com.screenless.app.data.CardDef
 import com.screenless.app.data.Power
 import com.screenless.app.data.Rarity
 
-fun Rarity.tint(): Color = Color(color)
-fun Power.main(): Color = Color(c1)
-fun Power.deep(): Color = Color(c2)
-
 private fun frameBrush(r: Rarity): Brush = when (r) {
     Rarity.COMMON -> Brush.linearGradient(listOf(Color(0xFFD3DBE3), Color(0xFF9DAAB8)))
     Rarity.RARE -> Brush.linearGradient(listOf(Color(0xFF8CCBFF), Color(0xFF2F7FE0)))

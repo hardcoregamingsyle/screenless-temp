@@ -61,14 +61,14 @@ fun rememberClock(): State<Float> {
     return t
 }
 
-enum class Bit { DOT, LEAF, STAR, PAPER, SPARK }
+enum class Bit { DOT, LEAF, STAR, PAPER, SPARK, HEART }
 
 /**
  * Everything that flies: sparks, shockwaves, thrown leaves and damage numbers, plus the shake and the tiny
  * freeze on a big hit. All positions are in units where the full width is 100, so it looks the same on any screen.
  */
 class Fx(seed: Int = 7) {
-    private val cap = 260
+    private val cap = 340
     private val x = FloatArray(cap)
     private val y = FloatArray(cap)
     private val vx = FloatArray(cap)
@@ -130,6 +130,37 @@ class Fx(seed: Int = 7) {
         }
     }
 
+    /** Bits rush inward from [from] units away and arrive together: something is charging up. */
+    fun gather(count: Int, atX: Float, atY: Float, from: Float, colors: List<Color>, kind: Bit = Bit.DOT, seconds: Float = 0.5f, size: Float = 1.2f) {
+        val reach = (1f - exp(-DRAG * seconds)) / DRAG
+        repeat(if (Feel.calm) count / 3 else count) {
+            if (n >= cap) return
+            val a = rnd.nextFloat() * 2f * PI.toFloat()
+            val r = from * (0.6f + rnd.nextFloat() * 0.4f)
+            val i = n++
+            x[i] = atX + cos(a) * r; y[i] = atY + sin(a) * r
+            vx[i] = -cos(a) * r / reach; vy[i] = -sin(a) * r / reach
+            age[i] = 0f; life[i] = seconds
+            sz[i] = size * (0.6f + rnd.nextFloat() * 0.8f)
+            rot[i] = rnd.nextFloat() * 360f; spin[i] = 360f
+            grav[i] = 0f; col[i] = colors[rnd.nextInt(colors.size)]; bit[i] = kind
+        }
+    }
+
+    /** Confetti drifting down from above the top edge. */
+    fun rain(count: Int, colors: List<Color>, kind: Bit = Bit.PAPER, size: Float = 1.7f) {
+        repeat(if (Feel.calm) count / 4 else count) {
+            if (n >= cap) return
+            val i = n++
+            x[i] = rnd.nextFloat() * 100f; y[i] = -4f - rnd.nextFloat() * 90f
+            vx[i] = (rnd.nextFloat() - 0.5f) * 22f; vy[i] = 30f
+            age[i] = 0f; life[i] = 3.2f + rnd.nextFloat() * 1.8f
+            sz[i] = size * (0.6f + rnd.nextFloat() * 0.8f)
+            rot[i] = rnd.nextFloat() * 360f; spin[i] = (rnd.nextFloat() - 0.5f) * 500f
+            grav[i] = 60f + rnd.nextFloat() * 30f; col[i] = colors[rnd.nextInt(colors.size)]; bit[i] = kind
+        }
+    }
+
     fun ring(atX: Float, atY: Float, r: Float, c: Color, life: Float = 0.45f) { rings.add(Ring(atX, atY, r, c, life)) }
 
     fun word(text: String, atX: Float, atY: Float, size: Float, c: Color) {
@@ -168,7 +199,7 @@ class Fx(seed: Int = 7) {
             sy.floatValue = (rnd.nextFloat() * 2f - 1f) * shakeAmp
         }
         if (!live) return
-        val drag = exp(-dt * 1.7f)
+        val drag = exp(-dt * DRAG)
         var i = 0
         while (i < n) {
             age[i] += dt
@@ -243,6 +274,8 @@ class Fx(seed: Int = 7) {
                 drawRoundRect(c, Offset(cx - r * 1.6f, cy - r * 0.22f), Size(r * 3.2f, r * 0.44f), CornerRadius(r * 0.22f))
             }
             Bit.LEAF -> translate(cx, cy) { rotate(deg, Offset.Zero) { scale(r, Offset.Zero) { drawPath(LEAF, c) } } }
+            // Hearts stay the right way up.
+            Bit.HEART -> translate(cx, cy) { rotate(sin(deg * 0.03f) * 16f, Offset.Zero) { scale(r, Offset.Zero) { drawPath(HEART, c) } } }
             Bit.STAR -> translate(cx, cy) { rotate(deg, Offset.Zero) { scale(r, Offset.Zero) { drawPath(STAR, c) } } }
         }
     }
@@ -256,8 +289,12 @@ class Fx(seed: Int = 7) {
     @Suppress("DEPRECATION")
     private companion object {
         const val WORD_LIFE = 0.85f
+        const val DRAG = 1.7f
         val LEAF = Path().apply {
             moveTo(-1.1f, 0.5f); quadraticBezierTo(-0.6f, -0.9f, 1.1f, -0.7f); quadraticBezierTo(0.9f, 0.9f, -1.1f, 0.5f); close()
+        }
+        val HEART = Path().apply {
+            moveTo(0f, 1.15f); cubicTo(-2.1f, -0.2f, -1.1f, -1.5f, 0f, -0.55f); cubicTo(1.1f, -1.5f, 2.1f, -0.2f, 0f, 1.15f); close()
         }
         val STAR = Path().apply {
             for (i in 0 until 10) {

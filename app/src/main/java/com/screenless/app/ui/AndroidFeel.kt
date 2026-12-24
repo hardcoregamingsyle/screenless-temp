@@ -163,7 +163,8 @@ class AndroidFeel private constructor(ctx: Context) : FeelDriver {
             "upgrade" to R.raw.upgrade, "burst" to R.raw.burst, "rip" to R.raw.rip, "flip" to R.raw.flip, "common" to R.raw.common,
             "rare" to R.raw.rare, "epic" to R.raw.epic, "mythic" to R.raw.mythic, "suspense" to R.raw.suspense, "gem" to R.raw.gem,
             "win" to R.raw.win, "flame" to R.raw.flame, "grow" to R.raw.grow, "slip" to R.raw.slip, "dream" to R.raw.dream,
-            "code" to R.raw.code,
+            "code" to R.raw.code, "chirp" to R.raw.chirp, "hatch" to R.raw.hatch, "evolve" to R.raw.evolve,
+            "perfect" to R.raw.perfect, "whoosh" to R.raw.whoosh,
         )
 
         @Volatile private var one: AndroidFeel? = null
@@ -186,13 +187,4 @@ class AndroidFeel private constructor(ctx: Context) : FeelDriver {
             Feel.calm = s.meta.calmOn || !ValueAnimator.areAnimatorsEnabled()
         }
     }
-}
-
-/** The sound and touch that belong to each rarity. */
-fun rarityFeel(ordinal: Int) {
-    val names = listOf("common", "rare", "epic", "mythic")
-    val kinds = listOf(Buzz.COMMON, Buzz.RARE, Buzz.EPIC, Buzz.MYTHIC)
-    val i = ordinal.coerceIn(0, 3)
-    Feel.play(names[i])
-    Feel.buzz(kinds[i])
 }
