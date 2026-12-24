@@ -51,7 +51,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
 /** Springy press feedback with a light tap you can feel. Used by every tappable thing. */
@@ -78,7 +77,7 @@ fun Modifier.bouncy(
 fun Modifier.appear(index: Int = 0, step: Long = 55L): Modifier = composed {
     val a = remember { Animatable(0f) }
     LaunchedEffect(Unit) {
-        delay(index * step)
+        pause((index * step).toInt())
         a.animateTo(1f, spring(dampingRatio = 0.72f, stiffness = 260f))
     }
     this.graphicsLayer {

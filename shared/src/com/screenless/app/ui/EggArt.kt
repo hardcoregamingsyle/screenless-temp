@@ -130,16 +130,18 @@ internal fun DrawScope.pet(id: String, stage: Int, px: Float, t: Float, squash: 
     }
     val breathe = sin(t * 2.5f) * 0.014f
     scale(k * (1f + squash * 0.2f - breathe * 0.6f), k * (1f - squash * 0.22f + breathe), foot) {
-        val white = if (ghost > 0f) ColorFilter.tint(Color.White.copy(alpha = ghost.coerceIn(0f, 1f)), BlendMode.SrcAtop) else null
+        // A tint too faint to see is no tint at all to the graphics library, and it crashes on being handed one.
+        val pale = ghost.coerceIn(0f, 1f).let { if (it < 0.01f) 0f else it }
+        val white = if (pale > 0f) ColorFilter.tint(Color.White.copy(alpha = pale), BlendMode.SrcAtop) else null
         stamp("c.$id", Art.creature(id), CREATURE_COLORS, px * k, 1f, white)
         if (stage == 0) {
             val p = card.power
             clipPath(CUP) {
                 drawRect(Brush.verticalGradient(listOf(p.main().lighten(0.7f), p.main().lighten(0.2f)), 136f, 200f), Offset(36f, 130f), Size(128f, 72f))
                 for (s in CUP_SPOTS) drawCircle(p.deep().copy(alpha = 0.32f), s[2], Offset(s[0], s[1]))
-                if (ghost > 0f) drawRect(Color.White.copy(alpha = ghost.coerceIn(0f, 1f)), Offset(36f, 130f), Size(128f, 72f))
+                if (pale > 0f) drawRect(Color.White.copy(alpha = pale), Offset(36f, 130f), Size(128f, 72f))
             }
-            drawPath(CUP, p.deep().darken(0.1f).copy(alpha = 1f - ghost.coerceIn(0f, 1f) * 0.8f), style = Stroke(4f, join = StrokeJoin.Round))
+            drawPath(CUP, p.deep().darken(0.1f).copy(alpha = 1f - pale * 0.8f), style = Stroke(4f, join = StrokeJoin.Round))
         }
     }
 }

@@ -1,6 +1,7 @@
 package com.screenless.desktop
 
 import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -191,7 +192,12 @@ class TouchTest {
     fun everyPetCanBeDrawnAtEveryStage() {
         val scene = ImageComposeScene(400, 400, Density(1f)) {
             val clock = rememberClock()
-            Column { for (c in Cards.all) for (stage in 0..2) PetArt(c.id, stage, 40.dp, clock) }
+            // On top of each other, because a column would run out of room and leave most of them out.
+            Box {
+                for (c in Cards.all) for (stage in 0..2) PetArt(c.id, stage, 40.dp, clock)
+                // Every strength of the white glow, down to one too faint to see.
+                for (ghost in listOf(1f, 0.5f, 0.011f, 0.009f, 0.001f, 0.00001f, 0f, -0.1f)) PetArt("vol1", 0, 40.dp, clock, ghost = { ghost })
+            }
         }
         try {
             scene.render(0)
