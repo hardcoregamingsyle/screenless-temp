@@ -74,6 +74,8 @@ jobs:
         shell: bash
         run: gradle --no-daemon --stacktrace --configure-on-demand :desktop:test 2>&1 | bash scripts/loud.sh
       - name: Draw the scenes
+        # Pictures are most useful when something is wrong.
+        if: ${{ !cancelled() }}
         shell: bash
         run: gradle --no-daemon --stacktrace --configure-on-demand :desktop:previews 2>&1 | bash scripts/loud.sh
       - uses: actions/upload-artifact@v4

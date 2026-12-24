@@ -108,14 +108,15 @@ fun HatchScreen(hatched: Nest.Hatched, inset: Modifier = Modifier, onDone: () ->
     val jump = remember { Animatable(0f) }
 
     LaunchedEffect(Unit) {
-        val y = fx.height * (GROUND - 0.12f)
+        // Asked every time: the height is not known until the first frame is drawn.
+        fun y() = fx.height * (GROUND - 0.12f)
         for (c in 1..3) {
             beat(if (c == 1) 2600 else 1500, taps)
             crack = c
             Feel.play("crack", rate = 0.85f + c * 0.16f)
             Feel.buzz(if (c == 3) Buzz.HEAVY else Buzz.HIT, 0.5f + c * 0.16f)
             fx.shake(0.8f + c * 0.7f)
-            fx.burst(8 + c * 7, 50f, y, listOf(main.lighten(0.5f), Color.White, card.power.deep()), Bit.PAPER, speed = 60f + c * 16f, size = 1.4f)
+            fx.burst(8 + c * 7, 50f, y(), listOf(main.lighten(0.5f), Color.White, card.power.deep()), Bit.PAPER, speed = 60f + c * 16f, size = 1.4f)
             launch(RealTime) { glow.animateTo(0.25f + c * 0.22f, tween(260)) }
             launch(RealTime) {
                 squash.snapTo(1f)
@@ -125,7 +126,7 @@ fun HatchScreen(hatched: Nest.Hatched, inset: Modifier = Modifier, onDone: () ->
         }
         // One held breath.
         Feel.play("charge", rate = 1.2f, volume = 0.8f)
-        fx.gather(46, 50f, y, 52f, listOf(main.lighten(0.6f), Color.White, C.gold), Bit.SPARK, 0.7f, 1.5f)
+        fx.gather(46, 50f, y(), 52f, listOf(main.lighten(0.6f), Color.White, C.gold), Bit.SPARK, 0.7f, 1.5f)
         launch(RealTime) { glow.animateTo(1.2f, tween(760)) }
         launch(RealTime) { shiver.animateTo(1f, tween(700)) }
         for (k in 0 until 4) {
@@ -138,14 +139,14 @@ fun HatchScreen(hatched: Nest.Hatched, inset: Modifier = Modifier, onDone: () ->
         fx.freeze(90)
         fx.flash(0.55f)
         fx.shake(4f)
-        fx.ring(50f, y, 58f, Color.White, 0.6f)
-        fx.ring(50f, y, 88f, main, 0.9f)
-        fx.burst(46, 50f, y, listOf(main.lighten(0.5f), main, card.power.deep()), Bit.PAPER, speed = 130f, size = 2.2f, life = 1.2f, up = 30f)
-        fx.burst(40, 50f, y, listOf(Color.White, C.gold), Bit.STAR, speed = 120f, size = 1.7f, life = 1f)
+        fx.ring(50f, y(), 58f, Color.White, 0.6f)
+        fx.ring(50f, y(), 88f, main, 0.9f)
+        fx.burst(46, 50f, y(), listOf(main.lighten(0.5f), main, card.power.deep()), Bit.PAPER, speed = 130f, size = 2.2f, life = 1.2f, up = 30f)
+        fx.burst(40, 50f, y(), listOf(Color.White, C.gold), Bit.STAR, speed = 120f, size = 1.7f, life = 1f)
         launch(RealTime) { split.animateTo(1f, tween(720, easing = LinearOutSlowInEasing)) }
         grow.animateTo(1f, spring(dampingRatio = 0.42f, stiffness = 170f, visibilityThreshold = 0.02f))
         rarityFeel(card.rarity.ordinal)
-        fx.burst(14 + card.rarity.ordinal * 22, 50f, y, listOf(tint, Color.White, C.gold), Bit.STAR, speed = 110f, size = 1.7f, life = 1.1f)
+        fx.burst(14 + card.rarity.ordinal * 22, 50f, y(), listOf(tint, Color.White, C.gold), Bit.STAR, speed = 110f, size = 1.7f, life = 1.1f)
         if (card.rarity.ordinal >= Rarity.RARE.ordinal) fx.rain(40 + card.rarity.ordinal * 25, listOf(tint, C.gold, main, Color.White))
         launch(RealTime) { glow.animateTo(0.8f, tween(900)) }
         ghost.animateTo(0f, tween(460))
@@ -154,7 +155,7 @@ fun HatchScreen(hatched: Nest.Hatched, inset: Modifier = Modifier, onDone: () ->
         var n = 0
         while (true) {
             taps.receive()
-            greet(hatched.id, fx, 50f, y - 8f, n++)
+            greet(hatched.id, fx, 50f, y() - 8f, n++)
             launch(RealTime) { hop(jump) }
         }
     }
@@ -248,7 +249,8 @@ fun GrowScreen(grew: Nest.Grew, inset: Modifier = Modifier, onDone: () -> Unit) 
     val jump = remember { Animatable(0f) }
 
     LaunchedEffect(Unit) {
-        val y = fx.height * (GROUND - 0.14f)
+        // Asked every time: the height is not known until the first frame is drawn.
+        fun y() = fx.height * (GROUND - 0.14f)
         beat(1100, taps)
         Feel.play("evolve")
         launch(RealTime) { ghost.animateTo(1f, tween(480)) }
@@ -261,7 +263,7 @@ fun GrowScreen(grew: Nest.Grew, inset: Modifier = Modifier, onDone: () -> Unit) 
             spent += step
             stage = if (stage == grew.stage) grew.stage - 1 else grew.stage
             Feel.buzz(Buzz.HEART, 0.3f + 0.6f * (spent / 1900f).coerceAtMost(1f))
-            fx.gather(9, 50f, y, 46f, listOf(tint, Color.White), Bit.SPARK, 0.4f, 1.3f)
+            fx.gather(9, 50f, y(), 46f, listOf(tint, Color.White), Bit.SPARK, 0.4f, 1.3f)
             step = (step * 0.86f).coerceAtLeast(175f)
         }
         stage = grew.stage
@@ -270,9 +272,9 @@ fun GrowScreen(grew: Nest.Grew, inset: Modifier = Modifier, onDone: () -> Unit) 
         fx.freeze(90)
         fx.flash(0.55f)
         fx.shake(3.4f)
-        fx.ring(50f, y, 60f, Color.White, 0.6f)
-        fx.ring(50f, y, 92f, tint, 0.9f)
-        fx.burst(80, 50f, y, listOf(tint, C.gold, Color.White), Bit.STAR, speed = 145f, size = 2f, life = 1.3f)
+        fx.ring(50f, y(), 60f, Color.White, 0.6f)
+        fx.ring(50f, y(), 92f, tint, 0.9f)
+        fx.burst(80, 50f, y(), listOf(tint, C.gold, Color.White), Bit.STAR, speed = 145f, size = 2f, life = 1.3f)
         fx.rain(70, listOf(tint, C.gold, Color.White, card.power.deep().lighten(0.3f)))
         launch(RealTime) {
             pop.snapTo(1f)
@@ -285,7 +287,7 @@ fun GrowScreen(grew: Nest.Grew, inset: Modifier = Modifier, onDone: () -> Unit) 
         var n = 0
         while (true) {
             taps.receive()
-            greet(grew.id, fx, 50f, y - 8f, n++)
+            greet(grew.id, fx, 50f, y() - 8f, n++)
             launch(RealTime) { hop(jump) }
         }
     }

@@ -248,7 +248,7 @@ private fun Root(shot: String?) {
     }
 
     // The fight and whatever Moss brought home start as soon as you look, never behind a lock screen.
-    LaunchedEffect(s.adv.pending.size, s.raid.queued, Nest.ready(s.nest), pack == null, found == null, launching, looking, authOpen) {
+    LaunchedEffect(s.adv.pending.size, s.raid.queued, Actions.waiting(s), pack == null, found == null, launching, looking, authOpen) {
         if (s.meta.onboarded && looking && pack == null && found == null && !launching && !authOpen) {
             var res: Actions.Homecoming? = null
             Store.tryUpdate { cur ->

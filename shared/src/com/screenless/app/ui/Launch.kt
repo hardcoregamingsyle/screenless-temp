@@ -63,7 +63,7 @@ private fun ease(p: Float): Float = p.coerceIn(0f, 1f).let { it * it * (3f - 2f 
  * the ones from earlier today. Then it is dark and all that is left is one instruction. The payoff only comes
  * from pressing the power button, so there is nothing here to look at.
  *
- * [stars] is how many trips there have already been today.
+ * [stars] is how many trips there have already been today. With less motion he fades into his star instead.
  */
 @Composable
 fun LaunchScreen(hour: Float, line: String, sub: String, hat: String, onArmed: () -> Unit, onCancel: () -> Unit, stars: Int = 0) {
@@ -90,7 +90,7 @@ fun LaunchScreen(hour: Float, line: String, sub: String, hat: String, onArmed: (
         fx.ring(50f, fx.height * 0.76f, 60f, Color.White, 0.6f)
         fx.burst(50, 50f, fx.height * 0.78f, listOf(Color(0xFF7DE08A), Color(0xFFB9F27C), Color.White), Bit.LEAF, speed = 120f, size = 2.2f, up = 10f)
         launch(RealTime) { squat.animateTo(-0.7f, tween(110)) }
-        val up = launch(RealTime) { climb.animateTo(1f, tween(if (Feel.calm) 800 else 1650, easing = LinearEasing)) }
+        val up = launch(RealTime) { climb.animateTo(1f, tween(if (Feel.calm) 1000 else 1650, easing = LinearEasing)) }
         while (up.isActive && climb.value < 0.76f) {
             fx.burst(2, 50f, fx.height * 0.56f, listOf(Color(0xFF7DE08A), Color(0xFFB9F27C), C.gold), Bit.LEAF, speed = 24f, size = 1.5f, life = 0.7f, up = -60f, gravity = 150f)
             pause(45)
@@ -126,15 +126,16 @@ fun LaunchScreen(hour: Float, line: String, sub: String, hat: String, onArmed: (
                 val y = (s[1] + c * 0.25f) % 1f
                 drawCircle(Color.White.copy(alpha = a.coerceIn(0f, 1f)), s[2] * density * 0.8f, Offset(s[0] * w, y * h * 0.85f))
             }
-            if (c < 0.6f) {
+            val still = Feel.calm
+            if (c < 0.6f || (still && c < 1f)) {
                 // The ground drops away.
-                val drop = ease(c / 0.45f) * h * 1.1f
-                val dim = sky.dark * 0.55f
+                val drop = if (still) 0f else ease(c / 0.45f) * h * 1.1f
+                val dim = if (still) sky.dark * 0.55f + (1f - sky.dark * 0.55f) * c else sky.dark * 0.55f
                 drawOval(lerp(Color(0xFF8ED6A0), Color(0xFF1A2456), dim), Offset(-w * 0.5f, h * 0.68f + drop * 0.7f), Size(w * 1.5f, h * 0.6f))
                 drawOval(lerp(Color(0xFF6CC384), Color(0xFF1A2456), dim), Offset(w * 0.15f, h * 0.71f + drop * 0.85f), Size(w * 1.4f, h * 0.6f))
                 drawOval(lerp(Color(0xFF4FAE6B), Color(0xFF1A2456), dim), Offset(-w * 0.3f, h * 0.75f + drop), Size(w * 1.6f, h * 0.7f))
             }
-            if (c > 0f && c < 0.8f) {
+            if (!still && c > 0f && c < 0.8f) {
                 for (i in 0 until 9) {
                     val y = (-0.12f - i * 0.17f + ease(c / 0.85f) * 2.6f) * h
                     if (y < -0.15f * h || y > 1.15f * h) continue
@@ -146,7 +147,7 @@ fun LaunchScreen(hour: Float, line: String, sub: String, hat: String, onArmed: (
                     drawCircle(white, s * 0.32f, Offset(x + s * 0.35f, y - s * 0.12f))
                 }
             }
-            val rush = if (Feel.calm) 0f else sin((c / 0.92f).coerceIn(0f, 1f) * PI.toFloat())
+            val rush = if (still) 0f else sin((c / 0.92f).coerceIn(0f, 1f) * PI.toFloat())
             if (rush > 0.02f) for (s in STREAKS) {
                 val y = ((s[1] + t * 2.6f * s[2]) % 1.2f - 0.1f) * h
                 drawLine(Color.White.copy(alpha = 0.34f * rush), Offset(s[0] * w, y), Offset(s[0] * w, y + h * 0.13f * s[2] * rush), 2.2f * density, StrokeCap.Round)
@@ -178,6 +179,10 @@ fun LaunchScreen(hour: Float, line: String, sub: String, hat: String, onArmed: (
                         val rise = 1f - (1f - (c / 0.2f).coerceIn(0f, 1f)).let { it * it * it }
                         val away = ((c - 0.76f) / 0.24f).coerceIn(0f, 1f).let { it * it }
                         transformOrigin = TransformOrigin(0.5f, 0.9f)
+                        if (Feel.calm) {
+                            alpha = 1f - c
+                            return@graphicsLayer
+                        }
                         val s = 1f - away * 0.95f
                         scaleX = s * (1f + q * 0.14f)
                         scaleY = s * (1f - q * 0.2f)

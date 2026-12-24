@@ -53,6 +53,8 @@ data class Pet(
     val shown: Int = 0,
     /** Walking around in the valley, and not resting in the book. */
     val out: Boolean = true,
+    /** Goes up by one with every pet let out, so the one out longest is known. */
+    val turn: Int = 0,
 )
 
 /** What the laptop has handed over by code. */

@@ -11,8 +11,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.cos
-import kotlin.math.floor
 import kotlin.math.hypot
 import kotlin.math.sin
 
@@ -61,13 +61,13 @@ fun SpeedLines(at: Offset, clock: State<Float>, color: Color = Color.White, modi
         if (k <= 0.01f) return@Canvas
         val o = Offset(size.width * at.x, size.height * at.y)
         val far = hypot(size.width, size.height)
-        // The set changes a few times a second. That reads as speed without flickering.
-        val beat = if (Feel.calm) 0 else floor(clock.value * 11f).toInt()
+        // Each streak slides in and out where it is. New places every few frames would flicker.
+        val t = if (Feel.calm) 0f else clock.value
         streaks.reset()
         for (i in 0 until 30) {
-            val rnd = kotlin.math.abs(sin(i * 12.9898f + beat * 4.137f) * 437.58f) % 1f
+            val rnd = abs(sin(i * 12.9898f) * 437.58f) % 1f
             val a = (i + rnd * 0.8f) * 2f * PI.toFloat() / 30f
-            val near = size.minDimension * (0.42f + rnd * 0.3f)
+            val near = size.minDimension * (0.46f + rnd * 0.26f + 0.09f * sin(t * (5f + rnd * 4f) + i * 1.9f))
             val w = 0.006f + rnd * 0.014f
             streaks.moveTo(o.x + cos(a) * near, o.y + sin(a) * near)
             streaks.lineTo(o.x + cos(a - w) * far, o.y + sin(a - w) * far)

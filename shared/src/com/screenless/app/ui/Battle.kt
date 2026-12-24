@@ -176,6 +176,7 @@ fun BattleScreen(
             hurt = b.from.toFloat()
             act = Act.FIGHT
             skip = false
+            fx.clear()
             leave.snapTo(0f)
             enter.snapTo(0f)
             Feel.play("roar", rate = if (who.id == "feed") 0.7f else 1f, volume = 0.8f)
@@ -189,13 +190,19 @@ fun BattleScreen(
             // The last throw carries almost a third, so it is worth waiting for.
             fun upTo(h: Int) = (b.dealt * 0.7f * h / (n - 1)).toInt()
             // The first gap is long enough to notice that tapping does something.
+            var mine = false
             var gap = if (threw) 420f else 750f
             for (h in 1 until n) {
                 if (skip) break
-                if (beat(gap.toInt(), taps)) threw = true
+                val tapped = beat(gap.toInt(), taps)
                 if (skip) break
-                val quick = gap < 150f && !threw
-                gap = if (threw) 420f else if (h == 1) 290f else (gap * 0.88f).coerceAtLeast(110f)
+                if (tapped) {
+                    mine = true
+                    threw = true
+                }
+                val quick = gap < 150f && !mine
+                // Whoever throws sets the pace. If they stop, it carries on without them, only slower.
+                gap = if (tapped) 420f else if (mine) (gap * 0.8f).coerceAtLeast(180f) else if (h == 1) 290f else (gap * 0.88f).coerceAtLeast(110f)
                 val share = upTo(h) - upTo(h - 1)
                 val total = b.from + upTo(h)
                 val friend = if (battle.crew.isNotEmpty() && h % 4 == 0) (h / 4 - 1) % battle.crew.size else -1
@@ -342,7 +349,7 @@ fun BattleScreen(
         } else {
             // The picture leans in as the flurry heats up, and more for the last throw.
             Arena(Raid.restored(blow.wins), hour, clock, Modifier.graphicsLayer {
-                val z = 1f + heat.value * 0.05f + focus.value * 0.12f
+                val z = if (Feel.calm) 1f else 1f + heat.value * 0.05f + focus.value * 0.12f
                 transformOrigin = TransformOrigin(0.56f, BOSS_Y)
                 scaleX = z
                 scaleY = z
@@ -370,12 +377,18 @@ fun BattleScreen(
                         val e = enter.value
                         val l = leave.value
                         val hit = fx.punch.floatValue
-                        translationX = (1f - e) * size.width * 1.2f + hit * size.width * 0.07f + l * (w * (GONE_X - 0.56f)).toPx()
-                        translationY = -l * (h * (BOSS_Y - GONE_Y)).toPx() - sin(l * PI.toFloat()) * size.height * 0.2f
-                        rotationZ = l * 1080f + hit * 7f
-                        scaleX = 1f - l * 0.96f
-                        scaleY = 1f - l * 0.96f
-                        alpha = if (l >= 1f) 0f else 1f
+                        translationX = (1f - e) * size.width * 1.2f
+                        if (Feel.calm) {
+                            // Less motion: it simply fades away.
+                            alpha = 1f - l
+                        } else {
+                            translationX += hit * size.width * 0.07f + l * (w * (GONE_X - 0.56f)).toPx()
+                            translationY = -l * (h * (BOSS_Y - GONE_Y)).toPx() - sin(l * PI.toFloat()) * size.height * 0.2f
+                            rotationZ = l * 1080f + hit * 7f
+                            scaleX = 1f - l * 0.96f
+                            scaleY = 1f - l * 0.96f
+                            alpha = if (l >= 1f) 0f else 1f
+                        }
                     },
                     fx, hurt = act == Act.LAST_WORDS,
                 )
@@ -411,7 +424,7 @@ fun BattleScreen(
                             val d = if (k == dasher) dash.value else 0f
                             translationX = d * (w * (0.56f - 0.545f - 0.17f * k)).toPx()
                             translationY = -abs(sin(clock.value * 7f + k * 1.1f)) * size.height * 0.16f * (1f - d) - d * (h * (0.70f - BOSS_Y) + w * 0.04f).toPx()
-                            rotationZ = d * 360f
+                            rotationZ = if (Feel.calm) 0f else d * 360f
                             scaleX = 1f + d * 0.35f
                             scaleY = 1f + d * 0.35f
                         })

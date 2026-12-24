@@ -124,6 +124,9 @@ All exact timings in any design are guesses to test. No study gives the right nu
 | Winning sounds can mislead | Duplicates get no fanfare |
 | Choosing a target gives a sense of control (theory for this use) | Saying how long you will lock first adds 25% damage. Missing costs nothing |
 | Early progress helps (inference from head start studies) | The first mission is 60 seconds and guarantees a Rare or better card |
+| Effort speeds up near a goal, and an unopened thing nags (theory for this use) | One egg is always partly warm, and says how many locked minutes are left. It never goes cold, so waiting costs nothing |
+| People value what they raised themselves (theory for this use) | Pets grow only on locked time. They are never hungry or sad, because guilt is a hook we chose not to use |
+| Doing beats watching, but skill games invite "one more go" | You throw the hits in a fight, for show only. A fight cannot be replayed: the next one needs another lock |
 | Broken streaks and lost work put people off | Bosses never heal, and nothing is lost by skipping a day |
 | A back-out button reduces openings | Moss can step in when a scroll app opens, with a big "never mind" button. This is optional |
 | Too many effects and no control can hurt | Sound, vibration, motion and the step-in can each be switched off |

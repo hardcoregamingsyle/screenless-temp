@@ -31,6 +31,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -71,19 +72,22 @@ object HomePart {
  */
 @Composable
 fun HomecomingScreen(s: GameState, h: Actions.Homecoming, hour: Float, onSendOut: () -> Unit, onStay: () -> Unit, onEnd: () -> Unit = {}, start: Int = HomePart.FIGHT) {
+    // Each part to play, and for hatching also which egg: more than one can be ready.
     val parts = remember {
-        listOfNotNull(
-            HomePart.FIGHT.takeIf { h.battle != null }, HomePart.HATCH.takeIf { h.hatched != null }, HomePart.GROW.takeIf { h.grew != null },
-            HomePart.CRATE.takeIf { h.loot.isNotEmpty() }, HomePart.BAG,
-        ).filter { it >= start }
+        buildList {
+            if (h.battle != null) add(HomePart.FIGHT to 0)
+            for (i in h.hatched.indices) add(HomePart.HATCH to i)
+            if (h.grew != null) add(HomePart.GROW to 0)
+            if (h.loot.isNotEmpty()) add(HomePart.CRATE to 0)
+            add(HomePart.BAG to 0)
+        }.filter { it.first >= start }
     }
     var at by remember { mutableIntStateOf(0) }
-    val stage = parts[at]
+    val (stage, egg) = parts[at]
     val next = { at = (at + 1).coerceAtMost(parts.lastIndex) }
     val bars = Modifier.statusBarsPadding().navigationBarsPadding()
     LaunchedEffect(stage) { if (stage == HomePart.BAG) onEnd() }
     val battle = h.battle
-    val hatched = h.hatched
     val grew = h.grew
     when {
         stage == HomePart.FIGHT && battle != null -> BattleScreen(
@@ -106,7 +110,7 @@ fun HomecomingScreen(s: GameState, h: Actions.Homecoming, hour: Float, onSendOut
             },
             onDone = next,
         )
-        stage == HomePart.HATCH && hatched != null -> HatchScreen(hatched, bars, next)
+        stage == HomePart.HATCH -> key(egg) { HatchScreen(h.hatched[egg], bars, next) }
         stage == HomePart.GROW && grew != null -> GrowScreen(grew, bars, next)
         stage == HomePart.CRATE -> CrateStage(h.loot, next)
         else -> BagStage(s, h, onSendOut, onStay)
@@ -226,7 +230,7 @@ private fun CrateStage(loot: List<Loot>, onOpen: () -> Unit) {
                 Modifier.fillMaxWidth().graphicsLayer {
                     // Something inside wants out: every so often it jumps by itself.
                     val q = (clock.value % 1.7f) / 0.42f
-                    val kick = if (q < 1f && lid.value == 0f && fall.value == 0f) sin(q * 3.1416f) else 0f
+                    val kick = if (!Feel.calm && q < 1f && lid.value == 0f && fall.value == 0f) sin(q * 3.1416f) else 0f
                     translationY = -fall.value * size.height * 2f + sin(clock.value * 2.2f) * 4f * density - kick * (12f + level * 5f) * density
                     rotationZ = wob.value * 9f + kick * sin(q * 19f) * 5f
                     scaleX = pop.value * (2f - pop.value).coerceIn(0.8f, 1.2f)

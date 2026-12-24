@@ -19,6 +19,8 @@ Kotlin + Compose. Android 9 (API 28) and up, phones and tablets, with a companio
 * **Packs:** 45 charge = Basic. Every +30 upgrades it: Rare (75), Epic (105), Mythic (135). Charge is capped at 135. Debt floors at -120.
 * **Hourly streak:** grows every full hour without a slip. Milestones pay gems. The streak sets an XP multiplier (up to x2).
 * **The raid:** every locked minute hits the current boss: 1 a minute, 1.5 after half an hour, 2 after an hour. Your three strongest cards add damage. Each of the 8 bosses is one real trick (random buzzes, autoplay, endless scroll...) and beating it brings a piece of the valley back in colour. Bosses never heal and nothing expires.
+* **The fight is yours to throw:** when you unlock, every tap throws a hit and the last one is about timing. That part is for show: the damage was settled by how long the phone was locked, and left alone the fight plays by itself.
+* **The egg:** there is always one in the valley, and only locked minutes warm it (10 for the first, then 30, 60, 90 and 120; a phone-free night adds 30). Its colour gives away the power. What is inside was settled when it was laid, so it can't be re-rolled, and the odds are printed. It hatches into a pet that lives in the valley, grows up after 3 more locked hours and turns golden after 15. Pets never get hungry, sad or cold, and give no advantage.
 * **Call it:** say how long you will be gone before you lock. Make it and hits land 25% harder. Miss it and nothing is lost. Only calls that fit in before 10 PM are offered, and one cut a few minutes short by bedtime still counts.
 * **First evening:** the first mission is 60 seconds and always wins a Rare or better card. The next three trips only need 5 minutes.
 * **Trips and crates:** an unbroken lock of 15, 30, 60 or 120 minutes takes Moss that far, and he drags home a wood, silver, gold or crystal crate. The crate depends on time alone. Inside are gems, shards, sometimes a card, and a page for the travel journal (16 places). Past 2 hours the reward keeps growing until 4, and bedtime (10 PM) ends the trip.
@@ -80,16 +82,16 @@ All art is vector, drawn in code, with no image files and no emoji. The sources 
 
 ```
 shared/     used by the phone and the laptop, nothing from Android in it
-  src/.../engine/  the rules: Rules, Engine, Raid, Adventures, Packs, League, Quests, Actions, Codes
+  src/.../engine/  the rules: Rules, Engine, Raid, Nest, Adventures, Packs, League, Quests, Actions, Codes
   src/.../data/    models and the card catalog
-  src/.../ui/      Moss, bosses, the valley, the fight, the send-off, particles, sound and touch
+  src/.../ui/      Moss, bosses, the valley, eggs and pets, the fight, the send-off, particles, sound and touch
   res/raw/         the sounds
 app/src/main/java/com/screenless/app/
   engine/   the app checker: AppKnowledge, Gatekeeper, DexReader
   data/     the JSON store
   track/    usage log reader, service, worker, alarms, notifications, automatic app scan
   auth/     email accounts, Google sign-in
-  ui/       the screens, card art, pack opening, homecoming, step-in
+  ui/       the screens, card art, pack opening, homecoming, the pet book, step-in
 app/src/test/  unit tests for the engine, raid, codes, packs, app checker and accounts
 desktop/   the laptop app
 design/    the art sources

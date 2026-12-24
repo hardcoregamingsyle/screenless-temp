@@ -121,13 +121,16 @@ object Actions {
         val call: Int,
         /** That call was cut short by bedtime and still counted. */
         val callAtBedtime: Boolean = false,
-        /** The egg that hatched, and a pet that grew up. */
-        val hatched: Nest.Hatched? = null,
+        /** The eggs that hatched, and a pet that grew up. */
+        val hatched: List<Nest.Hatched> = emptyList(),
         val grew: Nest.Grew? = null,
     )
 
-    /** Whether there is anything worth showing yet. */
-    fun waiting(s: GameState): Boolean = s.adv.pending.isNotEmpty() || s.raid.queued >= Raid.MIN_SHOW || Nest.ready(s.nest)
+    /**
+     * Whether there is anything worth showing yet. The egg warms while the phone is still locked, so it waits for
+     * the lock to be settled. Otherwise it would open first and the fight for the same lock would come as a second page.
+     */
+    fun waiting(s: GameState): Boolean = s.adv.pending.isNotEmpty() || s.raid.queued >= Raid.MIN_SHOW || (Nest.ready(s.nest) && s.adv.tripMin == 0.0)
 
     /** Opens finds, lands waiting hits and hatches the egg in one go. Returns null if there is nothing worth showing yet. */
     fun comeHome(s: GameState, now: Long = System.currentTimeMillis()): Pair<GameState, Homecoming>? {
@@ -155,7 +158,7 @@ object Actions {
             )
         }
         val called = trips.filter { it.made }.maxByOrNull { it.call }
-        val (settled, hatched, grew) = Nest.settle(next, now)
+        val (settled, hatched, grew) = if (next.adv.tripMin == 0.0) Nest.settle(next, now) else Triple(next, emptyList<Nest.Hatched>(), null)
         next = settled
         return next to Homecoming(
             opened?.second ?: emptyList(), fight?.second, trips.sumOf { it.minutes },

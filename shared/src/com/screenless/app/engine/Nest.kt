@@ -7,7 +7,6 @@ import com.screenless.app.data.Pet
 import com.screenless.app.data.Power
 import com.screenless.app.data.Rarity
 import kotlin.math.ceil
-import kotlin.math.max
 import kotlin.random.Random
 
 /**
@@ -23,9 +22,6 @@ object Nest {
 
     /** What a phone-free night adds. */
     const val NIGHT_WARM = 30.0
-
-    /** Warmth left over goes to the next egg, but it always needs at least this much more. */
-    private const val AT_LEAST = 5.0
 
     /** Common, Rare, Epic, Mythic, in percent. Shown to the player. The first egg is Rare or better. */
     val ODDS = doubleArrayOf(66.0, 25.0, 8.0, 1.0)
@@ -92,23 +88,28 @@ object Nest {
         return Hatched(any[rng.nextInt(any.size)].id, TWIN_GEMS)
     }
 
-    /** Hatches the egg if it is warm enough, lays the next one, and lets one pet at a time show that it grew. */
-    fun settle(s: GameState, now: Long): Triple<GameState, Hatched?, Grew?> {
+    /**
+     * Hatches every egg that is warm enough and lays the next, and lets one pet at a time show that it grew.
+     * No warmth is ever lost, so it makes no difference how often the app is opened.
+     */
+    fun settle(s: GameState, now: Long): Triple<GameState, List<Hatched>, Grew?> {
         var next = s
-        var out: Hatched? = null
+        val out = ArrayList<Hatched>()
         val total = s.adv.lockedTotalMin
         val older = s.nest.pets.firstOrNull { stage(it, total) > it.shown }
         val grew = older?.let { Grew(it.id, stage(it, total)) }
         if (older != null && grew != null) {
             next = next.copy(nest = next.nest.copy(pets = next.nest.pets.map { if (it.id == older.id) it.copy(shown = grew.stage) else it }))
         }
-        if (ready(s.nest)) {
-            val h = inside(s)
-            val no = s.nest.no + 1
-            val rest = (s.nest.warm - need(s.nest.no)).coerceIn(0.0, max(0.0, need(no) - AT_LEAST))
-            val pets = if (h.isNew) room(next.nest.pets) + Pet(h.id, now, total) else next.nest.pets
-            next = next.copy(nest = next.nest.copy(no = no, warm = rest, pets = pets), meta = next.meta.copy(gems = next.meta.gems + h.gems))
-            out = h
+        while (ready(next.nest)) {
+            val n = next.nest
+            val h = inside(next)
+            val pets = if (h.isNew) room(n.pets) + Pet(h.id, now, total, turn = lastTurn(n.pets) + 1) else n.pets
+            next = next.copy(
+                nest = n.copy(no = n.no + 1, warm = (n.warm - need(n.no)).coerceAtLeast(0.0), pets = pets),
+                meta = next.meta.copy(gems = next.meta.gems + h.gems),
+            )
+            out += h
         }
         return Triple(next, out, grew)
     }
@@ -116,7 +117,7 @@ object Nest {
     /** Makes space for one more in the valley: whoever has been out there longest goes in for a nap. */
     private fun room(pets: List<Pet>): List<Pet> {
         if (pets.count { it.out } < MAX_OUT) return pets
-        val first = pets.first { it.out }.id
+        val first = pets.filter { it.out }.minBy { it.turn }.id
         return pets.map { if (it.id == first) it.copy(out = false) else it }
     }
 
@@ -124,6 +125,8 @@ object Nest {
     fun toggle(s: GameState, id: String): GameState {
         val p = s.nest.pets.firstOrNull { it.id == id } ?: return s
         val pets = if (p.out) s.nest.pets else room(s.nest.pets)
-        return s.copy(nest = s.nest.copy(pets = pets.map { if (it.id == id) it.copy(out = !p.out) else it }))
+        return s.copy(nest = s.nest.copy(pets = pets.map { if (it.id == id) it.copy(out = !p.out, turn = lastTurn(pets) + 1) else it }))
     }
+
+    private fun lastTurn(pets: List<Pet>): Int = pets.maxOfOrNull { it.turn } ?: 0
 }

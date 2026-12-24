@@ -42,7 +42,8 @@ import kotlinx.coroutines.launch
 import kotlin.math.ceil
 
 /** The odds of an egg in words, for everywhere they are printed. */
-fun eggOdds(): String = "Common ${Nest.ODDS[0].toInt()} / Rare ${Nest.ODDS[1].toInt()} / Epic ${Nest.ODDS[2].toInt()} / Mythic ${Nest.ODDS[3].toInt()}, in %"
+fun eggOdds(): String = "Common ${Nest.ODDS[0].toInt()} / Rare ${Nest.ODDS[1].toInt()} / Epic ${Nest.ODDS[2].toInt()} / Mythic ${Nest.ODDS[3].toInt()}, in %. " +
+    "You never get the same pet twice: once a colour has none of a rarity left, you get the next one up, or if there is none, down"
 
 /** Everyone who has hatched, how far they have grown, and who is out in the valley. */
 @Composable

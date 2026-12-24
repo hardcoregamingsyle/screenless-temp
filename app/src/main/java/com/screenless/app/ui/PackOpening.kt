@@ -265,7 +265,9 @@ private fun FlipCard(
                     onDragCancel = { scope.launch { push.animateTo(Offset.Zero, spring(dampingRatio = 0.4f, stiffness = 260f)) } },
                 ) { change, by ->
                     change.consume()
-                    val p = push.value + Offset(by.x / size.width, by.y / size.height) * 1.6f
+                    // Face up it is turned right round, so left and right arrive swapped.
+                    val side = if (turn.value > 90f) -1f else 1f
+                    val p = push.value + Offset(side * by.x / size.width, by.y / size.height) * 1.6f
                     scope.launch { push.snapTo(Offset(p.x.coerceIn(-1f, 1f), p.y.coerceIn(-1f, 1f))) }
                 }
             }

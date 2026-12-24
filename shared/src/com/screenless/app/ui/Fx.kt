@@ -183,6 +183,14 @@ class Fx(seed: Int = 7) {
 
     fun clearShots() { shots.clear() }
 
+    /** Empties the stage. Whatever was in the air when the layer went away would otherwise still hang there later. */
+    fun clear() {
+        n = 0
+        rings.clear(); words.clear(); shots.clear()
+        punch.floatValue = 0f; flash.floatValue = 0f
+        shakeAmp = 0f; sx.floatValue = 0f; sy.floatValue = 0f
+    }
+
     internal fun step(dt0: Float) {
         if (freeze > 0f) {
             freeze -= dt0

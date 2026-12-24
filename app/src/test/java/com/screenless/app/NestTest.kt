@@ -45,7 +45,7 @@ class NestTest {
 
     private fun hatch(s: GameState, now: Long = 1L): Pair<GameState, Nest.Hatched> {
         val (next, h, _) = Nest.settle(s.copy(nest = s.nest.copy(warm = Nest.need(s.nest.no).toDouble())), now)
-        return next to h!!
+        return next to h.single()
     }
 
     @Test
@@ -75,12 +75,12 @@ class NestTest {
         val s = unlock(game(t(10, 12)), t(10, 12, 10))
         assertTrue(Nest.ready(s.nest))
         val (next, home) = Actions.comeHome(s, t(10, 12, 11))!!
-        val got = home.hatched!!
+        val got = home.hatched.single()
         assertTrue(Cards.byId.getValue(got.id).rarity.ordinal >= Rarity.RARE.ordinal)
         assertEquals(listOf(got.id), next.nest.pets.map { it.id })
         assertEquals(2, next.nest.no)
         assertFalse(Nest.ready(next.nest))
-        assertNull("and it opens once", Actions.comeHome(next.copy(raid = RaidState()), t(10, 12, 12))?.second?.hatched)
+        assertNull("and it opens once", Actions.comeHome(next, t(10, 12, 12)))
         for (seed in 1L..300L) {
             val h = Nest.inside(GameState(meta = Meta(createdAt = seed)))
             assertTrue(Cards.byId.getValue(h.id).rarity.ordinal >= Rarity.RARE.ordinal)
@@ -123,13 +123,26 @@ class NestTest {
     }
 
     @Test
-    fun leftoverWarmthGoesToTheNextEggButNeverHatchesIt() {
-        val (a, h, _) = Nest.settle(GameState(nest = NestState(warm = 22.0)), 1L)
-        assertNotNull(h)
-        assertEquals(12.0, a.nest.warm, 1e-9)
-        val (b, _, _) = Nest.settle(GameState(nest = NestState(warm = 900.0)), 1L)
-        assertFalse(Nest.ready(b.nest))
-        assertTrue(Nest.left(b.nest) >= 5)
+    fun itMakesNoDifferenceHowOftenTheAppIsOpened() {
+        var often = GameState(meta = Meta(createdAt = 3L))
+        repeat(4) { often = Nest.settle(often.copy(nest = often.nest.copy(warm = often.nest.warm + 60)), 1L).first }
+        val (once, hatched, _) = Nest.settle(GameState(meta = Meta(createdAt = 3L), nest = NestState(warm = 240.0)), 1L)
+        assertEquals(4, hatched.size)
+        assertEquals(often.nest, once.nest)
+        assertEquals("nothing is lost", 240.0 - 10 - 30 - 60 - 90, once.nest.warm, 1e-9)
+    }
+
+    @Test
+    fun theEggWaitsUntilTheLockIsSettled() {
+        // The app looks in on a locked phone every few minutes, so the egg can be warm before the lock is over.
+        var s = game(t(10, 12))
+        for (m in 1..25) s = engine.process(s, emptyList(), t(10, 12, m))
+        assertTrue(Nest.ready(s.nest))
+        assertNull("still locked", Actions.comeHome(s, t(10, 12, 25)))
+        val home = Actions.comeHome(unlock(s, t(10, 12, 26)), t(10, 12, 27))!!.second
+        assertNotNull("the fight and the egg come together", home.battle)
+        assertEquals(1, home.hatched.size)
+        assertTrue(home.loot.isNotEmpty())
     }
 
     @Test
@@ -156,6 +169,17 @@ class NestTest {
         s = Nest.toggle(s, Cards.all[5].id)
         assertEquals(3, s.nest.pets.count { it.out })
         assertEquals(s, Nest.toggle(s, "nobody"))
+    }
+
+    @Test
+    fun thePetYouJustCalledStaysOut() {
+        val ids = Cards.all.take(5).map { it.id }
+        var s = GameState(nest = NestState(pets = ids.mapIndexed { i, id -> Pet(id, out = i > 0, turn = i) }))
+        s = Nest.toggle(s, ids[0])
+        assertFalse("the longest out goes in", s.nest.pets[1].out)
+        s = Nest.toggle(s, ids[1])
+        assertTrue("not the one called a moment ago", s.nest.pets[0].out)
+        assertFalse(s.nest.pets[2].out)
     }
 
     @Test
