@@ -1,18 +1,21 @@
 package com.screenless.desktop
 
 import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.unit.Density
@@ -24,6 +27,8 @@ import com.screenless.app.data.RaidState
 import com.screenless.app.engine.Nest
 import com.screenless.app.engine.Raid
 import com.screenless.app.ui.BattleScreen
+import com.screenless.app.ui.Fx
+import com.screenless.app.ui.FxLayer
 import com.screenless.app.ui.GrowScreen
 import com.screenless.app.ui.HatchScreen
 import com.screenless.app.ui.HoldButton
@@ -31,6 +36,7 @@ import com.screenless.app.ui.PetArt
 import com.screenless.app.ui.RaidHero
 import com.screenless.app.ui.ScreenlessTheme
 import com.screenless.app.ui.rememberClock
+import org.jetbrains.skia.Bitmap
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -202,6 +208,28 @@ class TouchTest {
         try {
             scene.render(0)
             scene.render(1_000_000_000)
+        } finally {
+            scene.close()
+        }
+    }
+
+    /** The layer with the sparks keeps clear of the system bars, but a flash has to light the whole screen. */
+    @Test
+    fun theFlashReachesEveryCorner() {
+        val fx = Fx(1)
+        val scene = ImageComposeScene(400, 800, Density(1f)) {
+            Box(Modifier.fillMaxSize().background(Color.Black)) {
+                Box(fx.shaken(Modifier.padding(top = 40.dp, bottom = 60.dp, start = 90.dp, end = 90.dp).fillMaxSize())) { FxLayer(fx) }
+            }
+        }
+        try {
+            scene.render(0)
+            fx.flash(0.5f)
+            val shot = Bitmap.makeFromImage(scene.render(16_000_000))
+            for ((x, y) in listOf(1 to 1, 398 to 1, 1 to 798, 398 to 798, 200 to 400)) {
+                val red = (shot.getColor(x, y) shr 16) and 0xFF
+                assertTrue("dark at $x, $y: $red", red > 80)
+            }
         } finally {
             scene.close()
         }

@@ -271,7 +271,8 @@ class Fx(seed: Int = 7) {
                 drawText(lay, w.c, at, alpha = al)
             }
         }
-        if (flash.floatValue > 0f) drawRect(Color.White.copy(alpha = flash.floatValue))
+        // Far past the edges: the layer keeps clear of the system bars and shakes, and a flash with a border looks broken.
+        if (flash.floatValue > 0f) drawRect(Color.White.copy(alpha = flash.floatValue), Offset(-size.width * 3f, -size.height), Size(size.width * 7f, size.height * 3f))
     }
 
     private fun DrawScope.mark(b: Bit, cx: Float, cy: Float, r: Float, deg: Float, c: Color) {

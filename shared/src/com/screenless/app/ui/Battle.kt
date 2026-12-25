@@ -481,7 +481,7 @@ fun BattleScreen(
                             val s = 1f + 0.07f * sin(clock.value * 8f)
                             scaleX = s
                             scaleY = s
-                        })
+                        }.background(Color(0x99101436), RoundedCornerShape(50)).padding(horizontal = 14.dp, vertical = 3.dp))
                     }
                     if (!short || act == Act.STANDING) for (n in notes) T(n, if (short) 12 else 13, Color(0xFFFFE27A), FontWeight.ExtraBold, align = TextAlign.Center)
                     Spacer(Modifier.height(4.dp))
