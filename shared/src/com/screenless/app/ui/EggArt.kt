@@ -115,7 +115,7 @@ private val CUP_SPOTS = listOf(floatArrayOf(66f, 172f, 8f), floatArrayOf(104f, 1
 private fun gilt(white: Float): ColorFilter {
     val k = 1f - white
     fun row(m: Float, b: Float) = floatArrayOf(0.30f * m * k, 0.59f * m * k, 0.11f * m * k, 0f, b * k + 255f * white)
-    return ColorFilter.colorMatrix(ColorMatrix(row(1.5f, 55f) + row(1.25f, 22f) + row(0.95f, -60f) + floatArrayOf(0f, 0f, 0f, 1f, 0f)))
+    return ColorFilter.colorMatrix(ColorMatrix(row(1.18f, 60f) + row(0.84f, 28f) + row(0.95f, -120f) + floatArrayOf(0f, 0f, 0f, 1f, 0f)))
 }
 
 private val GILT = gilt(0f)
