@@ -57,6 +57,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import com.screenless.app.engine.Pull
 import com.screenless.app.engine.Raid
 import kotlinx.coroutines.channels.BufferOverflow
@@ -387,7 +388,8 @@ fun BattleScreen(
                             HpBar(blow.hp, hurt, height = 16.dp)
                         }
                         Box(
-                            Modifier.fillMaxWidth().padding(horizontal = 20.dp).offset(y = under + 8.dp).graphicsLayer { alpha = intro.value },
+                            // Above the boss, whose feelers would otherwise cross the words.
+                            Modifier.zIndex(1f).fillMaxWidth().padding(horizontal = 20.dp).offset(y = under + 8.dp).graphicsLayer { alpha = intro.value },
                             contentAlignment = Alignment.TopCenter,
                         ) {
                             Column(
