@@ -50,6 +50,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
@@ -99,6 +101,9 @@ private val SOFT = Color(0xFFB9C2E8)
 /** How far down the pack the tear runs, as a share of its height. */
 private const val TEAR_Y = 0.235f
 
+/** How far across the icon the tear has come. The pack itself fills only the middle of it. */
+private fun tearX(torn: Float) = 0.1875f + 0.625f * torn
+
 @Composable
 private fun TearStage(tier: Int, fx: Fx, onOpen: () -> Unit) {
     val scope = rememberCoroutineScope()
@@ -108,6 +113,16 @@ private fun TearStage(tier: Int, fx: Fx, onOpen: () -> Unit) {
     val off = remember { Animatable(0f) }
     var notch by remember { mutableIntStateOf(0) }
     var going by remember { mutableStateOf(false) }
+    // The whole stage and the pack on it, so the sparks fly from where the pack really is.
+    val places = remember { arrayOfNulls<LayoutCoordinates>(2) }
+
+    /** A point on the pack, given as shares of its size, in the units of [fx]. */
+    fun at(x: Float, y: Float): Offset {
+        val stage = places[0]?.takeIf { it.isAttached && it.size.width > 0 }
+        val pack = places[1]?.takeIf { it.isAttached }
+        if (stage == null || pack == null) return Offset(50f, fx.height * 0.46f)
+        return stage.localPositionOf(pack, Offset(pack.size.width * x, pack.size.height * y)) / (stage.size.width / 100f)
+    }
 
     fun open() {
         if (going) return
@@ -120,7 +135,7 @@ private fun TearStage(tier: Int, fx: Fx, onOpen: () -> Unit) {
             fx.freeze(60)
             fx.shake(2.4f)
             fx.flash(0.45f)
-            val y = fx.height * 0.46f
+            val y = at(0.5f, 0.5f).y
             fx.ring(50f, y, 60f, color, 0.6f)
             fx.burst(34, 50f, y, listOf(color, C.gold, Color.White), Bit.SPARK, speed = 130f, size = 1.8f)
             fx.burst(26, 50f, y, listOf(color, tierDark(tier)), Bit.PAPER, speed = 100f, size = 1.7f, life = 1.2f, up = 25f)
@@ -132,7 +147,7 @@ private fun TearStage(tier: Int, fx: Fx, onOpen: () -> Unit) {
     // The room fills with light as the pack opens.
     Rays(color, clock) { 0.35f + torn.value * 0.75f + off.value * 0.3f }
     Column(
-        Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(24.dp),
+        Modifier.fillMaxSize().onGloballyPositioned { places[0] = it }.statusBarsPadding().navigationBarsPadding().padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
@@ -164,7 +179,8 @@ private fun TearStage(tier: Int, fx: Fx, onOpen: () -> Unit) {
                             notch = k
                             Feel.play("tick", rate = 0.8f + next * 1.1f)
                             Feel.buzz(Buzz.TICK, 0.35f + next * 0.65f)
-                            fx.burst(5, 18f + next * 64f, fx.height * 0.46f - 24f, listOf(C.gold, Color.White, color), Bit.DOT, speed = 40f, size = 0.9f, life = 0.5f)
+                            val tip = at(tearX(next), TEAR_Y)
+                            fx.burst(5, tip.x, tip.y, listOf(C.gold, Color.White, color), Bit.DOT, speed = 40f, size = 0.9f, life = 0.5f)
                         }
                         if (next >= 1f) open()
                     }
@@ -191,27 +207,28 @@ private fun TearStage(tier: Int, fx: Fx, onOpen: () -> Unit) {
             PackIcon(tier, 230.dp, Modifier.drawWithContent { clipRect(top = size.height * TEAR_Y) { this@drawWithContent.drawContent() } })
             // The part of the top still attached.
             PackIcon(tier, 230.dp, Modifier.drawWithContent {
-                clipRect(left = size.width * torn.value, bottom = size.height * TEAR_Y) { this@drawWithContent.drawContent() }
+                clipRect(left = size.width * tearX(torn.value), bottom = size.height * TEAR_Y) { this@drawWithContent.drawContent() }
             })
             // The part already torn, curling away.
             PackIcon(tier, 230.dp, Modifier.graphicsLayer {
-                transformOrigin = TransformOrigin(torn.value, TEAR_Y)
+                transformOrigin = TransformOrigin(tearX(torn.value), TEAR_Y)
                 rotationZ = -torn.value * 16f - off.value * 60f
                 translationY = -torn.value * 9f * density - off.value * 190f * density
                 translationX = off.value * 90f * density
             }.drawWithContent {
-                clipRect(right = size.width * torn.value, bottom = size.height * TEAR_Y) { this@drawWithContent.drawContent() }
+                clipRect(right = size.width * tearX(torn.value), bottom = size.height * TEAR_Y) { this@drawWithContent.drawContent() }
             })
-            Canvas(Modifier.size(230.dp)) {
+            Canvas(Modifier.size(230.dp).onGloballyPositioned { places[1] = it }) {
                 val y = size.height * TEAR_Y
-                val x = size.width * torn.value
+                val x0 = size.width * tearX(0f)
+                val x = size.width * tearX(torn.value)
                 if (torn.value > 0.01f) {
-                    drawLine(C.gold.copy(alpha = 0.55f), Offset(size.width * 0.1f, y), Offset(x, y), 18f, StrokeCap.Round)
-                    drawLine(Color.White, Offset(size.width * 0.1f, y), Offset(x, y), 7f, StrokeCap.Round)
+                    drawLine(C.gold.copy(alpha = 0.55f), Offset(x0, y), Offset(x, y), 18f, StrokeCap.Round)
+                    drawLine(Color.White, Offset(x0, y), Offset(x, y), 7f, StrokeCap.Round)
                 } else {
                     // A finger-sized hint that slides along the tear.
                     val q = (clock.value * 0.55f) % 1f
-                    drawCircle(Color.White.copy(alpha = 0.85f * sin(q * PI.toFloat())), 11f * density, Offset(size.width * (0.14f + 0.72f * q), y))
+                    drawCircle(Color.White.copy(alpha = 0.85f * sin(q * PI.toFloat())), 11f * density, Offset(size.width * tearX(q), y))
                 }
             }
         }

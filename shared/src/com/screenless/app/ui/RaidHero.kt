@@ -43,6 +43,8 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import com.screenless.app.data.Cards
 import com.screenless.app.data.GameState
@@ -90,6 +92,8 @@ fun RaidHero(
     var pokes by remember { mutableIntStateOf(0) }
     var hold by remember { mutableFloatStateOf(0f) }
     val pulled = remember { floatArrayOf(0f) }
+    // How far down the health bar reaches. It grows with the size of the letters.
+    var bar by remember { mutableIntStateOf(0) }
     val family = remember(s.nest, s.meta.createdAt) { familyOf(s) }
     val eggLeft = Nest.left(s.nest)
 
@@ -147,14 +151,15 @@ fun RaidHero(
             Box(Modifier.matchParentSize().background(Brush.verticalGradient(0f to Color(0xD0101436), 0.17f to Color(0x99101436), 0.34f to Color.Transparent)))
             BossHud(
                 boss.name, hp, s.raid.hurt.toFloat(),
-                Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp),
+                Modifier.onSizeChanged { bar = it.height }.padding(start = 16.dp, end = 16.dp, top = 12.dp),
                 waiting = (s.raid.queued + if (call > 0 && !night) previewDamage(s, call) else 0).toFloat(),
             )
             BoxWithConstraints(Modifier.matchParentSize()) {
                 val w = maxWidth
+                val under = with(LocalDensity.current) { bar.toDp() } + 5.dp
                 AnimatedContent(
                     said ?: (home to false),
-                    Modifier.offset(x = 10.dp, y = w * 0.17f).widthIn(max = w * 0.55f),
+                    Modifier.offset(x = 10.dp, y = maxOf(w * 0.17f, under)).widthIn(max = w * 0.55f),
                     transitionSpec = { (fadeIn(tween(140)) + scaleIn(spring(dampingRatio = 0.55f, stiffness = 500f), 0.85f)) togetherWith fadeOut(tween(90)) },
                     label = "said",
                 ) { (text, fromBoss) -> Speech(text, fromBoss) }
