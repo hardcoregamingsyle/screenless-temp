@@ -37,6 +37,7 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -84,8 +85,9 @@ fun PetsScreen(s: GameState, onToggle: (String) -> Unit, onClose: () -> Unit) {
                     Spacer(Modifier.height(8.dp))
                     T("Only locked time warms it, and it never goes cold. Who is inside was settled when it was laid.", 13, Color(0xFFCBD3FF), FontWeight.Bold)
                     Spacer(Modifier.height(8.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        for (r in Rarity.entries) {
+                    // Two by two when the letters are set large, or the names would break.
+                    for (some in Rarity.entries.chunked(if (LocalDensity.current.fontScale > 1.15f) 2 else 4)) Row(Modifier.padding(bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        for (r in some) {
                             Column(
                                 Modifier.weight(1f).background(r.tint(), RoundedCornerShape(12.dp)).padding(vertical = 5.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -95,7 +97,7 @@ fun PetsScreen(s: GameState, onToggle: (String) -> Unit, onClose: () -> Unit) {
                             }
                         }
                     }
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(2.dp))
                     T("Your first egg is Rare or better. No pet comes twice: when a colour runs out of a rarity you get the next one up, or if there is none, down.", 11, Color(0xFFAEB8F0), FontWeight.Bold)
                 }
             }

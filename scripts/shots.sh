@@ -99,7 +99,8 @@ if [ "$PART" = fight ]; then
   shot launch 6
   # The pack ceremony: drag across the top to tear it, then flip the first cards.
   shot pack 7
-  swipe 150 560 360 560 500; sleep 1; snap pack_half
+  # It closes again when let go too early, so the picture is taken while the finger is still moving.
+  swipe 260 735 620 735 4000 & sleep 2; snap pack_half; wait
   swipe 120 560 620 560 600; sleep 3; snap pack_card_back
   tap 360 560 3; snap pack_card_front
   tap 360 560 1; tap 360 560 3; snap pack_card2

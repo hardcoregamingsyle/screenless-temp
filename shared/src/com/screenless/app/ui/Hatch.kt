@@ -164,7 +164,7 @@ fun HatchScreen(hatched: Nest.Hatched, inset: Modifier = Modifier, onDone: () ->
     Room(if (open) lerp(main, tint, 0.5f) else main, fx, { glow.value }, { taps.trySend(Unit) }, inset) { w, h ->
         val egg = minOf(w * 0.54f, h * 0.31f)
         // A baby fills only part of its square, so the square can be big.
-        val pet = minOf(w * 0.92f, h * 0.5f)
+        val pet = minOf(w * 0.92f, h * 0.43f)
         Box(
             Modifier.offset(x = w * 0.27f, y = h * GROUND - w * 0.04f).size(w * 0.46f, w * 0.09f)
                 .drawBehind { drawOval(Color.Black.copy(alpha = 0.32f)) },

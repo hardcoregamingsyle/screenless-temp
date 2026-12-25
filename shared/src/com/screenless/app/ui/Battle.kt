@@ -452,7 +452,10 @@ fun BattleScreen(
                     }
                 }
                 if (act == Act.LAST_WORDS) {
-                    Quote(boss.lastWords, Modifier.align(Alignment.TopCenter).offset(y = maxOf(h * BOSS_Y - w * 0.43f, under + 8.dp)).graphicsLayer {
+                    // Above his head, or below his face on a screen too short for that.
+                    val above = h * BOSS_Y - w * 0.43f
+                    val y = if (above >= under + 8.dp) above else h * BOSS_Y + w * 0.2f
+                    Quote(boss.lastWords, Modifier.align(Alignment.TopCenter).offset(y = y).graphicsLayer {
                         // It goes when he goes.
                         alpha = (1f - leave.value * 5f).coerceIn(0f, 1f)
                     })

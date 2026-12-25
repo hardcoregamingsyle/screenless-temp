@@ -131,10 +131,11 @@ fun LaunchScreen(hour: Float, line: String, sub: String, hat: String, onArmed: (
             if (c < 0.6f || (still && c < 1f)) {
                 // The ground drops away.
                 val drop = if (still) 0f else ease(c / 0.45f) * h * 1.1f
+                val seen = if (still) 1f - c else 1f
                 val dim = if (still) sky.dark * 0.55f + (1f - sky.dark * 0.55f) * c else sky.dark * 0.55f
-                drawOval(lerp(Color(0xFF8ED6A0), Color(0xFF1A2456), dim), Offset(-w * 0.5f, h * 0.68f + drop * 0.7f), Size(w * 1.5f, h * 0.6f))
-                drawOval(lerp(Color(0xFF6CC384), Color(0xFF1A2456), dim), Offset(w * 0.15f, h * 0.71f + drop * 0.85f), Size(w * 1.4f, h * 0.6f))
-                drawOval(lerp(Color(0xFF4FAE6B), Color(0xFF1A2456), dim), Offset(-w * 0.3f, h * 0.75f + drop), Size(w * 1.6f, h * 0.7f))
+                drawOval(lerp(Color(0xFF8ED6A0), Color(0xFF1A2456), dim), Offset(-w * 0.5f, h * 0.68f + drop * 0.7f), Size(w * 1.5f, h * 0.6f), seen)
+                drawOval(lerp(Color(0xFF6CC384), Color(0xFF1A2456), dim), Offset(w * 0.15f, h * 0.71f + drop * 0.85f), Size(w * 1.4f, h * 0.6f), seen)
+                drawOval(lerp(Color(0xFF4FAE6B), Color(0xFF1A2456), dim), Offset(-w * 0.3f, h * 0.75f + drop), Size(w * 1.6f, h * 0.7f), seen)
             }
             if (!still && c > 0f && c < 0.8f) {
                 for (i in 0 until 9) {
