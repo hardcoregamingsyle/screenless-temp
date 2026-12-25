@@ -34,7 +34,7 @@ private class Patch(val x0: Float, val x1: Float, val y: Float, val size: Float)
 
 private val PATCHES = listOf(
     Patch(342f, 376f, 290f, 0.36f), Patch(172f, 200f, 228f, 0.27f),
-    Patch(192f, 206f, 293f, 0.33f), Patch(350f, 384f, 252f, 0.28f),
+    Patch(192f, 206f, 293f, 0.33f), Patch(364f, 382f, 227f, 0.25f),
 )
 
 /** The slot number that means the egg. */

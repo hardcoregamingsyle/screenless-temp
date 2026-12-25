@@ -70,7 +70,7 @@ if [ "$PART" = main ]; then
   tap 540 1855 2; snap auth_error
   shot back 8
   shot journal 6
-  shot pets 6
+  shot pets 6; adb shell input swipe 360 1050 360 250 500; sleep 2; snap pets_more
   shot cards 6
   tap 198 1215 2; snap cards_sheet
   shot apps 14

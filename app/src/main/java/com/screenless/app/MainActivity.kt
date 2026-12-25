@@ -498,6 +498,7 @@ private fun Root(shot: String?) {
                     launching = false
                 },
                 stars = s.day.trips,
+                inset = Modifier.navigationBarsPadding(),
             )
         }
         val p = pack

@@ -49,6 +49,8 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -310,7 +312,7 @@ fun BattleScreen(
 
             act = Act.LAST_WORDS
             Feel.play("nope", rate = 0.7f, volume = 0.6f)
-            beat(1500, taps)
+            beat(1300, taps)
             Feel.play("ko")
             Feel.buzz(Buzz.MYTHIC)
             fx.flash(0.5f)
@@ -361,7 +363,10 @@ fun BattleScreen(
                 val h = maxHeight
                 // On a short screen the words step back so they do not cover the fight.
                 val short = maxHeight < 640.dp || maxHeight < maxWidth * 1.5f
-                Column(Modifier.fillMaxWidth().padding(horizontal = 22.dp).padding(top = h * 0.045f), horizontalAlignment = Alignment.CenterHorizontally) {
+                // Where the health bar ends, so nothing gets put on top of it.
+                var bar by remember { mutableIntStateOf(0) }
+                val under = with(LocalDensity.current) { bar.toDp() }
+                Column(Modifier.fillMaxWidth().onSizeChanged { bar = it.height }.padding(horizontal = 22.dp).padding(top = h * 0.045f), horizontalAlignment = Alignment.CenterHorizontally) {
                     T(headline, 15, Color.White.copy(alpha = 0.92f), FontWeight.ExtraBold, align = TextAlign.Center)
                     Spacer(Modifier.height(10.dp))
                     BossHud(boss.name, blow.hp, hurt)
@@ -433,7 +438,7 @@ fun BattleScreen(
                 if (act == Act.AIM) Target(ring)
                 if (combo >= 2 && (act == Act.FIGHT || act == Act.AIM)) {
                     Column(
-                        Modifier.offset(x = w * 0.04f, y = h * (if (short) 0.2f else 0.25f)).graphicsLayer {
+                        Modifier.offset(x = w * 0.04f, y = maxOf(h * (if (short) 0.2f else 0.25f), under + 18.dp)).graphicsLayer {
                             val s = 1f + pop.value * 0.35f + heat.value * 0.25f
                             transformOrigin = TransformOrigin(0f, 0.5f)
                             scaleX = s
@@ -447,7 +452,10 @@ fun BattleScreen(
                     }
                 }
                 if (act == Act.LAST_WORDS) {
-                    Quote(boss.lastWords, Modifier.align(Alignment.TopCenter).offset(y = h * BOSS_Y - w * 0.43f))
+                    Quote(boss.lastWords, Modifier.align(Alignment.TopCenter).offset(y = maxOf(h * BOSS_Y - w * 0.43f, under + 8.dp)).graphicsLayer {
+                        // It goes when he goes.
+                        alpha = (1f - leave.value * 5f).coerceIn(0f, 1f)
+                    })
                 }
                 Column(
                     Modifier.align(Alignment.BottomCenter).padding(start = 16.dp, end = 16.dp, bottom = 14.dp).fillMaxWidth()

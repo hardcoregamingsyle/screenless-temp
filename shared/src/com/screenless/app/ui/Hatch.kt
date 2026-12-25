@@ -37,6 +37,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
@@ -161,8 +162,9 @@ fun HatchScreen(hatched: Nest.Hatched, inset: Modifier = Modifier, onDone: () ->
     }
 
     Room(if (open) lerp(main, tint, 0.5f) else main, fx, { glow.value }, { taps.trySend(Unit) }, inset) { w, h ->
-        val egg = minOf(w * 0.46f, h * 0.27f)
-        val pet = minOf(w * 0.72f, h * 0.44f)
+        val egg = minOf(w * 0.54f, h * 0.31f)
+        // A baby fills only part of its square, so the square can be big.
+        val pet = minOf(w * 0.92f, h * 0.5f)
         Box(
             Modifier.offset(x = w * 0.27f, y = h * GROUND - w * 0.04f).size(w * 0.46f, w * 0.09f)
                 .drawBehind { drawOval(Color.Black.copy(alpha = 0.32f)) },
@@ -188,7 +190,9 @@ fun HatchScreen(hatched: Nest.Hatched, inset: Modifier = Modifier, onDone: () ->
                     scaleX = 1f + squash.value * 0.13f
                     scaleY = 1f - squash.value * 0.13f
                     if (!Feel.calm) translationX = sin(clock.value * 70f) * shiver.value * size.width * 0.03f
-                    alpha = 1f - split.value
+                    // It stays solid while it flies and fades at the end. Drawn piece by piece, or it would be cut off at its own edges.
+                    compositingStrategy = CompositingStrategy.ModulateAlpha
+                    alpha = 1f - split.value * split.value * split.value
                 },
                 warm = 0.75f + crack * 0.08f, crack = crack, light = main.lighten(0.6f), lower = !open, split = { split.value },
             )
@@ -358,7 +362,7 @@ fun EggRow(s: GameState, modifier: Modifier = Modifier, extra: Int = 0, onOpen: 
                 when {
                     left == 0 -> "It is about to hatch!"
                     extra >= left -> "This lock hatches the egg!"
-                    else -> "$left more locked ${if (left == 1) "minute" else "minutes"} and it hatches"
+                    else -> "Hatches in $left locked ${if (left == 1) "minute" else "minutes"}"
                 },
                 13, if (left == 0 || extra >= left) C.gold else Color.White, FontWeight.ExtraBold,
             )

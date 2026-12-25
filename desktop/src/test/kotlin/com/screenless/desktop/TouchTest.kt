@@ -196,7 +196,7 @@ class TouchTest {
             Box {
                 for (c in Cards.all) for (stage in 0..2) PetArt(c.id, stage, 40.dp, clock)
                 // Every strength of the white glow, down to one too faint to see.
-                for (ghost in listOf(1f, 0.5f, 0.011f, 0.009f, 0.001f, 0.00001f, 0f, -0.1f)) PetArt("vol1", 0, 40.dp, clock, ghost = { ghost })
+                for (ghost in listOf(1f, 0.5f, 0.011f, 0.009f, 0.001f, 0.00001f, 0f, -0.1f)) for (stage in 0..2) PetArt("vol1", stage, 40.dp, clock, ghost = { ghost })
             }
         }
         try {

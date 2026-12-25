@@ -238,34 +238,36 @@ class Fx(seed: Int = 7) {
     internal fun DrawScope.paint(tm: TextMeasurer) {
         val u = size.width / 100f
         height = size.height / u
+        // Places stretch with the screen. The things themselves do not, or a tablet would rain bricks.
+        val m = min(u, BIGGEST * density)
         for (r in rings) {
             val p = r.age / r.life
             val e = 1f - (1f - p) * (1f - p)
-            drawCircle(r.c.copy(alpha = (1f - p) * 0.8f), r.r * e * u, Offset(r.x * u, r.y * u), style = Stroke((1f - p) * 2.2f * u + 1f))
+            drawCircle(r.c.copy(alpha = (1f - p) * 0.8f), r.r * e * u, Offset(r.x * u, r.y * u), style = Stroke((1f - p) * 2.2f * m + 1f))
         }
         for (i in 0 until n) {
             val p = age[i] / life[i]
-            mark(bit[i], x[i] * u, y[i] * u, sz[i] * u * (1f - p * 0.5f), rot[i], col[i].copy(alpha = (1f - p * p).coerceIn(0f, 1f)))
+            mark(bit[i], x[i] * u, y[i] * u, sz[i] * m * (1f - p * 0.5f), rot[i], col[i].copy(alpha = (1f - p * p).coerceIn(0f, 1f)))
         }
         for (s in shots) {
             for (g in 3 downTo 0) {
                 val p = ((s.age - g * 0.022f) / s.life).coerceIn(0f, 1f)
                 val px = s.x0 + (s.x1 - s.x0) * p
                 val py = s.y0 + (s.y1 - s.y0) * p - sin(p * PI.toFloat()) * s.arc
-                mark(s.bit, px * u, py * u, s.size * u * (1f - g * 0.2f), p * 540f, s.c.copy(alpha = if (g == 0) 1f else 0.28f / g))
+                mark(s.bit, px * u, py * u, s.size * m * (1f - g * 0.2f), p * 540f, s.c.copy(alpha = if (g == 0) 1f else 0.28f / g))
             }
         }
         for (w in words) {
             val p = w.age / WORD_LIFE
             val pop = if (w.age < 0.12f) 0.6f + w.age / 0.12f * 0.65f else 1.25f - min(0.25f, (w.age - 0.12f) * 2f)
-            val style = TextStyle(fontSize = (w.size * u / density / fontScale).sp, fontWeight = FontWeight.Black)
+            val style = TextStyle(fontSize = (w.size * m / density / fontScale).sp, fontWeight = FontWeight.Black)
             val lay = tm.measure(w.text, style)
             val cx = w.x * u
             val cy = (w.y - 14f * (1f - (1f - p) * (1f - p))) * u
             val al = (1f - (p - 0.6f).coerceAtLeast(0f) / 0.4f).coerceIn(0f, 1f)
             scale(pop, Offset(cx, cy)) {
                 val at = Offset(cx - lay.size.width / 2f, cy - lay.size.height / 2f)
-                drawText(lay, Color(0xFF1A1030), at + Offset(0f, 0.7f * u), alpha = al * 0.55f)
+                drawText(lay, Color(0xFF1A1030), at + Offset(0f, 0.7f * m), alpha = al * 0.55f)
                 drawText(lay, w.c, at, alpha = al)
             }
         }
@@ -290,14 +292,18 @@ class Fx(seed: Int = 7) {
 
     /** Moves whatever wears this along with the shake. */
     fun shaken(m: Modifier): Modifier = m.graphicsLayer {
-        translationX = sx.floatValue * size.width / 100f
-        translationY = sy.floatValue * size.width / 100f
+        val unit = min(size.width / 100f, BIGGEST * density)
+        translationX = sx.floatValue * unit
+        translationY = sy.floatValue * unit
     }
 
     @Suppress("DEPRECATION")
     private companion object {
         const val WORD_LIFE = 0.85f
         const val DRAG = 1.7f
+
+        /** The largest a unit gets when it measures things and not places, in dp: that of a 560 dp wide screen. */
+        const val BIGGEST = 5.6f
         val LEAF = Path().apply {
             moveTo(-1.1f, 0.5f); quadraticBezierTo(-0.6f, -0.9f, 1.1f, -0.7f); quadraticBezierTo(0.9f, 0.9f, -1.1f, 0.5f); close()
         }

@@ -63,10 +63,11 @@ private fun ease(p: Float): Float = p.coerceIn(0f, 1f).let { it * it * (3f - 2f 
  * the ones from earlier today. Then it is dark and all that is left is one instruction. The payoff only comes
  * from pressing the power button, so there is nothing here to look at.
  *
+ * [inset] keeps the way back clear of the system's own bars.
  * [stars] is how many trips there have already been today. With less motion he fades into his star instead.
  */
 @Composable
-fun LaunchScreen(hour: Float, line: String, sub: String, hat: String, onArmed: () -> Unit, onCancel: () -> Unit, stars: Int = 0) {
+fun LaunchScreen(hour: Float, line: String, sub: String, hat: String, onArmed: () -> Unit, onCancel: () -> Unit, stars: Int = 0, inset: Modifier = Modifier) {
     val fx = remember { Fx(3) }
     val clock = rememberClock()
     val squat = remember { Animatable(0f) }
@@ -209,7 +210,7 @@ fun LaunchScreen(hour: Float, line: String, sub: String, hat: String, onArmed: (
                 T("Star ${stars + 1} of ${SPROUT.size} in today's sprout", 14, Color(0xFFFFE27A), FontWeight.ExtraBold, align = TextAlign.Center)
             }
         }
-        Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 44.dp).graphicsLayer { alpha = dark.value * 0.8f }) {
+        Box(Modifier.align(Alignment.BottomCenter).then(inset).padding(bottom = 24.dp).graphicsLayer { alpha = dark.value * 0.8f }) {
             T("Call him back", 14, Color(0xFF7E88B8), FontWeight.ExtraBold, Modifier.bouncy(onCancel).padding(14.dp))
         }
     }

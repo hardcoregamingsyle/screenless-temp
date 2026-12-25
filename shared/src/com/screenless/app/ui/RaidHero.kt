@@ -161,8 +161,6 @@ fun RaidHero(
             }
         }
         Column(Modifier.fillMaxWidth().padding(14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            EggRow(s, extra = if (night) 0 else call, onOpen = onNest)
-            Spacer(Modifier.height(12.dp))
             when {
                 first -> T("First mission: lock your phone for 60 seconds. That is all it takes to beat The Ping.", 15, Color.White, FontWeight.Bold, align = TextAlign.Center)
                 night -> T(
@@ -199,17 +197,9 @@ fun RaidHero(
                             }
                         }
                     }
-                    Spacer(Modifier.height(7.dp))
-                    T(
-                        when {
-                            call == 0 -> "Call it before you lock. Making it adds 25% damage."
-                            s.raid.hurt + s.raid.queued + previewDamage(s, call) >= hp -> "Make it and ${boss.name} goes down. Miss it and you still keep every minute."
-                            else -> "Make it and hits land 25% harder. Miss it and you still keep every minute."
-                        },
-                        12, Color(0xFFAEB8F0), FontWeight.Bold, align = TextAlign.Center,
-                    )
                 }
             }
+            // The button comes right after the choice, so it is on screen without scrolling even on a small phone.
             Spacer(Modifier.height(12.dp))
             HoldButton(
                 if (night && !first) "HOLD TO SAY GOODNIGHT" else "HOLD TO SEND MOSS",
@@ -228,6 +218,19 @@ fun RaidHero(
                     if (it == 0f) scope.launch { hop.animateTo(0f, spring(dampingRatio = 0.4f, stiffness = 400f)) }
                 },
             )
+            Spacer(Modifier.height(12.dp))
+            EggRow(s, extra = if (night) 0 else call, onOpen = onNest)
+            if (!first && !night && calls.isNotEmpty()) {
+                Spacer(Modifier.height(8.dp))
+                T(
+                    when {
+                        call == 0 -> "Call it before you lock. Making it adds 25% damage."
+                        s.raid.hurt + s.raid.queued + previewDamage(s, call) >= hp -> "Make it and ${boss.name} goes down. Miss it and you still keep every minute."
+                        else -> "Make it and hits land 25% harder. Miss it and you still keep every minute."
+                    },
+                    12, Color(0xFFAEB8F0), FontWeight.Bold, align = TextAlign.Center,
+                )
+            }
         }
     }
 }

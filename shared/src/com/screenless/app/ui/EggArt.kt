@@ -12,6 +12,7 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
@@ -62,15 +63,17 @@ private fun DrawScope.shell(p: Power) {
 internal fun DrawScope.egg(p: Power, crack: Int = 0, light: Color = Color.White, split: Float = 0f, lower: Boolean = true) {
     if (split > 0f || !lower) {
         if (lower) clipPath(LOW_HALF) { shell(p) }
-        translate(split * 52f, -split * 96f + split * split * 40f) {
+        translate(split * 78f, -split * 150f + split * split * 60f) {
             rotate(split * 130f, Offset(70f, 50f)) { clipPath(TOP_HALF) { shell(p) } }
         }
         return
     }
     shell(p)
-    for (i in 0 until crack.coerceAtMost(3)) {
-        drawPath(CRACKS[i], light, 0.6f, Stroke(7f, cap = StrokeCap.Round, join = StrokeJoin.Round))
-        drawPath(CRACKS[i], Color.White, 1f, Stroke(2.6f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+    if (crack > 0) clipPath(SHELL) {
+        for (i in 0 until crack.coerceAtMost(3)) {
+            drawPath(CRACKS[i], light, 0.6f, Stroke(7f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+            drawPath(CRACKS[i], Color.White, 1f, Stroke(2.6f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+        }
     }
 }
 
@@ -108,11 +111,20 @@ fun EggArt(power: Power, clock: State<Float>, modifier: Modifier = Modifier, war
 private val CUP = path("M42 146L56 136L70 150L85 137L100 151L115 137L130 150L144 136L158 146C160 178 134 199 100 199C66 199 40 178 42 146Z")
 private val CUP_SPOTS = listOf(floatArrayOf(66f, 172f, 8f), floatArrayOf(104f, 182f, 10f), floatArrayOf(138f, 164f, 7f))
 
+/** Turns every colour into a shade of gold: dark becomes brown, white becomes pale gold. [white] 0..1 washes it out. */
+private fun gilt(white: Float): ColorFilter {
+    val k = 1f - white
+    fun row(m: Float, b: Float) = floatArrayOf(0.30f * m * k, 0.59f * m * k, 0.11f * m * k, 0f, b * k + 255f * white)
+    return ColorFilter.colorMatrix(ColorMatrix(row(1.5f, 55f) + row(1.25f, 22f) + row(0.95f, -60f) + floatArrayOf(0f, 0f, 0f, 1f, 0f)))
+}
+
+private val GILT = gilt(0f)
+
 /** How tall a stage stands next to a grown one. */
 internal fun petScale(stage: Int): Float = if (stage == 0) 0.74f else 1f
 
 /**
- * A pet standing on (100, 188). Babies sit in half their egg, golden ones glow.
+ * A pet standing on (100, 188). Babies sit in half their egg, golden ones are gold all over and glow.
  * [px] pixels per unit. [squash] 1 = pressed flat, below 0 stretched. [ghost] 1 = only a white shape.
  */
 internal fun DrawScope.pet(id: String, stage: Int, px: Float, t: Float, squash: Float = 0f, ghost: Float = 0f) {
@@ -132,7 +144,11 @@ internal fun DrawScope.pet(id: String, stage: Int, px: Float, t: Float, squash: 
     scale(k * (1f + squash * 0.2f - breathe * 0.6f), k * (1f - squash * 0.22f + breathe), foot) {
         // A tint too faint to see is no tint at all to the graphics library, and it crashes on being handed one.
         val pale = ghost.coerceIn(0f, 1f).let { if (it < 0.01f) 0f else it }
-        val white = if (pale > 0f) ColorFilter.tint(Color.White.copy(alpha = pale), BlendMode.SrcAtop) else null
+        val white = when {
+            stage == 2 -> if (pale > 0f) gilt(pale) else GILT
+            pale > 0f -> ColorFilter.tint(Color.White.copy(alpha = pale), BlendMode.SrcAtop)
+            else -> null
+        }
         stamp("c.$id", Art.creature(id), CREATURE_COLORS, px * k, 1f, white)
         if (stage == 0) {
             val p = card.power
