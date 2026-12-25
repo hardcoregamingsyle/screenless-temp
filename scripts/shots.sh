@@ -67,7 +67,7 @@ if [ "$PART" = main ]; then
   tap 540 2240 2; snap onboard_baseline
   tap 540 2240 2; snap onboard_perms
   shot auth 6
-  tap 540 1855 2; snap auth_error
+  tap 540 1785 2; snap auth_error
   shot back 8
   shot journal 6
   shot pets 6; adb shell input swipe 360 1050 360 250 500; sleep 2; snap pets_more

@@ -1,5 +1,6 @@
 package com.screenless.app.ui
 
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.activity.compose.BackHandler
@@ -342,12 +343,15 @@ private fun BagStage(s: GameState, h: Actions.Homecoming, onSendOut: () -> Unit,
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
             ) {
-                Moss(Mood.HYPE, if (cards.isEmpty()) 180.dp else 120.dp, hat = s.meta.hat, wave = true)
-                Spacer(Modifier.height(16.dp))
+                // On a short phone everything draws in, so the prize cards are not left behind the button.
+                val short = LocalConfiguration.current.screenHeightDp < 720
+                val gap = if (short) 12.dp else 24.dp
+                Moss(Mood.HYPE, if (cards.isEmpty()) (if (short) 136.dp else 180.dp) else if (short) 80.dp else 120.dp, hat = s.meta.hat, wave = true)
+                Spacer(Modifier.height(if (short) 4.dp else 16.dp))
                 T("Moss is back", 28, C.ink, FontWeight.ExtraBold)
                 if (h.minutes > 0) T("Locked ${fmtMin(h.minutes.toDouble())}", 16, C.sub)
                 if (h.loot.isNotEmpty()) {
-                    Spacer(Modifier.height(24.dp))
+                    Spacer(Modifier.height(gap))
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         RewardTile("gem", if (counted) gems else 0, "gems", C.blue, Color.White, C.blueDk, Modifier.weight(1f).appear(1, 160L))
                         RewardTile("star", if (counted) shards else 0, "shards", C.gold, C.ink, C.goldDk, Modifier.weight(1f).appear(2, 160L))
@@ -355,10 +359,10 @@ private fun BagStage(s: GameState, h: Actions.Homecoming, onSendOut: () -> Unit,
                     }
                 }
                 if (cards.isNotEmpty()) {
-                    Spacer(Modifier.height(24.dp))
+                    Spacer(Modifier.height(gap))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         for ((i, pull) in cards.withIndex()) {
-                            Box(Modifier.width(if (cards.size > 2) 96.dp else 112.dp).appear(i + 4, 160L)) {
+                            Box(Modifier.width(if (short) 76.dp else if (cards.size > 2) 96.dp else 112.dp).appear(i + 4, 160L)) {
                                 CardFace(Cards.byId.getValue(pull.cardId), Modifier.fillMaxWidth(), finish = pull.finish, serial = pull.serial, isNew = pull.isNew)
                             }
                         }
@@ -367,7 +371,7 @@ private fun BagStage(s: GameState, h: Actions.Homecoming, onSendOut: () -> Unit,
                 if (h.loot.isNotEmpty()) {
                     Spacer(Modifier.height(8.dp))
                     Quiet("See his postcards", { stories = true })
-                    Spacer(Modifier.height(16.dp))
+                    Spacer(Modifier.height(if (short) 0.dp else 16.dp))
                 }
             }
             Chunky("Send Moss back out", onSendOut, Modifier.fillMaxWidth())
