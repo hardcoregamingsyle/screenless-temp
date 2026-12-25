@@ -156,8 +156,9 @@ fun TimeBack(s: GameState, modifier: Modifier = Modifier) {
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         T("Time you got back", 22, C.ink, FontWeight.ExtraBold)
         T("${fmtMin(s.adv.lockedTotalMin)} locked so far. This number never goes down.", 14, C.sub)
+        T("Phone time, day by day", 16, C.ink, FontWeight.ExtraBold, Modifier.padding(top = 8.dp))
         Row(
-            Modifier.fillMaxWidth().height(104.dp),
+            Modifier.fillMaxWidth().height(120.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.Bottom,
         ) {
@@ -167,16 +168,18 @@ fun TimeBack(s: GameState, modifier: Modifier = Modifier) {
                     verticalArrangement = Arrangement.Bottom,
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
+                    val today = id == s.day.id
+                    T(if (on < 59.5) "${on.roundToInt()}m" else String.format(Locale.getDefault(), "%.1fh", on / 60.0), 12, C.sub, FontWeight.Bold, maxLines = 1)
                     Box(
                         Modifier.fillMaxWidth()
-                            .height((72.0 * on / top).toFloat().coerceAtLeast(4f).dp)
-                            .background(if (on <= guess) C.green else C.red, CircleShape),
+                            .height((68.0 * on / top).toFloat().coerceAtLeast(4f).dp)
+                            .background(if (on <= guess) C.green else C.red, RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp)),
                     )
-                    T(LocalDate.ofEpochDay(id).dayOfWeek.getDisplayName(TextStyle.NARROW, Locale.getDefault()), 12, C.faint, FontWeight.Bold)
+                    T(if (today) "Today" else LocalDate.ofEpochDay(id).dayOfWeek.getDisplayName(TextStyle.NARROW, Locale.getDefault()), 12, if (today) C.ink else C.faint, FontWeight.Bold, maxLines = 1)
                 }
             }
         }
-        T("Phone-on time by day. Green is under your ${s.meta.baselineHours}h guess.", 14, C.sub)
+        T("Green is under your ${s.meta.baselineHours}h guess.", 14, C.sub)
     }
 }
 

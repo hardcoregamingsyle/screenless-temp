@@ -18,7 +18,8 @@ import javax.crypto.spec.PBEKeySpec
 object Auth {
     sealed class Result {
         data class Ok(val account: Account) : Result()
-        data class Err(val message: String) : Result()
+        /** [field] is the box to mark: "name", "email" or "password". */
+        data class Err(val message: String, val field: String = "password") : Result()
     }
 
     @Serializable
@@ -77,12 +78,12 @@ object Auth {
     fun signUp(ctx: Context, name: String, email: String, password: String, now: Long = System.currentTimeMillis()): Result {
         val n = name.trim()
         val e = cleanEmail(email)
-        if (n.length < 2) return Result.Err("Tell us what to call you (at least 2 letters).")
-        if (n.length > 30) return Result.Err("Keep your name under 30 characters.")
-        if (!validEmail(e)) return Result.Err("That email doesn't look right.")
+        if (n.length < 2) return Result.Err("Tell us what to call you (at least 2 letters).", "name")
+        if (n.length > 30) return Result.Err("Keep your name under 30 characters.", "name")
+        if (!validEmail(e)) return Result.Err("That email doesn't look right.", "email")
         passwordProblem(password)?.let { return Result.Err(it) }
         val all = load(ctx)
-        if (all.any { it.email == e }) return Result.Err("There's already an account with that email. Try logging in.")
+        if (all.any { it.email == e }) return Result.Err("There's already an account with that email. Try logging in.", "email")
         val salt = ByteArray(16).also { SecureRandom().nextBytes(it) }
         val rec = Rec(e, n, b64(salt), b64(hash(password, salt)), now)
         save(ctx, all + rec)
@@ -91,7 +92,7 @@ object Auth {
 
     fun signIn(ctx: Context, email: String, password: String): Result {
         val e = cleanEmail(email)
-        if (!validEmail(e)) return Result.Err("That email doesn't look right.")
+        if (!validEmail(e)) return Result.Err("That email doesn't look right.", "email")
         if (password.isEmpty()) return Result.Err("Enter your password.")
         val rec = load(ctx).firstOrNull { it.email == e }
         // Same message for "no such account" and "wrong password", so it can't be used to find out who has an account.

@@ -152,12 +152,14 @@ fun AuthScreen(
     var email by remember { mutableStateOf("") }
     var pw by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
+    var errorAt by remember { mutableStateOf("") }
     var showSetup by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     val shake = remember { Animatable(0f) }
 
-    fun fail(msg: String) {
+    fun fail(msg: String, at: String) {
         error = msg
+        errorAt = at
         Feel.nope()
         scope.launch { for (x in listOf(-12f, 12f, -9f, 9f, -4f, 0f)) shake.animateTo(x, tween(45)) }
     }
@@ -171,7 +173,7 @@ fun AuthScreen(
                 Feel.win()
                 onAccount(r.account)
             }
-            is Auth.Result.Err -> fail(r.message)
+            is Auth.Result.Err -> fail(r.message, r.field)
         }
     }
 
@@ -182,7 +184,7 @@ fun AuthScreen(
             Feel.nope()
             return
         }
-        val act = ctx.findActivity() ?: return fail("Couldn't open Google sign-in here.")
+        val act = ctx.findActivity() ?: return fail("Couldn't open Google sign-in here.", "google")
         busy = true
         scope.launch {
             when (val r = GoogleAuth.signIn(act)) {
@@ -191,7 +193,7 @@ fun AuthScreen(
                     onAccount(r.account)
                 }
                 is GoogleAuth.Outcome.Cancelled -> {}
-                is GoogleAuth.Outcome.Err -> fail(r.message)
+                is GoogleAuth.Outcome.Err -> fail(r.message, "google")
             }
             busy = false
         }
@@ -221,6 +223,7 @@ fun AuthScreen(
                 T(if (busy) "Opening Google…" else "Continue with Google", 16, C.ink, FontWeight.ExtraBold)
             }
         }
+        FieldError(error.takeIf { errorAt == "google" })
         AnimatedVisibility(showSetup, enter = expandVertically(), exit = shrinkVertically()) {
             T(
                 "Google sign-in is off in this build; email works now. The app's owner can switch it on (see the README).",
@@ -237,18 +240,25 @@ fun AuthScreen(
         Spacer(Modifier.height(16.dp))
 
         Column(Modifier.offset(x = shake.value.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (signUp) Field("Name", name, { name = it; error = null }, invalid = error != null && name.trim().length < 2)
-            Field("Email", email, { email = it; error = null }, keyboard = KeyboardType.Email, invalid = error != null && !Auth.validEmail(email))
-            Field(
-                "Password", pw, { pw = it; error = null },
-                secret = true, ime = ImeAction.Done, onImeDone = { submit() },
-                invalid = error != null && pw.isEmpty(),
-            )
+            if (signUp) Column {
+                Field("Name", name, { name = it; error = null }, invalid = error != null && errorAt == "name")
+                FieldError(error.takeIf { errorAt == "name" })
+            }
+            Column {
+                Field("Email", email, { email = it; error = null }, keyboard = KeyboardType.Email, invalid = error != null && errorAt == "email")
+                FieldError(error.takeIf { errorAt == "email" })
+            }
+            Column {
+                Field(
+                    "Password", pw, { pw = it; error = null },
+                    secret = true, ime = ImeAction.Done, onImeDone = { submit() },
+                    invalid = error != null && errorAt == "password",
+                )
+                FieldError(error.takeIf { errorAt == "password" })
+                // The rule is shown until there is something more exact to say in its place.
+                if (signUp && (error == null || errorAt != "password")) T("8+ characters, with at least one letter.", 12, C.faint, modifier = Modifier.padding(start = 4.dp, top = 4.dp))
+            }
         }
-        AnimatedVisibility(error != null, enter = expandVertically(), exit = shrinkVertically()) {
-            T(error ?: "", 14, C.redDk, FontWeight.Bold, Modifier.fillMaxWidth().padding(top = 8.dp, start = 4.dp))
-        }
-        if (signUp) T("8+ characters, with at least one letter.", 12, C.faint, modifier = Modifier.fillMaxWidth().padding(start = 4.dp, top = 8.dp))
 
         Spacer(Modifier.height(16.dp))
         Chunky(if (signUp) "Create account" else "Log in", { submit() }, Modifier.fillMaxWidth(), enabled = !busy)
@@ -260,5 +270,12 @@ fun AuthScreen(
             12, C.faint, align = TextAlign.Center,
         )
         Spacer(Modifier.height(24.dp))
+    }
+}
+
+@Composable
+private fun FieldError(message: String?) {
+    AnimatedVisibility(message != null, enter = expandVertically(), exit = shrinkVertically()) {
+        T(message ?: "", 14, C.redDk, FontWeight.Bold, Modifier.fillMaxWidth().padding(top = 4.dp, start = 4.dp))
     }
 }

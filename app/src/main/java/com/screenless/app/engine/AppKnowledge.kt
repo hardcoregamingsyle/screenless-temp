@@ -15,7 +15,7 @@ enum class Kind(val label: String, val side: Side, val blurb: String) {
     HEALTH("Health", Side.ALLOW, "Looks after you."),
     TOOLS("Phone tools", Side.ALLOW, "Camera, files, clock and friends."),
 
-    BROWSER("Browser", Side.ALLOW, "A way to look things up. Block it if it is your weak spot."),
+    BROWSER("Browser", Side.ALLOW, "Looks things up. Block it if it pulls you in."),
     FOOD("Food & groceries", Side.ALLOW, "Order it, then put the phone down."),
     PLAIN("Everyday app", Side.ALLOW, "No ads, feeds or game engine found. Looks like a plain tool."),
 

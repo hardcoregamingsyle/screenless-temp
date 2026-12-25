@@ -101,7 +101,7 @@ fun HomecomingScreen(s: GameState, h: Actions.Homecoming, hour: Float, onSendOut
                 when {
                     h.call == 0 -> null
                     h.callAtBedtime -> "You kept your ${h.call}-minute call until bedtime: +25%"
-                    else -> "You called ${h.call} minutes and made it: +25%"
+                    else -> "You kept your ${h.call}-minute call: +25%"
                 },
                 if (battle.bonusPct > 0) "Your cards helped: +${battle.bonusPct}%" else null,
             ),
@@ -343,6 +343,7 @@ private fun BagStage(s: GameState, h: Actions.Homecoming, onSendOut: () -> Unit,
                 verticalArrangement = Arrangement.Center,
             ) {
                 Moss(Mood.HYPE, if (cards.isEmpty()) 180.dp else 120.dp, hat = s.meta.hat, wave = true)
+                Spacer(Modifier.height(16.dp))
                 T("Moss is back", 28, C.ink, FontWeight.ExtraBold)
                 if (h.minutes > 0) T("Locked ${fmtMin(h.minutes.toDouble())}", 16, C.sub)
                 if (h.loot.isNotEmpty()) {
@@ -365,7 +366,8 @@ private fun BagStage(s: GameState, h: Actions.Homecoming, onSendOut: () -> Unit,
                 }
                 if (h.loot.isNotEmpty()) {
                     Spacer(Modifier.height(8.dp))
-                    Quiet("His postcards", { stories = true })
+                    Quiet("See his postcards", { stories = true })
+                    Spacer(Modifier.height(16.dp))
                 }
             }
             Chunky("Send Moss back out", onSendOut, Modifier.fillMaxWidth())

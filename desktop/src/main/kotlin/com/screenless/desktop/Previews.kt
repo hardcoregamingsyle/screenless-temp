@@ -162,14 +162,14 @@ fun main(args: Array<String>) {
     val throws = (0 until hitsFor(fought.damage) - 1).map { 1.0 + it * 0.16 }
     val fit = throws.last() + 0.24 + 1.04
     film(out, "fight", listOf(1.0, 1.6, 2.2, 2.8, 3.2, fit - 0.7, fit - 0.1, fit + 0.2, fit + 0.4, fit + 0.6, fit + 2.0), taps = throws + fit, clip = Clip(0.3, fit + 2.6)) {
-        BattleScreen(fought, 14f, "Locked 1h 15m", listOf("You called 60 minutes and made it: +25%")) {}
+        BattleScreen(fought, 14f, "Locked 1h 15m", listOf("You kept your 60-minute call: +25%")) {}
     }
     film(out, "win", listOf(3.0, 4.4, 5.0, 5.6, 6.2, 6.8, 7.4, 8.0, 8.8, 9.6, 11.0), clip = Clip(3.0, 11.0)) {
         BattleScreen(battle(1, 240, 90.0), 17.6f, "Locked 45m", emptyList()) {}
     }
     // A short phone, a wide tablet, and the middle of the night.
     film(out, "small", listOf(2.4, 4.2, 6.6), w = 480, h = 852, scale = 1.5f) {
-        BattleScreen(battle(3, 420, 131.0), 23f, "Locked 1h 15m", listOf("You called 60 minutes and made it: +25%", "Your cards helped: +8%")) {}
+        BattleScreen(battle(3, 420, 131.0), 23f, "Locked 1h 15m", listOf("You kept your 60-minute call: +25%", "Your cards helped: +8%")) {}
     }
     film(out, "wide", listOf(2.4, 10.5), w = 1280, h = 800, scale = 1f) {
         BattleScreen(battle(1, 240, 90.0), 10f, "Locked 45m", emptyList()) {}

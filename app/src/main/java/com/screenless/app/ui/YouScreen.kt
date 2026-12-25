@@ -198,7 +198,7 @@ private fun Header(s: GameState, onPick: () -> Unit) {
             Box(
                 Modifier.align(Alignment.BottomEnd).size(28.dp).background(C.blue, CircleShape).border(2.dp, Color.White, CircleShape),
                 contentAlignment = Alignment.Center,
-            ) { Glyph("sparkle", 16.dp, Color.White, width = 2.4f) }
+            ) { Glyph("pencil", 16.dp, Color.White, width = 2.2f) }
         }
         T(s.meta.account?.name ?: "Guest", 28, C.ink, FontWeight.ExtraBold, maxLines = 1)
         Bar(((s.meta.xp % 2500.0) / 2500.0).toFloat(), C.blue, Modifier.width(240.dp), height = 12.dp)

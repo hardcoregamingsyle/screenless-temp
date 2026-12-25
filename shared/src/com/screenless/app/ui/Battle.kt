@@ -174,6 +174,8 @@ fun BattleScreen(
         pause(2600)
         intro.animateTo(0f, tween(400))
     }
+    // Skipping ahead takes it away at once, or it would sit on the boss's last words.
+    LaunchedEffect(act) { if (act != Act.FIGHT) intro.animateTo(0f, tween(150)) }
     val hits = remember { battle.blows.sumOf { hitsFor(it.dealt) } }
     val heat = animateFloatAsState(combo.toFloat() / hits, tween(200), label = "heat")
 
@@ -389,15 +391,15 @@ fun BattleScreen(
                         }
                         Box(
                             // Above the boss, whose feelers would otherwise cross the words.
-                            Modifier.zIndex(1f).fillMaxWidth().padding(horizontal = 20.dp).offset(y = under + 8.dp).graphicsLayer { alpha = intro.value },
+                            Modifier.zIndex(1f).fillMaxWidth().padding(horizontal = 20.dp).offset(y = under + 4.dp).graphicsLayer { alpha = intro.value },
                             contentAlignment = Alignment.TopCenter,
                         ) {
                             Column(
-                                Modifier.background(C.night900.copy(alpha = 0.78f), RoundedCornerShape(Corner.tile)).padding(horizontal = 12.dp, vertical = 8.dp),
+                                Modifier.background(C.night900.copy(alpha = 0.92f), RoundedCornerShape(Corner.tile)).padding(horizontal = 12.dp, vertical = if (short) 4.dp else 8.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally,
                             ) {
-                                T(headline, 16, Color.White, FontWeight.ExtraBold, align = TextAlign.Center)
-                                for (n in notes) T(n, 14, C.gold, FontWeight.Bold, align = TextAlign.Center)
+                                T(headline, if (short) 14 else 16, Color.White, FontWeight.ExtraBold, align = TextAlign.Center)
+                                for (n in notes) T(n, if (short) 12 else 14, C.gold, FontWeight.Bold, align = TextAlign.Center)
                             }
                         }
                         Box(

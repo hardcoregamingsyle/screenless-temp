@@ -1,5 +1,7 @@
 package com.screenless.app
 
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import android.Manifest
 import android.app.Activity
 import android.content.ActivityNotFoundException
@@ -568,7 +570,7 @@ private fun NavItem(label: String, icon: String, i: Int, on: Boolean, avatar: In
 private fun SideNav(selected: Int, avatar: Int, ready: Boolean, onSelect: (Int) -> Unit) {
     Row(Modifier.fillMaxHeight().background(C.bg)) {
         Column(
-            Modifier.fillMaxHeight().width(92.dp).padding(horizontal = 8.dp, vertical = 14.dp),
+            Modifier.fillMaxHeight().width(92.dp).verticalScroll(rememberScrollState()).padding(horizontal = 8.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             for ((label, icon, i) in NAV) NavItem(label, icon, i, i == selected, avatar, ready, Modifier.fillMaxWidth(), onSelect)

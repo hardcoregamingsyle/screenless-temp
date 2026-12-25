@@ -99,12 +99,13 @@ fun ValleyScene(
 private fun Scene(
     wins: Int, hour: Float, clock: State<Float>, modifier: Modifier, boss: String?, fx: Fx?, bloom: State<Float>?, family: Family?, herd: Herd?,
     ghosts: Boolean,
+    header: Boolean = false,
 ) {
     Canvas(modifier.fillMaxWidth().aspectRatio(4f / 3f).clipToBounds()) {
         val px = size.width / 400f
         scale(px, Offset.Zero) {
             val t = clock.value
-            valley(wins, hour, px, t, bloom?.value ?: 1f, ghosts)
+            valley(wins, hour, px, t, bloom?.value ?: 1f, ghosts, header)
             if (boss != null) {
                 translate(BOSS_AT.x, BOSS_AT.y) {
                     scale(BOSS_SCALE, Offset.Zero) {
@@ -163,7 +164,7 @@ internal fun Arena(wins: Int, hour: Float, clock: State<Float>, modifier: Modifi
     }
 }
 
-private fun DrawScope.valley(wins: Int, hour: Float, px: Float, t: Float, bloom: Float, ghosts: Boolean) {
+private fun DrawScope.valley(wins: Int, hour: Float, px: Float, t: Float, bloom: Float, ghosts: Boolean, header: Boolean = false) {
     val sky = skyAt(hour)
     val dark = sky.dark
     drawRect(Brush.verticalGradient(listOf(sky.top, sky.low), 0f, 230f), Offset.Zero, Size(400f, 300f))
@@ -176,10 +177,14 @@ private fun DrawScope.valley(wins: Int, hour: Float, px: Float, t: Float, bloom:
     // Sun by day, moon by night, both riding the same arc.
     val day = hour in 5.8f..19.2f
     val p = if (day) (hour - 5.8f) / 13.4f else ((hour + 24f - 19.2f) % 24f) / 10.6f
-    val orb = Offset(30f + p * 340f, 118f - sin(p.coerceIn(0f, 1f) * PI.toFloat()) * 88f)
+    // Under a header the sun would show as a brown smudge, so it is left out and the rest rides lower.
+    val drop = if (header) 44f else 0f
+    val orb = Offset(30f + p * 340f, 118f + drop - sin(p.coerceIn(0f, 1f) * PI.toFloat()) * 88f)
     if (day) {
-        drawCircle(Color(0x33FFF3B0), 30f + sin(t * 1.2f) * 1.5f, orb)
-        drawCircle(Color(0xFFFFE27A), 17f, orb)
+        if (!header) {
+            drawCircle(Color(0x33FFF3B0), 30f + sin(t * 1.2f) * 1.5f, orb)
+            drawCircle(Color(0xFFFFE27A), 17f, orb)
+        }
     } else {
         drawCircle(Color(0x22FFFFFF), 25f, orb)
         drawCircle(Color(0xFFF4F1DC), 14f, orb)
@@ -187,8 +192,8 @@ private fun DrawScope.valley(wins: Int, hour: Float, px: Float, t: Float, bloom:
         drawCircle(Color(0xFFDAD6BC), 2.1f, orb + Offset(5f, -4f))
     }
     val cl = Color.White.copy(alpha = 0.8f - dark * 0.62f)
-    cloud((t * 5f + 60f) % 520f - 60f, 34f, 1f, cl)
-    cloud((t * 3.2f + 300f) % 520f - 60f, 62f, 0.7f, cl)
+    cloud((t * 5f + 60f) % 520f - 60f, 34f + drop, 1f, cl)
+    cloud((t * 3.2f + 300f) % 520f - 60f, 62f + drop, 0.7f, cl)
 
     pieces(wins, px, t, bloom, ghosts)
 
@@ -341,6 +346,7 @@ fun LivingValley(
     onPet: (Int, Offset) -> Unit = { _, _ -> },
     onEgg: (Offset) -> Unit = {},
     ghosts: Boolean = true,
+    header: Boolean = false,
 ) {
     val herd = remember { Herd() }
     val folks by rememberUpdatedState(family)
@@ -366,7 +372,7 @@ fun LivingValley(
                     }
                 }
             },
-            boss, fx, null, family, herd, ghosts,
+            boss, fx, null, family, herd, ghosts, header,
         )
         Moss(
             mood, w * 0.3f,

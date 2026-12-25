@@ -1,5 +1,7 @@
 package com.screenless.app.ui
 
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.foundation.layout.statusBars
@@ -114,7 +116,7 @@ fun ToastBanner(message: String?, onDone: () -> Unit, modifier: Modifier = Modif
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Box(Modifier.size(34.dp).background(C.green, CircleShape), contentAlignment = Alignment.Center) {
-            Glyph("sparkle", 20.dp, Color.White, width = 2f)
+            Glyph("check", 20.dp, Color.White, width = 3f)
         }
         T(message, 14, Color.White, FontWeight.Bold, Modifier.weight(1f))
     }
@@ -123,7 +125,8 @@ fun ToastBanner(message: String?, onDone: () -> Unit, modifier: Modifier = Modif
 /** A bottom sheet over a dimmed screen. */
 @Composable
 fun BottomSheet(visible: Boolean, onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
-    Box(Modifier.fillMaxSize()) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val tallest = maxHeight * 0.9f
         AnimatedVisibility(visible, enter = fadeIn(tween(200)), exit = fadeOut(tween(160))) {
             val top = WindowInsets.statusBars.getTop(LocalDensity.current)
             Box(
@@ -142,15 +145,17 @@ fun BottomSheet(visible: Boolean, onDismiss: () -> Unit, content: @Composable Co
             Column(
                 Modifier
                     .fillMaxWidth()
+                    .heightIn(max = tallest)
                     .background(C.bg, RoundedCornerShape(topStart = Corner.sheet, topEnd = Corner.sheet))
                     .pointerInput(Unit) { detectTapGestures { } }
                     .navigationBarsPadding()
                     .padding(horizontal = 20.dp)
-                    .padding(top = 10.dp, bottom = 18.dp),
+                    .padding(bottom = 18.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Box(Modifier.width(44.dp).height(5.dp).clip(CircleShape).background(C.line))
-                Spacer(Modifier.height(14.dp))
+                Box(Modifier.width(96.dp).height(29.dp).pointerInput(Unit) { detectTapGestures { onDismiss() } }, contentAlignment = Alignment.Center) {
+                    Box(Modifier.width(44.dp).height(5.dp).clip(CircleShape).background(C.line))
+                }
                 content()
             }
         }

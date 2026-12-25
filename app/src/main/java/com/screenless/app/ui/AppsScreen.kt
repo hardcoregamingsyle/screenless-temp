@@ -1,5 +1,6 @@
 package com.screenless.app.ui
 
+import androidx.compose.foundation.horizontalScroll
 import android.util.LruCache
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
@@ -157,7 +158,8 @@ fun AppsScreen(
                 Bar(if (p.second == 0) 0f else p.first.toFloat() / p.second, C.green, height = 8.dp)
             }
             Spacer(Modifier.height(16.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            // Scrolls sideways when large letters or big counts make the three too wide.
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 for ((i, n) in listOf("All ${rows.size}", "Allowed ${allowed.size}", "Blocked ${blocked.size}").withIndex()) {
                     Choice(n, filter == i, { filter = i })
                 }
@@ -221,26 +223,28 @@ private fun AppDetail(r: AppRow, onAllow: () -> Unit, onBlock: () -> Unit, onCle
     AppIcon(r.pkg, r.label, 64.dp)
     Spacer(Modifier.height(8.dp))
     T(r.label, 22, C.ink, FontWeight.ExtraBold, align = TextAlign.Center)
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        T(if (blocked) "Blocked" else "Allowed", 14, if (blocked) C.redDk else C.greenDk, FontWeight.ExtraBold)
-        T(r.kind.label, 14, C.sub, FontWeight.Bold)
-    }
+    T(r.kind.label, 14, C.sub, FontWeight.Bold)
+    Spacer(Modifier.height(8.dp))
+    if (blocked) Pill("Blocked", C.redTint, C.redDk) else Pill("Allowed", C.greenTint, C.greenDk)
     Spacer(Modifier.height(8.dp))
     T(r.kind.blurb, 16, C.sub, align = TextAlign.Center)
-    Spacer(Modifier.height(16.dp))
-    Rule()
-    Spacer(Modifier.height(12.dp))
-    T("Why", 16, C.ink, FontWeight.ExtraBold, Modifier.fillMaxWidth())
-    Spacer(Modifier.height(4.dp))
-    val shownChecks = if (checks.isNotEmpty()) checks else listOf(Check("Checked", r.why, 0))
-    for (c in shownChecks.take(5)) {
-        Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
-            Box(
-                Modifier.padding(top = 4.dp).size(8.dp).background(if (c.delta > 0) C.green else if (c.delta < 0) C.red else C.faint, CircleShape),
-            )
-            Column {
-                T(c.title, 14, C.ink, FontWeight.Bold)
-                T(c.detail, 12, C.sub)
+    // For an app known by name the only reason is that it is known, which the lines above already say.
+    // Nothing is shown until the reasons are read, so the block does not flash up and vanish.
+    if (checks.isNotEmpty() && !(checks.size == 1 && checks[0].title.startsWith("Recognised"))) {
+        Spacer(Modifier.height(16.dp))
+        Rule()
+        Spacer(Modifier.height(12.dp))
+        T("Why", 16, C.ink, FontWeight.ExtraBold, Modifier.fillMaxWidth())
+        Spacer(Modifier.height(4.dp))
+        for (c in checks.take(5)) {
+            Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
+                Box(
+                    Modifier.padding(top = 4.dp).size(8.dp).background(if (c.delta > 0) C.green else if (c.delta < 0) C.red else C.faint, CircleShape),
+                )
+                Column {
+                    T(c.title, 14, C.ink, FontWeight.Bold)
+                    T(c.detail, 12, C.sub)
+                }
             }
         }
     }

@@ -158,6 +158,7 @@ fun RaidHero(
                 },
                 // Only what has been won back: grey shapes behind the health bar looked like a fault.
                 ghosts = false,
+                header = true,
             )
             // A dark band behind the name keeps it readable at noon and at midnight.
             Box(Modifier.matchParentSize().background(Brush.verticalGradient(0f to C.night900.copy(alpha = 0.82f), 0.17f to C.night900.copy(alpha = 0.6f), 0.34f to Color.Transparent)))
@@ -169,11 +170,14 @@ fun RaidHero(
             BoxWithConstraints(Modifier.matchParentSize()) {
                 val w = maxWidth
                 val under = with(LocalDensity.current) { bar.toDp() } + 4.dp
+                val h = maxHeight
                 val bossTalks = said?.second == true
                 AnimatedContent(
                     said ?: (home to false),
-                    Modifier.align(if (bossTalks) Alignment.TopEnd else Alignment.TopStart)
-                        .offset(x = if (bossTalks) (-12).dp else 12.dp, y = maxOf(w * 0.17f, under)).widthIn(max = w * 0.6f),
+                    // Moss's words stand just over his head and grow upward, so they never leave a stub of windmill poking out.
+                    (if (bossTalks) Modifier.align(Alignment.TopEnd).offset(x = (-12).dp, y = maxOf(w * 0.17f, under))
+                    else Modifier.align(Alignment.BottomStart).padding(start = 12.dp, bottom = h * 0.42f)).widthIn(max = w * 0.6f),
+                    contentAlignment = if (bossTalks) Alignment.TopEnd else Alignment.BottomStart,
                     transitionSpec = { (fadeIn(tween(140)) + scaleIn(spring(dampingRatio = 0.55f, stiffness = 500f), 0.85f)) togetherWith fadeOut(tween(90)) },
                     label = "said",
                 ) { (text, fromBoss) -> Speech(text, fromBoss) }
