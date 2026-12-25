@@ -170,16 +170,18 @@ fun HatchScreen(hatched: Nest.Hatched, inset: Modifier = Modifier, onDone: () ->
                 .drawBehind { drawOval(Color.Black.copy(alpha = 0.32f)) },
         )
         if (open) {
+            // Its half of the shell starts as wide as the egg was, so the bottom of the egg seems to stay put.
+            val shell = 1.9f * (egg / pet)
             PetArt(
                 hatched.id, 0, pet, clock,
                 Modifier.offset(x = (w - pet) / 2, y = h * GROUND - pet * 0.94f).graphicsLayer {
                     transformOrigin = TransformOrigin(0.5f, 0.94f)
-                    val g = grow.value * 0.75f + 0.25f
+                    val g = shell + (1f - shell) * grow.value.coerceAtMost(1f)
                     scaleX = g
                     scaleY = g
                     translationY = -jump.value.coerceAtLeast(0f) * size.height * 0.22f
                 },
-                squash = { -jump.value * 0.6f }, ghost = { ghost.value },
+                squash = { -jump.value * 0.6f }, ghost = { ghost.value }, rise = { 0.4f + 0.6f * grow.value },
             )
         }
         if (split.value < 1f) {

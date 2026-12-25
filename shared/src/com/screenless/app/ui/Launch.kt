@@ -191,7 +191,12 @@ fun LaunchScreen(hour: Float, line: String, sub: String, hat: String, onArmed: (
                         // First to the middle, where he hangs while the world rushes past, then off to his star.
                         translationX = away * w.toPx() * (goal.x - 0.5f)
                         translationY = -(rise * 0.17f * (1f - away) + away * (0.70f - goal.y)) * h.toPx() + sin(clock.value * 9f) * rise * (1f - away) * 4f * density
-                        rotationZ = away * 720f + sin(clock.value * 13f) * rise * (1f - away) * 4f
+                    }.graphicsLayer {
+                        // He spins around his middle. Around his feet, like the squash, he would swing wide of his star.
+                        if (Feel.calm) return@graphicsLayer
+                        val c = climb.value
+                        val away = ((c - 0.76f) / 0.24f).coerceIn(0f, 1f).let { it * it }
+                        rotationZ = away * 720f + sin(clock.value * 13f) * (c / 0.2f).coerceIn(0f, 1f) * (1f - away) * 4f
                     },
                     hat = hat, wave = false,
                 )

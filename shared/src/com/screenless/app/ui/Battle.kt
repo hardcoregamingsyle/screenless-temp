@@ -1,5 +1,6 @@
 package com.screenless.app.ui
 
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -27,6 +28,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -154,6 +156,11 @@ fun BattleScreen(
     var threw by remember { mutableStateOf(false) }
     var dasher by remember { mutableIntStateOf(0) }
     val ring = remember { mutableFloatStateOf(AIM_FROM) }
+    // The last throw has left Moss's hands, and it has landed.
+    var loosed by remember { mutableStateOf(false) }
+    var landed by remember { mutableStateOf(false) }
+    // Where a beaten boss vanishes, as a share of the height. Always under the health bar.
+    val gone = remember { mutableFloatStateOf(GONE_Y) }
     val enter = remember { Animatable(0f) }
     val leave = remember { Animatable(0f) }
     val bloom = remember { Animatable(0f) }
@@ -178,6 +185,8 @@ fun BattleScreen(
             hurt = b.from.toFloat()
             act = Act.FIGHT
             skip = false
+            loosed = false
+            landed = false
             fx.clear()
             leave.snapTo(0f)
             enter.snapTo(0f)
@@ -263,6 +272,7 @@ fun BattleScreen(
                 if (!skip) {
                     val share = b.dealt - upTo(n - 1)
                     val perfect = off < PERFECT
+                    loosed = true
                     ring.floatValue = AIM_FROM
                     Feel.play("swish", rate = 0.7f)
                     launch(RealTime) {
@@ -271,6 +281,7 @@ fun BattleScreen(
                     }
                     fx.shoot(27f, mossY, 56f, bossY, 0.22f, if (perfect) 9f else 6.5f, C.gold, Bit.STAR) {
                         combo++
+                        landed = true
                         hurt = b.to.toFloat()
                         dealt = battle.blows.take(i + 1).sumOf { it.dealt }
                         fx.punch.floatValue = 1f
@@ -292,6 +303,7 @@ fun BattleScreen(
                 }
             }
             if (skip) {
+                landed = true
                 fx.clearShots()
                 hurt = b.to.toFloat()
                 dealt = battle.blows.take(i + 1).sumOf { it.dealt }
@@ -322,8 +334,8 @@ fun BattleScreen(
             leave.animateTo(1f, tween(820, easing = FastOutLinearInEasing))
             // Gone, with one last twinkle.
             Feel.play("tick", rate = 1.8f)
-            fx.ring(GONE_X * 100f, fx.height * GONE_Y, 14f, Color.White)
-            fx.burst(14, GONE_X * 100f, fx.height * GONE_Y, listOf(Color.White, C.gold), Bit.STAR, speed = 40f, size = 1.5f, life = 0.7f, gravity = 0f)
+            fx.ring(GONE_X * 100f, fx.height * gone.floatValue, 14f, Color.White)
+            fx.burst(14, GONE_X * 100f, fx.height * gone.floatValue, listOf(Color.White, C.gold), Bit.STAR, speed = 40f, size = 1.5f, life = 0.7f, gravity = 0f)
             pause(420)
 
             act = Act.RESTORE
@@ -346,157 +358,168 @@ fun BattleScreen(
             .pointerInput(Unit) { detectTapGestures(onPress = { taps.trySend(Unit) }) },
         contentAlignment = Alignment.TopCenter,
     ) {
-        if (act == Act.RESTORE) {
-            Restored(blow, boss, hour, clock, bloom.asState(), battle.trophies.firstOrNull { it.wins == blow.wins }, inset, trophyCard)
-        } else {
-            // The picture leans in as the flurry heats up, and more for the last throw.
-            Arena(Raid.restored(blow.wins), hour, clock, Modifier.graphicsLayer {
-                val z = if (Feel.calm) 1f else 1f + heat.value * 0.05f + focus.value * 0.12f
-                transformOrigin = TransformOrigin(0.56f, BOSS_Y)
-                scaleX = z
-                scaleY = z
-            })
-            Box(Modifier.fillMaxSize().drawBehind { drawRect(STAGE_TOP, alpha = focus.value * 0.6f) })
-            SpeedLines(Offset(0.56f, BOSS_Y), clock) { focus.value }
-            BoxWithConstraints(fx.shaken(inset.widthIn(max = 560.dp).fillMaxSize())) {
-                val w = maxWidth
-                val h = maxHeight
-                // On a short screen the words step back so they do not cover the fight.
-                val short = maxHeight < 640.dp || maxHeight < maxWidth * 1.5f
-                // Where the health bar ends, so nothing gets put on top of it.
-                var bar by remember { mutableIntStateOf(0) }
-                val under = with(LocalDensity.current) { bar.toDp() }
-                Column(Modifier.fillMaxWidth().onSizeChanged { bar = it.height }.padding(horizontal = 22.dp).padding(top = h * 0.045f), horizontalAlignment = Alignment.CenterHorizontally) {
-                    T(headline, 15, Color.White.copy(alpha = 0.92f), FontWeight.ExtraBold, align = TextAlign.Center)
-                    Spacer(Modifier.height(10.dp))
-                    BossHud(boss.name, blow.hp, hurt)
-                }
-                Box(
-                    Modifier.offset(x = w * 0.33f, y = h * BOSS_Y + w * 0.26f).size(w * 0.46f, w * 0.07f)
-                        .graphicsLayer { alpha = enter.value.coerceIn(0f, 1f) * (1f - leave.value) }
-                        .drawBehind { drawOval(Color.Black.copy(alpha = 0.2f), Offset.Zero, Size(size.width, size.height)) },
-                )
-                BossArt(
-                    boss.id, w * 0.62f, clock,
-                    Modifier.offset(x = w * 0.25f, y = h * BOSS_Y - w * 0.31f).graphicsLayer {
-                        val e = enter.value
-                        val l = leave.value
-                        val hit = fx.punch.floatValue
-                        translationX = (1f - e) * size.width * 1.2f
-                        if (Feel.calm) {
-                            // Less motion: it simply fades away.
-                            alpha = 1f - l
-                        } else {
-                            translationX += hit * size.width * 0.07f + l * (w * (GONE_X - 0.56f)).toPx()
-                            translationY = -l * (h * (BOSS_Y - GONE_Y)).toPx() - sin(l * PI.toFloat()) * size.height * 0.2f
-                            rotationZ = l * 1080f + hit * 7f
-                            scaleX = 1f - l * 0.96f
-                            scaleY = 1f - l * 0.96f
-                            alpha = if (l >= 1f) 0f else 1f
-                        }
-                    },
-                    fx, hurt = act == Act.LAST_WORDS,
-                )
-                // Moss glows hotter with every hit.
-                Canvas(Modifier.offset(x = w * -0.04f, y = h * 0.66f - w * 0.22f).size(w * 0.56f)) {
-                    val k = maxOf(heat.value * 0.7f, focus.value)
-                    if (k > 0.02f) {
-                        val r = size.minDimension / 2f * (0.94f + 0.06f * sin(clock.value * 12f))
-                        val c = heatColor(k)
-                        drawCircle(Brush.radialGradient(listOf(c.copy(alpha = 0.7f * k), c.copy(alpha = 0f)), center, r), r)
-                    }
-                }
-                Moss(
-                    if (act == Act.FIGHT && !hyped) Mood.HAPPY else Mood.HYPE, w * 0.42f,
-                    Modifier.offset(x = w * 0.03f, y = h * 0.66f - w * 0.2f).graphicsLayer {
-                        val l = lunge.value
-                        val f = focus.value * (1f - l)
-                        transformOrigin = TransformOrigin(0.5f, 0.9f)
-                        translationX = l * size.width * 0.22f - f * size.width * 0.07f
-                        translationY = -sin(l * PI.toFloat()) * size.height * 0.08f
-                        rotationZ = l * 12f - f * 8f
-                        scaleY = 1f - f * 0.1f
-                        scaleX = 1f + f * 0.06f
-                    },
-                    hat = hat, wave = act == Act.STANDING,
-                )
-                Row(
-                    Modifier.offset(x = w * 0.46f, y = h * 0.70f),
-                    horizontalArrangement = Arrangement.spacedBy(2.dp),
-                ) {
-                    for ((k, id) in battle.crew.withIndex()) {
-                        CreatureArt(id, Modifier.size(w * 0.17f).graphicsLayer {
-                            val d = if (k == dasher) dash.value else 0f
-                            translationX = d * (w * (0.56f - 0.545f - 0.17f * k)).toPx()
-                            translationY = -abs(sin(clock.value * 7f + k * 1.1f)) * size.height * 0.16f * (1f - d) - d * (h * (0.70f - BOSS_Y) + w * 0.04f).toPx()
-                            rotationZ = if (Feel.calm) 0f else d * 360f
-                            scaleX = 1f + d * 0.35f
-                            scaleY = 1f + d * 0.35f
-                        })
-                    }
-                }
-                if (act == Act.AIM) Target(ring)
-                if (combo >= 2 && (act == Act.FIGHT || act == Act.AIM)) {
-                    Column(
-                        Modifier.offset(x = w * 0.04f, y = maxOf(h * (if (short) 0.2f else 0.25f), under + 18.dp)).graphicsLayer {
-                            val s = 1f + pop.value * 0.35f + heat.value * 0.25f
-                            transformOrigin = TransformOrigin(0f, 0.5f)
-                            scaleX = s
-                            scaleY = s
-                            rotationZ = -7f
-                        }.background(Color(0xB3101436), RoundedCornerShape(16.dp)).padding(horizontal = 12.dp, vertical = 4.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        T("x$combo", 30, heatColor(combo.toFloat() / hits), FontWeight.Black)
-                        T("COMBO", 11, Color.White, FontWeight.Black, spacing = 1f)
-                    }
-                }
-                if (act == Act.LAST_WORDS) {
-                    // Above his head, or below his face on a screen too short for that.
-                    val above = h * BOSS_Y - w * 0.43f
-                    val y = if (above >= under + 8.dp) above else h * BOSS_Y + w * 0.2f
-                    Quote(boss.lastWords, Modifier.align(Alignment.TopCenter).offset(y = y).graphicsLayer {
-                        // It goes when he goes.
-                        alpha = (1f - leave.value * 5f).coerceIn(0f, 1f)
+        Crossfade(act == Act.RESTORE, Modifier.fillMaxSize(), tween(280), label = "reward") { back ->
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+                if (back) {
+                    // Held on to, because the next boss may already be up while this fades out.
+                    val done = remember { blow }
+                    Restored(done, Raid.boss(done.wins), hour, clock, bloom.asState(), battle.trophies.firstOrNull { it.wins == done.wins }, inset, trophyCard)
+                } else {
+                    // The picture leans in as the flurry heats up, and more for the last throw.
+                    Arena(Raid.restored(blow.wins), hour, clock, Modifier.graphicsLayer {
+                        val z = if (Feel.calm) 1f else 1f + heat.value * 0.05f + focus.value * 0.12f
+                        transformOrigin = TransformOrigin(0.56f, BOSS_Y)
+                        scaleX = z
+                        scaleY = z
                     })
-                }
-                Column(
-                    Modifier.align(Alignment.BottomCenter).padding(start = 16.dp, end = 16.dp, bottom = 14.dp).fillMaxWidth()
-                        .then(if (act == Act.STANDING) Modifier.background(Color(0xCC0E1A33), RoundedCornerShape(24.dp)) else Modifier)
-                        .padding(horizontal = 14.dp, vertical = 10.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    val near by remember { derivedStateOf { abs(ring.floatValue - 1f) < PERFECT } }
-                    if (act == Act.STANDING) {
-                        val left = blow.hp - blow.to
-                        T("$dealt damage", if (short) 24 else 32, Color.White, FontWeight.Black)
-                        T("${boss.name} has $left left. ${locksLeft(left)}", if (short) 12 else 14, Color.White.copy(alpha = 0.92f), FontWeight.Bold, align = TextAlign.Center)
-                    } else if (act == Act.AIM) {
-                        T(if (near) "NOW!" else "Wait for the ring...", if (short) 24 else 30, if (near) C.gold else Color.White, FontWeight.Black)
-                    } else if (dealt > 0) {
-                        T("$dealt", if (short) 30 else 44, Color.White, FontWeight.Black)
+                    Box(Modifier.fillMaxSize().drawBehind { drawRect(STAGE_TOP, alpha = focus.value * 0.6f) })
+                    SpeedLines(Offset(0.56f, BOSS_Y), clock) { focus.value }
+                    BoxWithConstraints(fx.shaken(inset.widthIn(max = 560.dp).fillMaxSize())) {
+                        val w = maxWidth
+                        val h = maxHeight
+                        // On a short screen the words step back so they do not cover the fight.
+                        val short = maxHeight < 640.dp || maxHeight < maxWidth * 1.5f
+                        // Where the health bar ends, so nothing gets put on top of it.
+                        var bar by remember { mutableIntStateOf(0) }
+                        val under = with(LocalDensity.current) { bar.toDp() }
+                        SideEffect { gone.floatValue = ((under + 46.dp) / h).coerceIn(GONE_Y, BOSS_Y) }
+                        Column(Modifier.fillMaxWidth().onSizeChanged { bar = it.height }.padding(horizontal = 22.dp).padding(top = h * 0.045f), horizontalAlignment = Alignment.CenterHorizontally) {
+                            T(headline, 15, Color.White.copy(alpha = 0.92f), FontWeight.ExtraBold, align = TextAlign.Center)
+                            Spacer(Modifier.height(10.dp))
+                            BossHud(boss.name, blow.hp, hurt)
+                        }
+                        Box(
+                            Modifier.offset(x = w * 0.33f, y = h * BOSS_Y + w * 0.26f).size(w * 0.46f, w * 0.07f)
+                                .graphicsLayer { alpha = enter.value.coerceIn(0f, 1f) * (1f - leave.value) }
+                                .drawBehind { drawOval(Color.Black.copy(alpha = 0.2f), Offset.Zero, Size(size.width, size.height)) },
+                        )
+                        BossArt(
+                            boss.id, w * 0.62f, clock,
+                            Modifier.offset(x = w * 0.25f, y = h * BOSS_Y - w * 0.31f).graphicsLayer {
+                                val e = enter.value
+                                val l = leave.value
+                                val hit = fx.punch.floatValue
+                                translationX = (1f - e) * size.width * 1.2f
+                                if (Feel.calm) {
+                                    // Less motion: it simply fades away.
+                                    alpha = 1f - l
+                                } else {
+                                    translationX += hit * size.width * 0.07f + l * (w * (GONE_X - 0.56f)).toPx()
+                                    translationY = -l * (h * (BOSS_Y - gone.floatValue)).toPx() - sin(l * PI.toFloat()) * size.height * 0.2f
+                                    rotationZ = l * 1080f + hit * 7f
+                                    scaleX = 1f - l * 0.96f
+                                    scaleY = 1f - l * 0.96f
+                                    alpha = if (l >= 1f) 0f else 1f
+                                }
+                            },
+                            fx, hurt = act == Act.LAST_WORDS,
+                        )
+                        // Moss glows hotter with every hit.
+                        Canvas(Modifier.offset(x = w * -0.04f, y = h * 0.66f - w * 0.22f).size(w * 0.56f)) {
+                            val k = maxOf(heat.value * 0.7f, focus.value)
+                            if (k > 0.02f) {
+                                val r = size.minDimension / 2f * (0.94f + 0.06f * sin(clock.value * 12f))
+                                val c = heatColor(k)
+                                drawCircle(Brush.radialGradient(listOf(c.copy(alpha = 0.7f * k), c.copy(alpha = 0f)), center, r), r)
+                            }
+                        }
+                        Moss(
+                            if (act == Act.FIGHT && !hyped) Mood.HAPPY else Mood.HYPE, w * 0.42f,
+                            Modifier.offset(x = w * 0.03f, y = h * 0.66f - w * 0.2f).graphicsLayer {
+                                val l = lunge.value
+                                val f = focus.value * (1f - l)
+                                transformOrigin = TransformOrigin(0.5f, 0.9f)
+                                translationX = l * size.width * 0.22f - f * size.width * 0.07f
+                                translationY = -sin(l * PI.toFloat()) * size.height * 0.08f
+                                rotationZ = l * 12f - f * 8f
+                                scaleY = 1f - f * 0.1f
+                                scaleX = 1f + f * 0.06f
+                            },
+                            hat = hat, wave = act == Act.STANDING,
+                        )
+                        Row(
+                            Modifier.offset(x = w * 0.46f, y = h * 0.70f),
+                            horizontalArrangement = Arrangement.spacedBy(2.dp),
+                        ) {
+                            for ((k, id) in battle.crew.withIndex()) {
+                                CreatureArt(id, Modifier.size(w * 0.17f).graphicsLayer {
+                                    val d = if (k == dasher) dash.value else 0f
+                                    translationX = d * (w * (0.56f - 0.545f - 0.17f * k)).toPx()
+                                    translationY = -abs(sin(clock.value * 7f + k * 1.1f)) * size.height * 0.16f * (1f - d) - d * (h * (0.70f - BOSS_Y) + w * 0.04f).toPx()
+                                    rotationZ = if (Feel.calm) 0f else d * 360f
+                                    scaleX = 1f + d * 0.35f
+                                    scaleY = 1f + d * 0.35f
+                                })
+                            }
+                        }
+                        if (act == Act.AIM && !loosed) Target(ring)
+                        // The count makes room for the big word of the last hit.
+                        val badge = animateFloatAsState(if (combo >= 2 && !landed && (act == Act.FIGHT || act == Act.AIM)) 1f else 0f, tween(160), label = "badge")
+                        val badgeUp by remember { derivedStateOf { badge.value > 0.01f } }
+                        if (badgeUp) {
+                            Column(
+                                Modifier.offset(x = w * 0.04f, y = maxOf(h * (if (short) 0.2f else 0.25f), under + 18.dp)).graphicsLayer {
+                                    alpha = badge.value
+                                    val s = 1f + pop.value * 0.35f + heat.value * 0.25f
+                                    transformOrigin = TransformOrigin(0f, 0.5f)
+                                    scaleX = s
+                                    scaleY = s
+                                    rotationZ = -7f
+                                }.background(Color(0xB3101436), RoundedCornerShape(16.dp)).padding(horizontal = 12.dp, vertical = 4.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                            ) {
+                                T("x$combo", 30, heatColor(combo.toFloat() / hits), FontWeight.Black)
+                                T("COMBO", 11, Color.White, FontWeight.Black, spacing = 1f)
+                            }
+                        }
+                        if (act == Act.LAST_WORDS) {
+                            // Above his head, or below his face on a screen too short for that.
+                            val above = h * BOSS_Y - w * 0.43f
+                            val y = if (above >= under + 8.dp) above else h * BOSS_Y + w * 0.2f
+                            Quote(boss.lastWords, Modifier.align(Alignment.TopCenter).offset(y = y).graphicsLayer {
+                                // It goes when he goes.
+                                alpha = (1f - leave.value * 5f).coerceIn(0f, 1f)
+                            })
+                        }
+                        Column(
+                            Modifier.align(Alignment.BottomCenter).padding(start = 16.dp, end = 16.dp, bottom = 14.dp).fillMaxWidth()
+                                .then(if (act == Act.STANDING) Modifier.background(Color(0xCC0E1A33), RoundedCornerShape(24.dp)) else Modifier)
+                                .padding(horizontal = 14.dp, vertical = 10.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            val near by remember { derivedStateOf { abs(ring.floatValue - 1f) < PERFECT } }
+                            if (act == Act.STANDING) {
+                                val left = blow.hp - blow.to
+                                T("$dealt damage", if (short) 24 else 32, Color.White, FontWeight.Black)
+                                T("${boss.name} has $left left. ${locksLeft(left)}", if (short) 12 else 14, Color.White.copy(alpha = 0.92f), FontWeight.Bold, align = TextAlign.Center)
+                            } else if (act == Act.AIM && !loosed) {
+                                T(if (near) "NOW!" else "Wait for the ring...", if (short) 24 else 30, if (near) C.gold else Color.White, FontWeight.Black)
+                            } else if (dealt > 0) {
+                                T("$dealt", if (short) 30 else 44, Color.White, FontWeight.Black)
+                            }
+                            if (act == Act.FIGHT && !threw && hurt < blow.to) {
+                                T("Tap to throw!", 20, C.gold, FontWeight.Black, Modifier.graphicsLayer {
+                                    val s = 1f + 0.07f * sin(clock.value * 8f)
+                                    scaleX = s
+                                    scaleY = s
+                                }.background(Color(0x99101436), RoundedCornerShape(50)).padding(horizontal = 14.dp, vertical = 3.dp))
+                            }
+                            if (!short || act == Act.STANDING) for (n in notes) T(n, if (short) 12 else 13, Color(0xFFFFE27A), FontWeight.ExtraBold, align = TextAlign.Center)
+                            Spacer(Modifier.height(4.dp))
+                            T(if (act == Act.STANDING) "Tap to go on" else " ", 13, Color.White.copy(alpha = 0.7f), FontWeight.Bold)
+                        }
+                        if ((act == Act.FIGHT || act == Act.AIM) && !skip) {
+                            T(
+                                "Skip", 13, Color.White.copy(alpha = 0.85f), FontWeight.ExtraBold,
+                                Modifier.align(Alignment.BottomEnd).padding(10.dp).bouncy({
+                                    skip = true
+                                    taps.trySend(Unit)
+                                }).background(Color(0x66101436), RoundedCornerShape(50)).padding(horizontal = 16.dp, vertical = 10.dp),
+                            )
+                        }
+                        FxLayer(fx)
                     }
-                    if (act == Act.FIGHT && !threw && hurt < blow.to) {
-                        T("Tap to throw!", 20, C.gold, FontWeight.Black, Modifier.graphicsLayer {
-                            val s = 1f + 0.07f * sin(clock.value * 8f)
-                            scaleX = s
-                            scaleY = s
-                        }.background(Color(0x99101436), RoundedCornerShape(50)).padding(horizontal = 14.dp, vertical = 3.dp))
-                    }
-                    if (!short || act == Act.STANDING) for (n in notes) T(n, if (short) 12 else 13, Color(0xFFFFE27A), FontWeight.ExtraBold, align = TextAlign.Center)
-                    Spacer(Modifier.height(4.dp))
-                    T(if (act == Act.STANDING) "Tap to go on" else " ", 13, Color.White.copy(alpha = 0.7f), FontWeight.Bold)
                 }
-                if ((act == Act.FIGHT || act == Act.AIM) && !skip) {
-                    T(
-                        "Skip", 13, Color.White.copy(alpha = 0.85f), FontWeight.ExtraBold,
-                        Modifier.align(Alignment.BottomEnd).padding(10.dp).bouncy({
-                            skip = true
-                            taps.trySend(Unit)
-                        }).background(Color(0x66101436), RoundedCornerShape(50)).padding(horizontal = 16.dp, vertical = 10.dp),
-                    )
-                }
-                FxLayer(fx)
             }
         }
     }
@@ -518,9 +541,9 @@ private fun Target(ring: State<Float>) {
     }
 }
 
-/** Where a beaten boss vanishes, as shares of the screen. */
+/** Where a beaten boss vanishes, as shares of the screen. It is lower where the health bar reaches further down. */
 private const val GONE_X = 0.84f
-private const val GONE_Y = 0.12f
+private const val GONE_Y = 0.2f
 
 /** How far down the screen the boss floats. */
 private const val BOSS_Y = 0.39f

@@ -120,14 +120,18 @@ private fun gilt(white: Float): ColorFilter {
 
 private val GILT = gilt(0f)
 
+private val SHADES = HashMap<String, List<Layer>>()
+private val BODIES = HashMap<String, List<Layer>>()
+
 /** How tall a stage stands next to a grown one. */
 internal fun petScale(stage: Int): Float = if (stage == 0) 0.74f else 1f
 
 /**
  * A pet standing on (100, 188). Babies sit in half their egg, golden ones are gold all over and glow.
  * [px] pixels per unit. [squash] 1 = pressed flat, below 0 stretched. [ghost] 1 = only a white shape.
+ * [rise] below 1 = still ducking down in its shell.
  */
-internal fun DrawScope.pet(id: String, stage: Int, px: Float, t: Float, squash: Float = 0f, ghost: Float = 0f) {
+internal fun DrawScope.pet(id: String, stage: Int, px: Float, t: Float, squash: Float = 0f, ghost: Float = 0f, rise: Float = 1f) {
     val card = Cards.byId[id] ?: return
     val k = petScale(stage)
     val foot = Offset(100f, 188f)
@@ -149,7 +153,13 @@ internal fun DrawScope.pet(id: String, stage: Int, px: Float, t: Float, squash: 
             pale > 0f -> ColorFilter.tint(Color.White.copy(alpha = pale), BlendMode.SrcAtop)
             else -> null
         }
-        stamp("c.$id", Art.creature(id), CREATURE_COLORS, px * k, 1f, white)
+        if (white == null) {
+            scale(rise, rise, foot) { stamp("c.$id", Art.creature(id), CREATURE_COLORS, px * k) }
+        } else {
+            // The first layer is the shadow on the ground. It stays a shadow, whatever colour the pet is.
+            stamp("c.$id.shade", SHADES.getOrPut(id) { Art.creature(id).take(1) }, CREATURE_COLORS, px * k)
+            scale(rise, rise, foot) { stamp("c.$id.body", BODIES.getOrPut(id) { Art.creature(id).drop(1) }, CREATURE_COLORS, px * k, 1f, white) }
+        }
         if (stage == 0) {
             val p = card.power
             clipPath(CUP) {
@@ -163,10 +173,10 @@ internal fun DrawScope.pet(id: String, stage: Int, px: Float, t: Float, squash: 
 }
 
 @Composable
-fun PetArt(id: String, stage: Int, size: Dp, clock: State<Float>, modifier: Modifier = Modifier, squash: () -> Float = { 0f }, ghost: () -> Float = { 0f }) {
+fun PetArt(id: String, stage: Int, size: Dp, clock: State<Float>, modifier: Modifier = Modifier, squash: () -> Float = { 0f }, ghost: () -> Float = { 0f }, rise: () -> Float = { 1f }) {
     Canvas(modifier.size(size)) {
         val px = this.size.width / 200f
-        scale(px, Offset.Zero) { pet(id, stage, px, clock.value, squash(), ghost()) }
+        scale(px, Offset.Zero) { pet(id, stage, px, clock.value, squash(), ghost(), rise()) }
     }
 }
 
