@@ -1,5 +1,6 @@
 package com.screenless.app.ui
 
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Text
@@ -106,6 +107,8 @@ fun face(size: Int, color: Color, weight: FontWeight, spacing: Float = 0f): Text
         fontWeight = voice(weight, s),
         lineHeight = (s * if (s >= 22) 1.18f else 1.32f).sp,
         letterSpacing = spacing.sp,
+        // Keeps a single word from being left alone on the last line.
+        lineBreak = if (s >= 18) LineBreak.Heading else LineBreak.Paragraph,
     )
 }
 

@@ -190,7 +190,7 @@ object Gatekeeper {
         known(f.pkg)?.let { k ->
             val d = if (k.side == Side.ALLOW) 10 else -10
             val title = if (k.side == Side.ALLOW) "Recognised and allowed" else "Recognised time sink"
-            return Verdict(k, k.side, d, listOf(Check(title, "$name is a well-known ${k.label.lowercase()} app. ${k.blurb}", d)), true)
+            return Verdict(k, k.side, d, listOf(Check(title, "$name is a well-known ${k.label.lowercase()} app.", d)), true)
         }
 
         val v = Votes()

@@ -280,7 +280,7 @@ fun GrowScreen(grew: Nest.Grew, inset: Modifier = Modifier, onDone: () -> Unit) 
         fx.ring(50f, y(), 60f, Color.White, 0.6f)
         fx.ring(50f, y(), 92f, tint, 0.9f)
         fx.burst(40, 50f, y(), listOf(tint, C.gold, Color.White), Bit.STAR, speed = 145f, size = 2f, life = 1.3f)
-        if (gold) fx.rain(40, listOf(tint, C.gold, Color.White))
+        fx.rain(40, listOf(tint, C.gold, Color.White))
         launch(RealTime) {
             pop.snapTo(1f)
             pop.animateTo(0f, spring(dampingRatio = 0.3f, stiffness = 200f))
@@ -297,7 +297,7 @@ fun GrowScreen(grew: Nest.Grew, inset: Modifier = Modifier, onDone: () -> Unit) 
         }
     }
 
-    Room(tint, fx, { glow.value }, { taps.trySend(Unit) }, inset, beams = gold) { w, h ->
+    Room(tint, fx, { glow.value }, { taps.trySend(Unit) }, inset, beams = true) { w, h ->
         val pet = minOf(w * 0.72f, h * 0.44f)
         Box(
             Modifier.offset(x = w * 0.27f, y = h * GROUND - w * 0.04f).size(w * 0.46f, w * 0.09f)

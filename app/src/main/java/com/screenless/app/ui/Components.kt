@@ -1,5 +1,9 @@
 package com.screenless.app.ui
 
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
@@ -121,8 +125,11 @@ fun ToastBanner(message: String?, onDone: () -> Unit, modifier: Modifier = Modif
 fun BottomSheet(visible: Boolean, onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
     Box(Modifier.fillMaxSize()) {
         AnimatedVisibility(visible, enter = fadeIn(tween(200)), exit = fadeOut(tween(160))) {
+            val top = WindowInsets.statusBars.getTop(LocalDensity.current)
             Box(
-                Modifier.fillMaxSize().background(Color(0x99101820))
+                Modifier.fillMaxSize()
+                    // Reaches up over the status bar, which would otherwise stay a bright band.
+                    .drawBehind { drawRect(Color(0x99101820), Offset(0f, -top.toFloat()), Size(size.width, size.height + top)) }
                     .pointerInput(Unit) { detectTapGestures { onDismiss() } },
             )
         }

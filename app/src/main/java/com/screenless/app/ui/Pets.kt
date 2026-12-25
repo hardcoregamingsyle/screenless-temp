@@ -222,7 +222,7 @@ private fun PetTile(p: Pet, lockedTotalMin: Double, clock: State<Float>, onTap: 
         },
     ) {
         PetArt(
-            p.id, p.shown, 72.dp, clock,
+            p.id, p.shown, 88.dp, clock,
             Modifier.align(Alignment.CenterHorizontally).graphicsLayer { translationY = -jump.value.coerceAtLeast(0f) * 16f * density },
             squash = { -jump.value * 0.5f },
         )

@@ -1,5 +1,7 @@
 package com.screenless.app.ui
 
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import android.content.Context
 import android.hardware.Sensor
 import android.hardware.SensorEvent
@@ -110,9 +112,12 @@ fun CardFace(
                         .background(Brush.verticalGradient(listOf(pc.lighten(0.6f), pc.lighten(0.15f)))),
                     contentAlignment = Alignment.Center,
                 ) {
-                    PowerEmblem(def.power, (w * 0.62f).dp, tint = Color.White, alpha = 0.32f)
                     CreatureArt(def.id, Modifier.fillMaxWidth().aspectRatio(1f).padding((w * 0.04f).dp))
                     if (finish > 0) Shimmer(finish, tilt, Modifier.matchParentSize())
+                    Box(
+                        Modifier.align(Alignment.TopStart).padding((w * 0.05f).dp).size((w * 0.2f).dp).background(Color.White, CircleShape),
+                        contentAlignment = Alignment.Center,
+                    ) { PowerEmblem(def.power, (w * 0.14f).dp, tint = def.power.deep()) }
                     if (isNew) {
                         Box(
                             Modifier.align(Alignment.TopEnd).padding((w * 0.04f).dp)

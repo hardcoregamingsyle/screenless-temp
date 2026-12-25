@@ -1,5 +1,7 @@
 package com.screenless.app.ui
 
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -224,8 +226,11 @@ private fun DrawScope.pieces(wins: Int, px: Float, t: Float, bloom: Float, ghost
 
 private fun DrawScope.art(key: String, px: Float, alpha: Float) {
     // Ghosts are anything drawn at less than full strength.
-    stamp(key, Art.valley(key), HEX, px, alpha, if (alpha < 1f) GreyFilter else null)
+    stamp(key, Art.valley(key), HEX, px, alpha, if (alpha < 1f) CUT_OUT else null)
 }
+
+/** A missing piece is one flat shape, so it reads as a space to fill and not as a drawing gone wrong. */
+private val CUT_OUT = ColorFilter.tint(Color(0xFF5C7894), BlendMode.SrcIn)
 
 /** Draws one piece: whole when it is home, and when it is not, a faint grey ghost if [ghosts] are wanted. */
 private inline fun DrawScope.piece(i: Int, wins: Int, bloom: Float, ghosts: Boolean, draw: DrawScope.(Float) -> Unit) {
@@ -234,7 +239,7 @@ private inline fun DrawScope.piece(i: Int, wins: Int, bloom: Float, ghosts: Bool
         if (grow <= 0.001f) return
         scale(grow, Offset(ROOTS[i].x, ROOTS[i].y)) { draw(1f) }
     } else if (ghosts) {
-        draw(0.24f)
+        draw(0.3f)
     }
 }
 

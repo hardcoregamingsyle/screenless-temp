@@ -17,7 +17,7 @@ object Quests {
 
     val POOL = listOf(
         QuestDef("streak3", "Reach a 3-hour clean streak", "flame", 3.0, 5),
-        QuestDef("rip1", "Rip a pack", "pack", 1.0, 4),
+        QuestDef("rip1", "Open a pack", "pack", 1.0, 4),
         QuestDef("trip45", "Stay locked 45 minutes in one go", "lock", 45.0, 6),
         QuestDef("trips2", "Send Moss on 2 trips", "star", 2.0, 5),
         QuestDef("charge180", "Charge 180 minutes", "bolt", 180.0, 8),

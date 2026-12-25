@@ -96,7 +96,7 @@ fun LeagueScreen(s: GameState, onAddFriend: (String) -> Boolean, onRemoveFriend:
             if (friends) {
                 FriendsCard(s, onAddFriend, onRemoveFriend, onNick)
             } else {
-                T("Rivals are game characters, not real people.", 14, C.sub)
+                T("XP this week. Rivals are game characters, not real people.", 14, C.sub)
                 Spacer(Modifier.height(8.dp))
                 rows.forEachIndexed { i, r ->
                     val place = i + 1

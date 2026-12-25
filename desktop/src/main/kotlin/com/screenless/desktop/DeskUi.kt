@@ -109,7 +109,7 @@ private fun Ready(
         Column(Modifier.widthIn(max = 620.dp).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
             Box(Modifier.clip(RoundedCornerShape(Corner.sheet))) {
                 LivingValley(
-                    s.blocks.coerceAtMost(8), hour, null, Mood.HAPPY, clock, fx, mossHop = hop.asState(),
+                    s.blocks.coerceAtMost(8), hour, null, Mood.HAPPY, clock, fx, mossHop = hop.asState(), ghosts = false,
                     onMoss = {
                         Feel.play("moss")
                         scope.launch { hop(hop) }

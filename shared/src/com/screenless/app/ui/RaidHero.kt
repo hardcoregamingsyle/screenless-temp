@@ -169,19 +169,21 @@ fun RaidHero(
             BoxWithConstraints(Modifier.matchParentSize()) {
                 val w = maxWidth
                 val under = with(LocalDensity.current) { bar.toDp() } + 4.dp
+                val bossTalks = said?.second == true
                 AnimatedContent(
                     said ?: (home to false),
-                    Modifier.offset(x = 12.dp, y = maxOf(w * 0.17f, under)).widthIn(max = w * 0.6f),
+                    Modifier.align(if (bossTalks) Alignment.TopEnd else Alignment.TopStart)
+                        .offset(x = if (bossTalks) (-12).dp else 12.dp, y = maxOf(w * 0.17f, under)).widthIn(max = w * 0.6f),
                     transitionSpec = { (fadeIn(tween(140)) + scaleIn(spring(dampingRatio = 0.55f, stiffness = 500f), 0.85f)) togetherWith fadeOut(tween(90)) },
                     label = "said",
                 ) { (text, fromBoss) -> Speech(text, fromBoss) }
             }
         }
-        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(top = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(top = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             when {
                 first -> HeroLine("First mission: lock for 60 seconds to beat ${boss.name}.")
                 night -> HeroLine(
-                    if (Rules.dreamPossible(s)) "Leave the phone till morning: ${Raid.NIGHT_DAMAGE.toInt()} damage and a dream."
+                    if (Rules.dreamPossible(s)) "${Raid.NIGHT_DAMAGE.toInt()} damage and a dream by morning."
                     else "Fights start again with your first pick-up after 4 AM.",
                 )
                 calls.isEmpty() -> HeroLine("Almost bedtime. Lock now and the night takes over at 10 PM.")
@@ -206,7 +208,7 @@ fun RaidHero(
                         when {
                             call == 0 -> "Pick a time: making it adds 25% damage."
                             s.raid.hurt + s.raid.queued + hits >= hp -> "Make it and ${boss.name} goes down."
-                            else -> "$hits damage if you make it. Missing costs nothing."
+                            else -> "$hits damage. Missing it costs nothing."
                         },
                         14, C.sub,
                     )
@@ -231,7 +233,7 @@ fun RaidHero(
                     if (it == 0f) scope.launch { hop.animateTo(0f, spring(dampingRatio = 0.4f, stiffness = 400f)) }
                 },
             )
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(8.dp))
             HeroEgg(s, clock, extra = if (night) 0 else call, onOpen = onNest)
         }
     }
@@ -282,7 +284,7 @@ private fun HeroEgg(s: GameState, clock: State<Float>, extra: Int, onOpen: (() -
                 when {
                     left == 0 -> "The egg is about to hatch!"
                     extra >= left -> "This lock hatches the egg!"
-                    else -> "Egg hatches in $left locked ${if (left == 1) "minute" else "minutes"}"
+                    else -> "Egg hatches in $left locked min"
                 },
                 14, if (soon) C.goldDk else C.ink, FontWeight.ExtraBold,
             )
@@ -304,12 +306,12 @@ private fun Speech(text: String, boss: Boolean) {
     val bg = if (boss) C.night else C.surface
     Box(
         Modifier
-            .padding(bottom = 9.dp, end = 9.dp)
+            .padding(bottom = 9.dp)
             .drawBehind {
                 val d = density
                 val p = Path()
                 if (boss) {
-                    p.moveTo(size.width - 1f, size.height * 0.5f - 8f * d); p.lineTo(size.width + 9f * d, size.height * 0.5f + 4f * d); p.lineTo(size.width - 1f, size.height * 0.5f + 10f * d)
+                    p.moveTo(size.width - 60f * d, size.height - 1f); p.lineTo(size.width - 42f * d, size.height + 9f * d); p.lineTo(size.width - 40f * d, size.height - 1f)
                 } else {
                     p.moveTo(30f * d, size.height - 1f); p.lineTo(40f * d, size.height + 9f * d); p.lineTo(50f * d, size.height - 1f)
                 }

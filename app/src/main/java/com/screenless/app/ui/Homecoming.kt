@@ -1,5 +1,7 @@
 package com.screenless.app.ui
 
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -106,7 +108,7 @@ fun HomecomingScreen(s: GameState, h: Actions.Homecoming, hour: Float, onSendOut
             hat = s.meta.hat,
             inset = bars,
             trophyCard = { pull ->
-                Box(Modifier.width(118.dp)) {
+                Box(Modifier.width(104.dp)) {
                     CardFace(Cards.byId.getValue(pull.cardId), Modifier.fillMaxWidth(), finish = pull.finish, serial = pull.serial, isNew = pull.isNew)
                 }
             },
@@ -321,6 +323,8 @@ private fun BagStage(s: GameState, h: Actions.Homecoming, onSendOut: () -> Unit,
             if (l.gems > 0) Feel.play("gem", rate = 1f + i * 0.06f, volume = 0.6f)
             pause(110)
         }
+        // Coming home with something is the moment the whole lock was for.
+        if (h.loot.isNotEmpty()) fx.burst(24, 50f, fx.height * 0.28f, listOf(C.gold, C.green, C.blue), Bit.PAPER, speed = 90f, size = 1.6f, life = 1.4f, up = 36f)
         if (best >= 0) {
             rarityFeel(best)
             if (best >= Rarity.EPIC.ordinal) {
@@ -344,8 +348,8 @@ private fun BagStage(s: GameState, h: Actions.Homecoming, onSendOut: () -> Unit,
                 if (h.loot.isNotEmpty()) {
                     Spacer(Modifier.height(24.dp))
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        RewardTile("gem", if (counted) gems else 0, "gems", Modifier.weight(1f).appear(1, 160L))
-                        RewardTile("star", if (counted) shards else 0, "shards", Modifier.weight(1f).appear(2, 160L))
+                        RewardTile("gem", if (counted) gems else 0, "gems", C.blue, Color.White, C.blueDk, Modifier.weight(1f).appear(1, 160L))
+                        RewardTile("star", if (counted) shards else 0, "shards", C.gold, C.ink, C.goldDk, Modifier.weight(1f).appear(2, 160L))
                         if (lit) FlameTile(s.adv.flame, Modifier.weight(1f).appear(3, 160L))
                     }
                 }
@@ -373,12 +377,25 @@ private fun BagStage(s: GameState, h: Actions.Homecoming, onSendOut: () -> Unit,
     }
 }
 
+/** A prize tile: its name on a band of its colour, the thing and how many underneath. */
 @Composable
-private fun RewardTile(icon: String, value: Int, label: String, modifier: Modifier) {
-    Card(modifier, pad = 12.dp) {
-        Icon(icon, 32.dp, Modifier.align(Alignment.CenterHorizontally))
-        CountText(value, 22, C.ink, Modifier.align(Alignment.CenterHorizontally), FontWeight.ExtraBold)
-        T(label, 12, C.sub, FontWeight.Bold, Modifier.align(Alignment.CenterHorizontally))
+private fun PrizeTile(label: String, color: Color, onColor: Color, modifier: Modifier, content: @Composable ColumnScope.() -> Unit) {
+    val shape = RoundedCornerShape(Corner.card)
+    Column(modifier.background(color, shape).padding(2.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        T(label.uppercase(), 12, onColor, FontWeight.ExtraBold, Modifier.padding(vertical = 4.dp), spacing = 0.6f, maxLines = 1)
+        Column(
+            Modifier.fillMaxWidth().background(C.surface, RoundedCornerShape(Corner.tile)).padding(vertical = 12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            content = content,
+        )
+    }
+}
+
+@Composable
+private fun RewardTile(icon: String, value: Int, label: String, color: Color, onColor: Color, number: Color, modifier: Modifier) {
+    PrizeTile(label, color, onColor, modifier) {
+        Icon(icon, 32.dp)
+        CountText(value, 28, number, weight = FontWeight.Black)
     }
 }
 
@@ -396,8 +413,8 @@ private fun FlameTile(days: Int, modifier: Modifier) {
         grow.animateTo(1f, spring(dampingRatio = 0.35f, stiffness = 260f))
     }
     Box(modifier) {
-        Card(pad = 12.dp) {
-            Box(Modifier.size(32.dp).align(Alignment.CenterHorizontally), contentAlignment = Alignment.Center) {
+        PrizeTile("day flame", C.orange, Color.White, Modifier.fillMaxWidth()) {
+            Box(Modifier.size(32.dp), contentAlignment = Alignment.Center) {
                 Icon("flame", 32.dp, grey = true, alpha = 1f - grow.value.coerceIn(0f, 1f))
                 Icon("flame", 32.dp, Modifier.graphicsLayer {
                     transformOrigin = TransformOrigin(0.5f, 0.95f)
@@ -406,8 +423,7 @@ private fun FlameTile(days: Int, modifier: Modifier) {
                     scaleY = grow.value * (1f + f)
                 })
             }
-            T("$days", 22, C.orange, FontWeight.ExtraBold, Modifier.align(Alignment.CenterHorizontally))
-            T("day flame", 12, C.sub, FontWeight.Bold, Modifier.align(Alignment.CenterHorizontally))
+            T("$days", 28, C.orange, FontWeight.Black)
         }
         FxLayer(fx, Modifier.matchParentSize())
     }

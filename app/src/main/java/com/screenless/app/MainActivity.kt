@@ -371,16 +371,18 @@ private fun Root(shot: String?) {
 
     // Wide enough for a side rail and two columns: tablets, unfolded phones, big windows.
     val wide = LocalConfiguration.current.screenWidthDp >= 700
+    // Home's two columns need the width to spare; an upright tablet reads better as one.
+    val across = wide && LocalConfiguration.current.screenWidthDp > LocalConfiguration.current.screenHeightDp
 
     Box(Modifier.fillMaxSize().background(C.bg)) {
         val screen: @Composable (Modifier) -> Unit = { m ->
             Box(m, contentAlignment = Alignment.TopCenter) {
                 // Home uses the whole width. Everything else reads better as one centred column.
-                Box(if (wide && tab != 0) Modifier.widthIn(max = 680.dp) else Modifier) { when (tab) {
+                Box(if (wide && (tab != 0 || !across)) Modifier.widthIn(max = 680.dp) else Modifier) { when (tab) {
                     0 -> HomeScreen(
                         s = s,
                         hasUsage = usageOk,
-                        wide = wide,
+                        wide = across,
                         onCall = { m2 -> Store.update { Actions.call(it, m2) } },
                         onLaunch = { send() },
                         onRip = onRip,

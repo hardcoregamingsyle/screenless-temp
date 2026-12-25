@@ -354,7 +354,9 @@ fun BattleScreen(
         contentAlignment = Alignment.TopCenter,
     ) {
         Crossfade(act == Act.RESTORE, Modifier.fillMaxSize(), tween(280), label = "reward") { back ->
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+            BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+                // The fight is drawn to the width, so on a screen wider than tall the width is held back.
+                val cap = if (maxWidth > maxHeight) minOf(560.dp, maxHeight * 0.66f) else 560.dp
                 if (back) {
                     // Held on to, because the next boss may already be up while this fades out.
                     val done = remember { blow }
@@ -369,7 +371,7 @@ fun BattleScreen(
                     })
                     Box(Modifier.fillMaxSize().drawBehind { drawRect(STAGE_TOP, alpha = focus.value * 0.6f) })
                     SpeedLines(Offset(0.56f, BOSS_Y), clock) { focus.value }
-                    BoxWithConstraints(fx.shaken(inset.widthIn(max = 560.dp).fillMaxSize())) {
+                    BoxWithConstraints(fx.shaken(inset.widthIn(max = cap).fillMaxSize())) {
                         val w = maxWidth
                         val h = maxHeight
                         // On a short screen the words step back so they do not cover the fight.
@@ -384,12 +386,17 @@ fun BattleScreen(
                             Spacer(Modifier.height(8.dp))
                             HpBar(blow.hp, hurt, height = 16.dp)
                         }
-                        Column(
+                        Box(
                             Modifier.fillMaxWidth().padding(horizontal = 20.dp).offset(y = under + 8.dp).graphicsLayer { alpha = intro.value },
-                            horizontalAlignment = Alignment.CenterHorizontally,
+                            contentAlignment = Alignment.TopCenter,
                         ) {
-                            T(headline, 16, Color.White, FontWeight.ExtraBold, align = TextAlign.Center)
-                            for (n in notes) T(n, 14, C.gold, FontWeight.Bold, align = TextAlign.Center)
+                            Column(
+                                Modifier.background(C.night900.copy(alpha = 0.78f), RoundedCornerShape(Corner.tile)).padding(horizontal = 12.dp, vertical = 8.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                            ) {
+                                T(headline, 16, Color.White, FontWeight.ExtraBold, align = TextAlign.Center)
+                                for (n in notes) T(n, 14, C.gold, FontWeight.Bold, align = TextAlign.Center)
+                            }
                         }
                         Box(
                             Modifier.offset(x = w * 0.33f, y = h * BOSS_Y + w * 0.26f).size(w * 0.46f, w * 0.07f)
@@ -417,8 +424,9 @@ fun BattleScreen(
                             },
                             fx, hurt = act == Act.LAST_WORDS,
                         )
+                        val lift by animateFloatAsState(if (act == Act.STANDING) 0.07f else 0f, label = "lift")
                         // Moss glows hotter with every hit.
-                        Canvas(Modifier.offset(x = w * -0.04f, y = h * 0.66f - w * 0.22f).size(w * 0.56f)) {
+                        Canvas(Modifier.offset(x = w * -0.04f, y = h * (0.66f - lift) - w * 0.22f).size(w * 0.56f)) {
                             val k = maxOf(heat.value * 0.7f, focus.value)
                             if (k > 0.02f) {
                                 val r = size.minDimension / 2f * (0.94f + 0.06f * sin(clock.value * 12f))
@@ -428,7 +436,7 @@ fun BattleScreen(
                         }
                         Moss(
                             if (act == Act.FIGHT && !hyped) Mood.HAPPY else Mood.HYPE, w * 0.42f,
-                            Modifier.offset(x = w * 0.03f, y = h * 0.66f - w * 0.2f).graphicsLayer {
+                            Modifier.offset(x = w * 0.03f, y = h * (0.66f - lift) - w * 0.2f).graphicsLayer {
                                 val l = lunge.value
                                 val f = focus.value * (1f - l)
                                 transformOrigin = TransformOrigin(0.5f, 0.9f)
@@ -441,7 +449,7 @@ fun BattleScreen(
                             hat = hat, wave = act == Act.STANDING,
                         )
                         Row(
-                            Modifier.offset(x = w * 0.46f, y = h * 0.70f),
+                            Modifier.offset(x = w * 0.46f, y = h * (0.70f - lift)),
                             horizontalArrangement = Arrangement.spacedBy(2.dp),
                         ) {
                             for ((k, id) in battle.crew.withIndex()) {
@@ -474,8 +482,7 @@ fun BattleScreen(
                             ) {
                                 val left = blow.hp - blow.to
                                 T("$dealt damage", if (short) 22 else 34, Color.White, FontWeight.ExtraBold)
-                                T("${boss.name} has $left health left. ${locksLeft(left)}", if (short) 12 else 14, C.nightText, align = TextAlign.Center)
-                                for (n in notes) T(n, if (short) 12 else 14, C.gold, FontWeight.Bold, align = TextAlign.Center)
+                                T("${boss.name} has $left health left. ${locksLeft(left, battle.bonusPct)}", if (short) 12 else 14, C.nightText, align = TextAlign.Center)
                                 Spacer(Modifier.height(12.dp))
                                 Chunky("Continue", { taps.trySend(Unit) }, Modifier.fillMaxWidth(), padV = if (short) 8.dp else 14.dp)
                             }
@@ -537,14 +544,16 @@ private const val GONE_Y = 0.2f
 private const val BOSS_Y = 0.39f
 
 /** Puts the health that is left into something you can picture. */
-fun locksLeft(hp: Int): String {
-    val hours = hp / 75f
+fun locksLeft(hp: Int, bonusPct: Int = 0): String {
+    // Cards in the crew make every lock hit harder, so there is less to do than the bare number says.
+    val need = hp / (1.0 + bonusPct / 100.0)
+    val hours = need / 75.0
     return when {
-        hp <= Raid.damage(15) -> "One short lock would finish it."
-        hours <= 1f -> "One good hour would finish it."
-        hours <= 2f -> "Two one-hour locks, or one long one."
+        need <= Raid.damage(15) -> "One short lock would finish it."
+        hours <= 1.0 -> "One good hour would finish it."
+        hours <= 2.0 -> "Two one-hour locks, or one long one."
         else -> {
-            val two = kotlin.math.ceil(hp / Raid.damage(120)).toInt()
+            val two = kotlin.math.ceil(need / Raid.damage(120)).toInt()
             if (two <= 1) "A two-hour lock would finish it." else "About $two two-hour locks to go."
         }
     }
@@ -579,8 +588,8 @@ private fun Restored(
     val again = blow.wins >= Raid.BOSSES.size
     Rays(C.gold, clock, y = 0.36f) { bloom.value }
     BoxWithConstraints(inset.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-        // On short, wide screens the picture gives up some width so the prize still fits under it.
-        val picture = maxHeight * 0.55f
+        // The picture gives up width on short screens, so the prize card under it is never cut off.
+        val picture = maxHeight * 0.42f
         Column(
             Modifier.widthIn(max = 520.dp).fillMaxSize().padding(horizontal = 20.dp, vertical = 12.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -596,7 +605,10 @@ private fun Restored(
                     ValleyScene(Raid.restored(blow.wins + 1), hour, clock, bloom = bloom)
                 }
                 Spacer(Modifier.height(12.dp))
-                T("You beat ${boss.name}. ${boss.trick}", 16, Color.White, modifier = Modifier.appear(3), align = TextAlign.Center)
+                Column(Modifier.appear(3), horizontalAlignment = Alignment.CenterHorizontally) {
+                    T("You beat ${boss.name}.", 16, Color.White, FontWeight.ExtraBold, align = TextAlign.Center)
+                    T("Its trick: ${boss.trick.replaceFirstChar { it.lowercase() }}", 14, Color.White, align = TextAlign.Center)
+                }
                 if (trophy != null) {
                     Spacer(Modifier.height(16.dp))
                     Row(Modifier.appear(6), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {

@@ -1,5 +1,7 @@
 package com.screenless.app.ui
 
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -229,7 +231,7 @@ private fun PlaceTile(p: Place, visits: Int, modifier: Modifier) {
     val found = visits > 0
     Column(
         modifier
-            .background(if (found) p.power.deep() else C.bgSoft, RoundedCornerShape(Corner.tile))
+            .background(if (found) readable(p.power.deep()) else C.bgSoft, RoundedCornerShape(Corner.tile))
             .padding(12.dp)
             .heightIn(min = 124.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -239,3 +241,6 @@ private fun PlaceTile(p: Place, visits: Int, modifier: Modifier) {
         T(if (found) p.story else "Not found yet", 12, if (found) Color.White else C.faint)
     }
 }
+
+/** White story text goes on these, so a light colour is deepened until it can be read. */
+private fun readable(c: Color): Color = if (c.luminance() > 0.18f) lerp(c, Color.Black, 0.3f) else c

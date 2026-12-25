@@ -1,5 +1,6 @@
 package com.screenless.app.ui
 
+import androidx.compose.runtime.derivedStateOf
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -75,6 +76,9 @@ fun HomeScreen(
     val clock = LocalTime.now()
     val hour = clock.hour + clock.minute / 60f
     var sheet by remember { mutableStateOf<HomeSheet?>(null) }
+    val scroll = rememberScrollState()
+    val side = rememberScrollState()
+    val scrolled by remember { derivedStateOf { scroll.value > 0 || side.value > 0 } }
     val top: @Composable () -> Unit = {
         if (!hasUsage) UsageCard(onOpenUsage)
         RaidHero(s, now, hour, onCall, onLaunch, Modifier.appear(1), onOpenPets)
@@ -98,20 +102,21 @@ fun HomeScreen(
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
             TopBar(s, { sheet = HomeSheet.FLAME }, { sheet = HomeSheet.PACK })
+            Box(Modifier.fillMaxWidth().height(2.dp).background(if (scrolled) C.line else C.bg))
             if (wide) {
                 // Side by side on a tablet: the valley stays put while the rest scrolls.
                 Row(Modifier.fillMaxSize()) {
-                    Column(Modifier.weight(1.1f).verticalScroll(rememberScrollState())) {
+                    Column(Modifier.weight(1.1f).verticalScroll(scroll)) {
                         top()
                         Spacer(Modifier.height(24.dp))
                     }
-                    Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+                    Column(Modifier.weight(1f).verticalScroll(side)) {
                         rest()
                         Spacer(Modifier.height(24.dp))
                     }
                 }
             } else {
-                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+                Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
                     top()
                     Spacer(Modifier.height(24.dp))
                     rest()
@@ -174,12 +179,10 @@ private fun PackRow(s: GameState, onRip: () -> Unit, onInfo: () -> Unit, modifie
     val risk = if (s.meta.guards > 0) "A guard covers one slip." else "A scroll slip loses it."
     val inf = rememberInfiniteTransition(label = "pack")
     val bob = inf.animateFloat(0f, 1f, infiniteRepeatable(tween(1300), RepeatMode.Reverse), label = "bob")
-    Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+    val row = @Composable {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Box(
-                Modifier.size(56.dp)
-                    .graphicsLayer { translationY = if (tier >= 0) -4f * bob.value * density else 0f }
-                    .then(if (tier >= 0) Modifier.bouncy(onRip) else Modifier),
+                Modifier.size(56.dp).graphicsLayer { translationY = if (tier >= 0) -4f * bob.value * density else 0f },
                 contentAlignment = Alignment.Center,
             ) {
                 if (tier >= 0) PackIcon(tier, 56.dp) else Icon("pack", 48.dp, grey = true, alpha = 0.55f)
@@ -208,10 +211,16 @@ private fun PackRow(s: GameState, onRip: () -> Unit, onInfo: () -> Unit, modifie
                     if (c < 0) C.red else if (tier < 0) C.green else tierColor(tier),
                     height = 8.dp,
                 )
+                if (tier >= 0) T("TAP TO OPEN", 14, tierDark(tier), FontWeight.ExtraBold, spacing = 0.6f)
             }
             InfoDot(onInfo)
         }
-        if (tier >= 0) Quiet("Open pack", onRip, color = C.greenDk)
+    }
+    // Only a pack that can be opened stands up off the page.
+    if (tier >= 0) {
+        Card(modifier, border = tierColor(tier), edge = tierColor(tier), pad = 12.dp, onClick = onRip) { row() }
+    } else {
+        Box(modifier.fillMaxWidth()) { row() }
     }
 }
 
@@ -317,7 +326,7 @@ private fun QuestList(s: GameState, onClaim: (QuestDef) -> Unit, onChest: () -> 
                 }
                 when {
                     claimed -> Glyph("check", 24.dp, C.green, width = 3f)
-                    done -> Quiet("Claim +${q.reward}", { onClaim(q) }, color = C.blueDk)
+                    done -> Chunky("+${q.reward}", { onClaim(q) }, color = C.blue, dark = C.blueDk, size = 14, icon = "gem", padV = 8.dp)
                     else -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         T("+${q.reward}", 14, C.faint, FontWeight.Bold)
                         Icon("gem", 16.dp, grey = true, alpha = 0.7f)
@@ -328,7 +337,7 @@ private fun QuestList(s: GameState, onClaim: (QuestDef) -> Unit, onChest: () -> 
         if (qs.all { it.id in s.day.claimed }) {
             val opened = Quests.CHEST_ID in s.day.claimed
             ListRow("Quest chest", note = if (opened) "Opened. Come back tomorrow." else "All quests done.", icon = "chest") {
-                if (!opened) Quiet("Open +${Quests.CHEST_REWARD}", onChest, color = C.blueDk)
+                if (!opened) Chunky("+${Quests.CHEST_REWARD}", onChest, color = C.blue, dark = C.blueDk, size = 14, icon = "gem", padV = 8.dp)
             }
         }
     }

@@ -204,14 +204,14 @@ fun AuthScreen(
         Row(Modifier.fillMaxWidth().height(52.dp), verticalAlignment = Alignment.CenterVertically) {
             if (onBack != null) RoundGlyphButton("back", onBack)
         }
-        Moss(Mood.HAPPY, 104.dp, wave = true)
+        Moss(Mood.HAPPY, 88.dp, wave = true)
         Spacer(Modifier.height(8.dp))
         T(if (signUp) "Create your profile" else "Welcome back", 28, C.ink, FontWeight.ExtraBold, align = TextAlign.Center)
         T(
-            if (signUp) "Your name on your profile and league spot." else "Pick up where you left off.",
+            if (signUp) "Pick a name for your profile and league spot." else "Pick up where you left off.",
             14, C.sub, align = TextAlign.Center,
         )
-        Spacer(Modifier.height(24.dp))
+        Spacer(Modifier.height(16.dp))
 
         // Google
         Card(pad = 14.dp, onClick = { if (!busy) google() }) {
@@ -255,9 +255,8 @@ fun AuthScreen(
         Spacer(Modifier.height(8.dp))
         Quiet(if (signUp) "I have an account" else "Create an account", { signUp = !signUp; error = null })
         if (onGuest != null) Quiet("Continue as guest", onGuest, color = C.faint)
-        Spacer(Modifier.height(8.dp))
         T(
-            "Email accounts live on this phone only. Nothing about your screen time is uploaded.",
+            "Email accounts stay on this phone. Your screen time is never uploaded.",
             12, C.faint, align = TextAlign.Center,
         )
         Spacer(Modifier.height(24.dp))

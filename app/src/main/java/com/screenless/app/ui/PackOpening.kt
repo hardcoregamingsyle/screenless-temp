@@ -437,7 +437,10 @@ private fun RevealStage(result: PackResult, fx: Fx, onFinish: () -> Unit) {
                     }
                 }
             }
-            Spacer(Modifier.height(16.dp))
+            Box(Modifier.fillMaxWidth().height(40.dp), contentAlignment = Alignment.Center) {
+                if (flipped) T("\"${Cards.byId.getValue(pull.cardId).flavor}\"", 14, C.nightText, modifier = Modifier.appear(1), align = TextAlign.Center, maxLines = 2)
+            }
+            Spacer(Modifier.height(8.dp))
             Chunky(
                 if (!flipped) "Flip" else if (idx < result.pulls.lastIndex) "Next card" else "See them all",
                 { onTap() },

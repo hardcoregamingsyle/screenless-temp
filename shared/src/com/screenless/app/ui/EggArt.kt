@@ -108,7 +108,7 @@ fun EggArt(power: Power, clock: State<Float>, modifier: Modifier = Modifier, war
 
 // ---- pets, on the 200 x 200 grid the cards use, standing on y = 188 ----
 
-private val CUP = path("M42 146L56 136L70 150L85 137L100 151L115 137L130 150L144 136L158 146C160 178 134 199 100 199C66 199 40 178 42 146Z")
+private val CUP = path("M42 156L56 146L70 160L85 147L100 161L115 147L130 160L144 146L158 156C160 182 134 199 100 199C66 199 40 182 42 156Z")
 private val CUP_SPOTS = listOf(floatArrayOf(66f, 172f, 8f), floatArrayOf(104f, 182f, 10f), floatArrayOf(138f, 164f, 7f))
 
 /** Turns every colour into a shade of gold: dark becomes brown, white becomes pale gold. [white] 0..1 washes it out. */
@@ -153,12 +153,15 @@ internal fun DrawScope.pet(id: String, stage: Int, px: Float, t: Float, squash: 
             pale > 0f -> ColorFilter.tint(Color.White.copy(alpha = pale), BlendMode.SrcAtop)
             else -> null
         }
-        if (white == null) {
-            scale(rise, rise, foot) { stamp("c.$id", Art.creature(id), CREATURE_COLORS, px * k) }
-        } else {
-            // The first layer is the shadow on the ground. It stays a shadow, whatever colour the pet is.
-            stamp("c.$id.shade", SHADES.getOrPut(id) { Art.creature(id).take(1) }, CREATURE_COLORS, px * k)
-            scale(rise, rise, foot) { stamp("c.$id.body", BODIES.getOrPut(id) { Art.creature(id).drop(1) }, CREATURE_COLORS, px * k, 1f, white) }
+        // The mushroom's face sits low under its cap, where the shell would cover it.
+        translate(0f, if (stage == 0 && id == "flo2") -14f else 0f) {
+            if (white == null) {
+                scale(rise, rise, foot) { stamp("c.$id", Art.creature(id), CREATURE_COLORS, px * k) }
+            } else {
+                // The first layer is the shadow on the ground. It stays a shadow, whatever colour the pet is.
+                stamp("c.$id.shade", SHADES.getOrPut(id) { Art.creature(id).take(1) }, CREATURE_COLORS, px * k)
+                scale(rise, rise, foot) { stamp("c.$id.body", BODIES.getOrPut(id) { Art.creature(id).drop(1) }, CREATURE_COLORS, px * k, 1f, white) }
+            }
         }
         if (stage == 0) {
             val p = card.power
