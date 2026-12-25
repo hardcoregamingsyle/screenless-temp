@@ -23,6 +23,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
@@ -41,9 +43,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
@@ -86,7 +90,7 @@ fun Modifier.appear(index: Int = 0, step: Long = 55L): Modifier = composed {
     }
 }
 
-/** The chunky 3D button. Presses down into its own shadow. */
+/** The one solid button: the thing to do on a screen. It presses down into its own edge. */
 @Composable
 fun Chunky(
     text: String,
@@ -98,14 +102,14 @@ fun Chunky(
     enabled: Boolean = true,
     size: Int = 16,
     icon: String? = null,
-    padV: Dp = 15.dp,
+    padV: Dp = 14.dp,
 ) {
     val src = remember { MutableInteractionSource() }
     val pressed by src.collectIsPressedAsState()
     LaunchedEffect(pressed) { if (pressed && enabled) Feel.tap() }
-    val depth = 5.dp
+    val depth = DEPTH
     val dy by animateDpAsState(if (pressed && enabled) depth else 0.dp, spring(dampingRatio = 0.6f, stiffness = 900f), label = "dy")
-    val shape = RoundedCornerShape(16.dp)
+    val shape = RoundedCornerShape(Corner.card)
     val face = if (enabled) color else C.locked
     val edge = if (enabled) dark else C.lockedDk
     Box(modifier.padding(bottom = depth), propagateMinConstraints = true) {
@@ -121,7 +125,7 @@ fun Chunky(
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (icon != null) Icon(icon, (size + 8).dp)
-                T(text, size, if (enabled) textColor else C.faint, FontWeight.Black, align = TextAlign.Center, spacing = 0.4f)
+                T(text.uppercase(), size, if (enabled) textColor else C.faint, FontWeight.ExtraBold, align = TextAlign.Center, spacing = 0.6f)
             }
         }
     }
@@ -172,14 +176,14 @@ fun HoldButton(
             pause((150 - 95 * p.value).toInt())
         }
     }
-    val shape = RoundedCornerShape(20.dp)
+    val shape = RoundedCornerShape(Corner.card)
     Box(
         modifier
             .graphicsLayer {
                 val s = 1f + p.value * 0.03f
                 scaleX = s; scaleY = s - p.value * 0.05f
             }
-            .padding(bottom = 6.dp)
+            .padding(bottom = DEPTH)
             .semantics(mergeDescendants = true) {
                 role = Role.Button
                 // Screen readers cannot hold, so a normal activation counts.
@@ -195,19 +199,25 @@ fun HoldButton(
             },
         propagateMinConstraints = true,
     ) {
-        Box(Modifier.matchParentSize().offset(y = 6.dp).background(dark, shape))
+        Box(Modifier.matchParentSize().offset(y = DEPTH).background(dark, shape))
         Box(
             Modifier.clip(shape).background(color)
                 .drawBehind { drawRect(fill, size = Size(size.width * p.value, size.height)) }
                 .padding(horizontal = 18.dp, vertical = 17.dp),
             contentAlignment = Alignment.Center,
         ) {
-            T(if (down) holding else text, 17, if (p.value > 0.5f) C.ink else Color.White, FontWeight.Black, align = TextAlign.Center, spacing = 0.4f)
+            T((if (down) holding else text).uppercase(), 18, if (p.value > 0.5f) C.ink else Color.White, FontWeight.ExtraBold, align = TextAlign.Center, spacing = 0.6f)
         }
     }
 }
 
-/** A white card with a hairline border and a thicker bottom edge. */
+/** How far a thing you can press stands off the page. Nothing else has an edge. */
+val DEPTH = 4.dp
+
+/**
+ * A bordered box. Give it [onClick] and it stands up off the page and presses down; without one it lies
+ * flat, so that nothing looks like a button unless it is one. Tints are laid over white, never see-through.
+ */
 @Composable
 fun Card(
     modifier: Modifier = Modifier,
@@ -215,18 +225,91 @@ fun Card(
     border: Color = C.line,
     edge: Color = C.lineDk,
     pad: Dp = 16.dp,
-    radius: Dp = 20.dp,
+    radius: Dp = Corner.card,
     onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val shape = RoundedCornerShape(radius)
+    val face = color.compositeOver(Color.White)
+    val line = border.compositeOver(face)
+    val body = @Composable { m: Modifier ->
+        Column(m.fillMaxWidth().background(face, shape).border(BorderStroke(2.dp, line), shape).padding(pad), content = content)
+    }
+    if (onClick == null) {
+        body(modifier)
+    } else {
+        Box(modifier.bouncy(onClick, pressedScale = 0.98f).fillMaxWidth().padding(bottom = DEPTH)) {
+            Box(Modifier.matchParentSize().offset(y = DEPTH).background(edge.compositeOver(Color.White), shape))
+            body(Modifier)
+        }
+    }
+}
+
+/** A quiet second choice: words only, with room around them to hit. */
+@Composable
+fun Quiet(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, color: Color = C.sub) {
+    Box(modifier.heightIn(min = 48.dp).bouncy(onClick).padding(horizontal = 16.dp), contentAlignment = Alignment.Center) {
+        T(text.uppercase(), 14, color, FontWeight.ExtraBold, align = TextAlign.Center, spacing = 0.6f)
+    }
+}
+
+/** One of a few to pick from. The picked one is green, the same everywhere. */
+@Composable
+fun Choice(text: String, on: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, icon: String? = null) {
+    val shape = RoundedCornerShape(Corner.tile)
+    val face = if (on) C.greenTint else C.surface
+    val line = if (on) C.green else C.line
+    Box(modifier.bouncy(onClick).padding(bottom = DEPTH), propagateMinConstraints = true) {
+        Box(Modifier.matchParentSize().offset(y = DEPTH).background(line, shape))
+        Row(
+            Modifier.background(face, shape).border(BorderStroke(2.dp, line), shape).heightIn(min = 44.dp).padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+        ) {
+            if (icon != null) Icon(icon, 20.dp)
+            T(text, 14, if (on) C.greenDk else C.sub, FontWeight.ExtraBold, maxLines = 1)
+        }
+    }
+}
+
+/** One line of a list: picture, name, a short note under it, and whatever goes at the end. No box. */
+@Composable
+fun ListRow(
+    title: String,
+    modifier: Modifier = Modifier,
+    note: String? = null,
+    icon: String? = null,
+    onClick: (() -> Unit)? = null,
+    trailing: @Composable () -> Unit = {},
+) {
     val m = if (onClick != null) modifier.bouncy(onClick, pressedScale = 0.98f) else modifier
-    Box(m.fillMaxWidth().padding(bottom = 3.dp)) {
-        Box(Modifier.matchParentSize().offset(y = 3.dp).background(edge, shape))
-        Column(
-            Modifier.fillMaxWidth().background(color, shape).border(BorderStroke(2.dp, border), shape).padding(pad),
-            content = content,
-        )
+    Row(
+        m.fillMaxWidth().heightIn(min = 64.dp).padding(vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        if (icon != null) Icon(icon, 32.dp)
+        Column(Modifier.weight(1f)) {
+            T(title, 16, C.ink, FontWeight.ExtraBold)
+            if (note != null) T(note, 14, C.sub)
+        }
+        trailing()
+    }
+}
+
+/** The hairline between list lines. */
+@Composable
+fun Rule(modifier: Modifier = Modifier) {
+    Box(modifier.fillMaxWidth().height(2.dp).background(C.line))
+}
+
+/** A small "?" that opens the rules, so that screens do not have to carry them. */
+@Composable
+fun InfoDot(onClick: () -> Unit, modifier: Modifier = Modifier, color: Color = C.faint) {
+    Box(modifier.size(44.dp).bouncy(onClick).semantics { contentDescription = "How this works" }, contentAlignment = Alignment.Center) {
+        Box(Modifier.size(26.dp).border(BorderStroke(2.dp, color), CircleShape), contentAlignment = Alignment.Center) {
+            T("?", 14, color, FontWeight.ExtraBold)
+        }
     }
 }
 

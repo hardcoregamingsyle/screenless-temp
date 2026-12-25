@@ -9,21 +9,25 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -41,10 +45,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.screenless.app.data.Cards
 import com.screenless.app.data.GameState
@@ -54,14 +58,17 @@ import com.screenless.app.engine.Rules
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
-private fun callLabel(min: Int): String = if (min >= 60) "${min / 60} h" else "$min m"
+/** More than two and the little ones turn into clutter. The rest are in the pet book. */
+private const val HOME_PETS = 2
+
+private fun callLabel(min: Int): String = if (min >= 60) "${min / 60}h" else "${min}m"
 
 /** Damage a lock of [minutes] would do for this player, target bonus included. */
 fun previewDamage(s: GameState, minutes: Int): Int =
     (Raid.damage(minutes) * (1 + Raid.CALL_BONUS) * (1 + Raid.bonus(Raid.crew(s.col.cards)))).roundToInt()
 
 /**
- * The top of Home: the valley, whoever is standing in it, and the button that sends Moss off.
+ * The top of Home: the valley edge to edge, whoever is standing in it, and under it the button that sends Moss off.
  * Everything here points at one thing, which is putting the phone down.
  * [onNest] opens the pet book.
  */
@@ -94,8 +101,11 @@ fun RaidHero(
     val pulled = remember { floatArrayOf(0f) }
     // How far down the health bar reaches. It grows with the size of the letters.
     var bar by remember { mutableIntStateOf(0) }
-    val family = remember(s.nest, s.meta.createdAt) { familyOf(s) }
-    val eggLeft = Nest.left(s.nest)
+    val family = remember(s.nest, s.meta.createdAt) {
+        // The ones let out most recently are the ones shown.
+        val shown = s.nest.pets.filter { it.out }.sortedByDescending { it.turn }.take(HOME_PETS).map { it.id }.toSet()
+        familyOf(s).let { all -> all.copy(pets = all.pets.filter { it.id in shown }) }
+    }
 
     LaunchedEffect(said) {
         if (said != null) {
@@ -104,7 +114,7 @@ fun RaidHero(
         }
     }
 
-    Column(modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(Color(0xFF1C2350))) {
+    Column(modifier.fillMaxWidth()) {
         Box(Modifier.clipToBounds()) {
             LivingValley(
                 Raid.restored(wins), hour, boss.id, if (hold > 0.02f) Mood.HYPE else Voice.mood(s, now), clock, fx,
@@ -146,62 +156,60 @@ fun RaidHero(
                     fx.burst(6, at.x, at.y, listOf(family.egg.main().lighten(0.4f), Color.White), Bit.STAR, speed = 24f, size = 1f, life = 0.6f, up = 16f)
                     said = EGG_LINES[pokes % EGG_LINES.size] to false
                 },
+                // Only what has been won back: grey shapes behind the health bar looked like a fault.
+                ghosts = false,
             )
             // A dark band behind the name keeps it readable at noon and at midnight.
-            Box(Modifier.matchParentSize().background(Brush.verticalGradient(0f to Color(0xD0101436), 0.17f to Color(0x99101436), 0.34f to Color.Transparent)))
+            Box(Modifier.matchParentSize().background(Brush.verticalGradient(0f to C.night900.copy(alpha = 0.82f), 0.17f to C.night900.copy(alpha = 0.6f), 0.34f to Color.Transparent)))
             BossHud(
                 boss.name, hp, s.raid.hurt.toFloat(),
-                Modifier.onSizeChanged { bar = it.height }.padding(start = 16.dp, end = 16.dp, top = 12.dp),
+                Modifier.onSizeChanged { bar = it.height }.padding(start = 20.dp, end = 20.dp, top = 12.dp),
                 waiting = (s.raid.queued + if (call > 0 && !night) previewDamage(s, call) else 0).toFloat(),
             )
             BoxWithConstraints(Modifier.matchParentSize()) {
                 val w = maxWidth
-                val under = with(LocalDensity.current) { bar.toDp() } + 5.dp
+                val under = with(LocalDensity.current) { bar.toDp() } + 4.dp
                 AnimatedContent(
                     said ?: (home to false),
-                    Modifier.offset(x = 10.dp, y = maxOf(w * 0.17f, under)).widthIn(max = w * 0.55f),
+                    Modifier.offset(x = 12.dp, y = maxOf(w * 0.17f, under)).widthIn(max = w * 0.6f),
                     transitionSpec = { (fadeIn(tween(140)) + scaleIn(spring(dampingRatio = 0.55f, stiffness = 500f), 0.85f)) togetherWith fadeOut(tween(90)) },
                     label = "said",
                 ) { (text, fromBoss) -> Speech(text, fromBoss) }
             }
         }
-        Column(Modifier.fillMaxWidth().padding(14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(top = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             when {
-                first -> T("First mission: lock your phone for 60 seconds. That is all it takes to beat The Ping.", 15, Color.White, FontWeight.Bold, align = TextAlign.Center)
-                night -> T(
-                    if (Rules.dreamPossible(s)) "The valley is asleep. Leave the phone till morning: ${Raid.NIGHT_DAMAGE.toInt()} damage and a dream."
-                    else "The valley is asleep and so is the boss. Fights start again with your first pick-up after 4 AM.",
-                    14, Color(0xFFCBD3FF), FontWeight.Bold, align = TextAlign.Center,
+                first -> HeroLine("First mission: lock for 60 seconds to beat ${boss.name}.")
+                night -> HeroLine(
+                    if (Rules.dreamPossible(s)) "Leave the phone till morning: ${Raid.NIGHT_DAMAGE.toInt()} damage and a dream."
+                    else "Fights start again with your first pick-up after 4 AM.",
                 )
-                calls.isEmpty() -> T("Almost bedtime. Lock it now and the night takes over at 10 PM.", 14, Color(0xFFCBD3FF), FontWeight.Bold, align = TextAlign.Center)
+                calls.isEmpty() -> HeroLine("Almost bedtime. Lock now and the night takes over at 10 PM.")
                 else -> {
-                    T("How long will you be gone?", 14, Color(0xFFCBD3FF), FontWeight.ExtraBold)
-                    Spacer(Modifier.height(8.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         for (m in calls) {
                             val on = m == call
-                            Column(
-                                Modifier.weight(1f)
-                                    .background(if (on) C.gold else Color(0xFF2E3873), RoundedCornerShape(16.dp))
-                                    .border(2.dp, if (on) Color.White else Color(0xFF46519A), RoundedCornerShape(16.dp))
-                                    .bouncy({
-                                        Feel.play("pop", rate = 0.9f + Rules.CALLS.indexOf(m) * 0.14f)
-                                        onCall(if (on) 0 else m)
-                                    })
-                                    .padding(vertical = 8.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                            ) {
-                                T(callLabel(m), 17, if (on) C.ink else Color.White, FontWeight.Black)
-                                val hits = previewDamage(s, m)
-                                T("$hits dmg", 11, if (on) C.ink.copy(alpha = 0.75f) else Color(0xFFAEB8F0), FontWeight.ExtraBold)
-                                // What this lock would finish: the egg, the boss, or both.
-                                Row(Modifier.height(20.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                                    if (m >= eggLeft) EggArt(family.egg, clock, Modifier.height(18.dp))
-                                    if (s.raid.hurt + s.raid.queued + hits >= hp) Icon("trophy", 17.dp)
-                                }
-                            }
+                            Choice(
+                                callLabel(m), on,
+                                {
+                                    Feel.play("pop", rate = 0.9f + Rules.CALLS.indexOf(m) * 0.14f)
+                                    onCall(if (on) 0 else m)
+                                },
+                                Modifier.weight(1f),
+                            )
                         }
                     }
+                    Spacer(Modifier.height(8.dp))
+                    // What the picked lock is worth.
+                    val hits = if (call > 0) previewDamage(s, call) else 0
+                    HeroLine(
+                        when {
+                            call == 0 -> "Pick a time: making it adds 25% damage."
+                            s.raid.hurt + s.raid.queued + hits >= hp -> "Make it and ${boss.name} goes down."
+                            else -> "$hits damage if you make it. Missing costs nothing."
+                        },
+                        14, C.sub,
+                    )
                 }
             }
             // The button comes right after the choice, so it is on screen without scrolling even on a small phone.
@@ -223,19 +231,8 @@ fun RaidHero(
                     if (it == 0f) scope.launch { hop.animateTo(0f, spring(dampingRatio = 0.4f, stiffness = 400f)) }
                 },
             )
-            Spacer(Modifier.height(12.dp))
-            EggRow(s, extra = if (night) 0 else call, onOpen = onNest)
-            if (!first && !night && calls.isNotEmpty()) {
-                Spacer(Modifier.height(8.dp))
-                T(
-                    when {
-                        call == 0 -> "Call it before you lock. Making it adds 25% damage."
-                        s.raid.hurt + s.raid.queued + previewDamage(s, call) >= hp -> "Make it and ${boss.name} goes down. Miss it and you still keep every minute."
-                        else -> "Make it and hits land 25% harder. Miss it and you still keep every minute."
-                    },
-                    12, Color(0xFFAEB8F0), FontWeight.Bold, align = TextAlign.Center,
-                )
-            }
+            Spacer(Modifier.height(16.dp))
+            HeroEgg(s, clock, extra = if (night) 0 else call, onOpen = onNest)
         }
     }
 }
@@ -256,9 +253,55 @@ private val EGG_LINES = listOf(
     "Shh. It can hear notifications.",
 )
 
+/** The one line between the choice and the button. */
+@Composable
+private fun HeroLine(text: String, size: Int = 16, color: Color = C.ink) {
+    T(text, size, color, FontWeight.Bold, Modifier.fillMaxWidth(), TextAlign.Center)
+}
+
+/**
+ * The egg in the nest on one slim line; a tap opens the pet book. [extra] is what the picked lock would add, and
+ * shows as a paler stretch.
+ */
+@Composable
+private fun HeroEgg(s: GameState, clock: State<Float>, extra: Int, onOpen: (() -> Unit)?) {
+    val power = Nest.power(s)
+    val left = Nest.left(s.nest)
+    val share = Nest.share(s.nest)
+    val more = ((s.nest.warm + extra) / Nest.need(s.nest.no)).toFloat().coerceIn(share, 1f)
+    val tint = power.main()
+    val soon = left == 0 || extra >= left
+    Row(
+        Modifier.fillMaxWidth().then(if (onOpen != null) Modifier.bouncy(onOpen, pressedScale = 0.98f) else Modifier).heightIn(min = 48.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        EggArt(power, clock, Modifier.width(32.dp), warm = share)
+        Column(Modifier.weight(1f)) {
+            T(
+                when {
+                    left == 0 -> "The egg is about to hatch!"
+                    extra >= left -> "This lock hatches the egg!"
+                    else -> "Egg hatches in $left locked ${if (left == 1) "minute" else "minutes"}"
+                },
+                14, if (soon) C.goldDk else C.ink, FontWeight.ExtraBold,
+            )
+            Spacer(Modifier.height(4.dp))
+            Box(Modifier.fillMaxWidth().height(8.dp).clip(CircleShape).background(C.line)) {
+                if (more > share) Box(Modifier.fillMaxHeight().fillMaxWidth(more).clip(CircleShape).background(tint.copy(alpha = 0.4f)))
+                if (share > 0f) Box(Modifier.fillMaxHeight().fillMaxWidth(share.coerceAtLeast(0.03f)).clip(CircleShape).background(tint))
+            }
+        }
+        if (onOpen != null) {
+            T("${s.nest.pets.size} ${if (s.nest.pets.size == 1) "pet" else "pets"}", 14, C.sub, FontWeight.Bold)
+            Glyph("chevR", 16.dp, C.faint)
+        }
+    }
+}
+
 @Composable
 private fun Speech(text: String, boss: Boolean) {
-    val bg = if (boss) Color(0xFF3A1745) else Color.White
+    val bg = if (boss) C.night else C.surface
     Box(
         Modifier
             .padding(bottom = 9.dp, end = 9.dp)
@@ -273,7 +316,7 @@ private fun Speech(text: String, boss: Boolean) {
                 p.close()
                 drawPath(p, bg)
             }
-            .background(bg, RoundedCornerShape(16.dp))
+            .background(bg, RoundedCornerShape(Corner.tile))
             .padding(horizontal = 12.dp, vertical = 8.dp),
-    ) { T(text, 13, if (boss) Color.White else C.ink, FontWeight.Bold) }
+    ) { T(text, 14, if (boss) Color.White else C.ink, FontWeight.Bold, maxLines = 2) }
 }

@@ -34,6 +34,7 @@ import com.screenless.app.ui.HatchScreen
 import com.screenless.app.ui.HoldButton
 import com.screenless.app.ui.PetArt
 import com.screenless.app.ui.RaidHero
+import com.screenless.app.ui.Face
 import com.screenless.app.ui.ScreenlessTheme
 import com.screenless.app.ui.rememberClock
 import org.jetbrains.skia.Bitmap
@@ -44,6 +45,10 @@ import org.junit.Test
 /** Plays a finger on the real controls, with no phone needed. */
 @OptIn(ExperimentalComposeUiApi::class)
 class TouchTest {
+    init {
+        Face.family = Nunito
+    }
+
     private class Finger(private val scene: ImageComposeScene) {
         private var ms = 0L
 

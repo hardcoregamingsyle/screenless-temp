@@ -76,9 +76,9 @@ if [ "$PART" = main ]; then
   shot apps 14
   tap 540 1170 2; snap apps_sheet
   shot league 6
-  swipe 540 1900 540 300 400; sleep 2; snap friends
+  tap 788 400 2; snap friends
   shot you 6
-  tap 153 290 2; snap you_avatars
+  tap 540 298 2; snap you_avatars
   shot you 5 you_top
   swipe 540 1900 540 200 300; sleep 1; swipe 540 1900 540 700 400; sleep 2; snap you_settings
 fi

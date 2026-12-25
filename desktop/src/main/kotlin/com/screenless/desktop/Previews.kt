@@ -38,6 +38,7 @@ import com.screenless.app.ui.HatchScreen
 import com.screenless.app.ui.LaunchScreen
 import com.screenless.app.ui.PetArt
 import com.screenless.app.ui.RaidHero
+import com.screenless.app.ui.Face
 import com.screenless.app.ui.ScreenlessTheme
 import com.screenless.app.ui.ValleyScene
 import com.screenless.app.ui.hitsFor
@@ -113,6 +114,7 @@ private fun game(wins: Int, trips: Int = 9, call: Int = 60) = GameState(
 )
 
 fun main(args: Array<String>) {
+    Face.family = Nunito
     val out = File(args.firstOrNull() ?: "previews").apply { mkdirs() }
 
     film(out, "valley", listOf(1.0), w = 1000, h = 1500, scale = 1f) {
@@ -152,27 +154,27 @@ fun main(args: Array<String>) {
             }
         }
     }
-    film(out, "hero_first", listOf(1.5)) { Box(Modifier.background(C.bg).fillMaxSize().padding(16.dp)) { RaidHero(game(0, trips = 0, call = 0), 0L, 9f, {}, {}) } }
-    film(out, "hero", listOf(1.5, 4.0), taps = listOf(2.2, 3.0), spot = Offset(0.865f, 0.3f), clip = Clip(0.5, 6.0)) { Box(Modifier.background(C.bg).fillMaxSize().padding(16.dp)) { RaidHero(game(3), 0L, 17f, {}, {}, onNest = {}) } }
-    film(out, "hero_night", listOf(2.0)) { Box(Modifier.background(C.bg).fillMaxSize().padding(16.dp)) { RaidHero(game(5), 0L, 23f, {}, {}, onNest = {}) } }
+    film(out, "hero_first", listOf(1.5)) { Box(Modifier.background(C.bg).fillMaxSize()) { RaidHero(game(0, trips = 0, call = 0), 0L, 9f, {}, {}) } }
+    film(out, "hero", listOf(1.5, 4.0), taps = listOf(2.2, 3.0), spot = Offset(0.865f, 0.3f), clip = Clip(0.5, 6.0)) { Box(Modifier.background(C.bg).fillMaxSize()) { RaidHero(game(3), 0L, 17f, {}, {}, onNest = {}) } }
+    film(out, "hero_night", listOf(2.0)) { Box(Modifier.background(C.bg).fillMaxSize()) { RaidHero(game(5), 0L, 23f, {}, {}, onNest = {}) } }
     // Thrown by hand, with the last one timed. The ring appears once the last leaf has landed and fits 1.04 seconds later.
     val fought = battle(3, 420, 131.0)
     val throws = (0 until hitsFor(fought.damage) - 1).map { 1.0 + it * 0.16 }
     val fit = throws.last() + 0.24 + 1.04
     film(out, "fight", listOf(1.0, 1.6, 2.2, 2.8, 3.2, fit - 0.7, fit - 0.1, fit + 0.2, fit + 0.4, fit + 0.6, fit + 2.0), taps = throws + fit, clip = Clip(0.3, fit + 2.6)) {
-        BattleScreen(fought, 14f, "While your phone was locked for 1h 15m", listOf("You called 60 minutes and made it: +25%")) {}
+        BattleScreen(fought, 14f, "Locked 1h 15m", listOf("You called 60 minutes and made it: +25%")) {}
     }
     film(out, "win", listOf(3.0, 4.4, 5.0, 5.6, 6.2, 6.8, 7.4, 8.0, 8.8, 9.6, 11.0), clip = Clip(3.0, 11.0)) {
-        BattleScreen(battle(1, 240, 90.0), 17.6f, "While your phone was locked for 45m", emptyList()) {}
+        BattleScreen(battle(1, 240, 90.0), 17.6f, "Locked 45m", emptyList()) {}
     }
     // A short phone, a wide tablet, and the middle of the night.
     film(out, "small", listOf(2.4, 4.2, 6.6), w = 480, h = 852, scale = 1.5f) {
-        BattleScreen(battle(3, 420, 131.0), 23f, "While your phone was locked for 1h 15m", listOf("You called 60 minutes and made it: +25%", "Your cards helped: +8%")) {}
+        BattleScreen(battle(3, 420, 131.0), 23f, "Locked 1h 15m", listOf("You called 60 minutes and made it: +25%", "Your cards helped: +8%")) {}
     }
     film(out, "wide", listOf(2.4, 10.5), w = 1280, h = 800, scale = 1f) {
-        BattleScreen(battle(1, 240, 90.0), 10f, "While your phone was locked for 45m", emptyList()) {}
+        BattleScreen(battle(1, 240, 90.0), 10f, "Locked 45m", emptyList()) {}
     }
-    film(out, "late", listOf(2.4)) { BattleScreen(battle(7, 100, 220.0), 19.2f, "While your phone was locked for 2h 05m", emptyList()) {} }
+    film(out, "late", listOf(2.4)) { BattleScreen(battle(7, 100, 220.0), 19.2f, "Locked 2h 05m", emptyList()) {} }
     film(out, "hatch", listOf(0.6, 1.4, 2.2, 3.0, 3.4, 3.8, 4.4, 5.5), taps = listOf(1.0, 1.7, 2.4, 6.0), clip = Clip(0.2, 7.0)) { HatchScreen(Nest.Hatched("vol8")) {} }
     film(out, "hatch_small", listOf(1.0, 9.0), w = 480, h = 852, scale = 1.5f) { HatchScreen(Nest.Hatched("flo2")) {} }
     film(out, "hatch_twin", listOf(9.0)) { HatchScreen(Nest.Hatched("sol4", 25)) {} }

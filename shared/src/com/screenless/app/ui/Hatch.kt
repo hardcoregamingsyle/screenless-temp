@@ -35,7 +35,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.TransformOrigin
@@ -68,17 +67,17 @@ internal fun greet(id: String, fx: Fx, x: Float, y: Float, times: Int) {
     fx.burst(6, x, y, LOVE, Bit.HEART, speed = 26f, size = 1.7f, life = 0.9f, up = 26f, gravity = -8f)
 }
 
-/** The dark room with something in the middle that the reveals share. */
+/** The dark room with something in the middle that the reveals share. [beams] of light are for the big ones only. */
 @Composable
-private fun Room(tint: Color, fx: Fx, glow: () -> Float, onTap: () -> Unit, inset: Modifier, content: @Composable BoxScope.(w: Dp, h: Dp) -> Unit) {
+private fun Room(tint: Color, fx: Fx, glow: () -> Float, onTap: () -> Unit, inset: Modifier, beams: Boolean, content: @Composable BoxScope.(w: Dp, h: Dp) -> Unit) {
     val clock = rememberClock()
     Box(
-        Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(STAGE_TOP, lerp(STAGE_LOW, tint, 0.22f))))
+        Modifier.fillMaxSize().background(C.night900)
             .pointerInput(Unit) { detectTapGestures(onPress = { onTap() }) },
         contentAlignment = Alignment.TopCenter,
     ) {
         BoxWithConstraints(fx.shaken(inset.widthIn(max = 560.dp).fillMaxSize())) {
-            Rays(tint, clock, y = GROUND - 0.12f, power = glow)
+            if (beams) Rays(tint, clock, y = GROUND - 0.12f, power = glow)
             content(maxWidth, maxHeight)
             FxLayer(fx)
         }
@@ -142,13 +141,13 @@ fun HatchScreen(hatched: Nest.Hatched, inset: Modifier = Modifier, onDone: () ->
         fx.shake(4f)
         fx.ring(50f, y(), 58f, Color.White, 0.6f)
         fx.ring(50f, y(), 88f, main, 0.9f)
-        fx.burst(46, 50f, y(), listOf(main.lighten(0.5f), main, card.power.deep()), Bit.PAPER, speed = 130f, size = 2.2f, life = 1.2f, up = 30f)
+        fx.burst(24, 50f, y(), listOf(main.lighten(0.5f), main, card.power.deep()), Bit.PAPER, speed = 130f, size = 2.2f, life = 1.2f, up = 30f)
         fx.burst(40, 50f, y(), listOf(Color.White, C.gold), Bit.STAR, speed = 120f, size = 1.7f, life = 1f)
         launch(RealTime) { split.animateTo(1f, tween(720, easing = LinearOutSlowInEasing)) }
         grow.animateTo(1f, spring(dampingRatio = 0.42f, stiffness = 170f, visibilityThreshold = 0.02f))
         rarityFeel(card.rarity.ordinal)
         fx.burst(14 + card.rarity.ordinal * 22, 50f, y(), listOf(tint, Color.White, C.gold), Bit.STAR, speed = 110f, size = 1.7f, life = 1.1f)
-        if (card.rarity.ordinal >= Rarity.RARE.ordinal) fx.rain(40 + card.rarity.ordinal * 25, listOf(tint, C.gold, main, Color.White))
+        if (card.rarity.ordinal >= Rarity.RARE.ordinal) fx.rain(40, listOf(tint, C.gold, main))
         launch(RealTime) { glow.animateTo(0.8f, tween(900)) }
         ghost.animateTo(0f, tween(460))
         shown = true
@@ -161,7 +160,7 @@ fun HatchScreen(hatched: Nest.Hatched, inset: Modifier = Modifier, onDone: () ->
         }
     }
 
-    Room(if (open) lerp(main, tint, 0.5f) else main, fx, { glow.value }, { taps.trySend(Unit) }, inset) { w, h ->
+    Room(if (open) lerp(main, tint, 0.5f) else main, fx, { glow.value }, { taps.trySend(Unit) }, inset, beams = true) { w, h ->
         val egg = minOf(w * 0.54f, h * 0.31f)
         // A baby fills only part of its square, so the square can be big.
         val pet = minOf(w * 0.92f, h * 0.43f)
@@ -201,36 +200,34 @@ fun HatchScreen(hatched: Nest.Hatched, inset: Modifier = Modifier, onDone: () ->
                 warm = 0.75f + crack * 0.08f, crack = crack, light = main.lighten(0.6f), lower = !open, split = { split.value },
             )
         }
-        Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(top = h * 0.05f), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(top = h * 0.05f), horizontalAlignment = Alignment.CenterHorizontally) {
             if (!shown) {
-                T(if (crack == 0) "It's hatching!" else if (crack < 3) "Keep going!" else " ", 32, Color.White, FontWeight.Black, align = TextAlign.Center)
-                if (crack == 0) T("You kept it warm by leaving your phone alone.", 15, Color(0xFFCBD3FF), FontWeight.Bold, align = TextAlign.Center)
+                T(if (crack == 0) "It's hatching!" else if (crack < 3) "Keep going!" else " ", 28, Color.White, FontWeight.ExtraBold, align = TextAlign.Center)
+                if (crack == 0) T("You kept it warm by leaving your phone alone.", 16, C.nightText, align = TextAlign.Center)
             } else {
-                Pill(card.rarity.label.uppercase(), tint, modifier = Modifier.appear())
-                Spacer(Modifier.height(6.dp))
-                T(card.name, 32, Color.White, FontWeight.Black, Modifier.appear(1), TextAlign.Center)
-                T(card.flavor, 14, Color(0xFFCBD3FF), FontWeight.Bold, Modifier.appear(2), TextAlign.Center)
+                T(card.name, 28, Color.White, FontWeight.ExtraBold, Modifier.appear(1), TextAlign.Center)
             }
         }
         Column(
-            Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 24.dp, vertical = 16.dp),
+            Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             if (shown) {
+                Pill(card.rarity.label.uppercase(), tint, modifier = Modifier.appear(2))
+                Spacer(Modifier.height(8.dp))
                 if (hatched.isNew) {
-                    T("It lives in your valley now", 18, Color.White, FontWeight.Black, Modifier.appear(3), TextAlign.Center)
-                    T("${stageLine(0)}.", 14, Color(0xFFCBD3FF), FontWeight.Bold, Modifier.appear(4), TextAlign.Center)
+                    T("${stageLine(0)}.", 16, C.nightText, modifier = Modifier.appear(3), align = TextAlign.Center)
                 } else {
-                    Row(Modifier.appear(3), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        T("+${hatched.gems}", 26, Color.White, FontWeight.Black)
+                    Row(Modifier.appear(3), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        T("+${hatched.gems}", 28, Color.White, FontWeight.Black)
                         Icon("gem", 28.dp)
                     }
-                    T("Every pet is already home, so this one left you gems.", 14, Color(0xFFCBD3FF), FontWeight.Bold, Modifier.appear(4), TextAlign.Center)
+                    T("Every pet is already home.", 16, C.nightText, modifier = Modifier.appear(4), align = TextAlign.Center)
                 }
-                Spacer(Modifier.height(14.dp))
-                Chunky(if (hatched.isNew) "WELCOME HOME" else "THANK YOU", onDone, Modifier.fillMaxWidth().appear(5))
+                Spacer(Modifier.height(16.dp))
+                Chunky("Continue", onDone, Modifier.fillMaxWidth().appear(5))
             } else if (crack < 3) {
-                T("Tap the egg", 20, C.gold, FontWeight.Black, Modifier.padding(bottom = 40.dp).graphicsLayer {
+                T("Tap the egg", 22, C.gold, FontWeight.Black, Modifier.padding(bottom = 40.dp).graphicsLayer {
                     val s = 1f + 0.07f * sin(clock.value * 8f)
                     scaleX = s
                     scaleY = s
@@ -282,8 +279,8 @@ fun GrowScreen(grew: Nest.Grew, inset: Modifier = Modifier, onDone: () -> Unit) 
         fx.shake(3.4f)
         fx.ring(50f, y(), 60f, Color.White, 0.6f)
         fx.ring(50f, y(), 92f, tint, 0.9f)
-        fx.burst(80, 50f, y(), listOf(tint, C.gold, Color.White), Bit.STAR, speed = 145f, size = 2f, life = 1.3f)
-        fx.rain(70, listOf(tint, C.gold, Color.White, card.power.deep().lighten(0.3f)))
+        fx.burst(40, 50f, y(), listOf(tint, C.gold, Color.White), Bit.STAR, speed = 145f, size = 2f, life = 1.3f)
+        if (gold) fx.rain(40, listOf(tint, C.gold, Color.White))
         launch(RealTime) {
             pop.snapTo(1f)
             pop.animateTo(0f, spring(dampingRatio = 0.3f, stiffness = 200f))
@@ -300,7 +297,7 @@ fun GrowScreen(grew: Nest.Grew, inset: Modifier = Modifier, onDone: () -> Unit) 
         }
     }
 
-    Room(tint, fx, { glow.value }, { taps.trySend(Unit) }, inset) { w, h ->
+    Room(tint, fx, { glow.value }, { taps.trySend(Unit) }, inset, beams = gold) { w, h ->
         val pet = minOf(w * 0.72f, h * 0.44f)
         Box(
             Modifier.offset(x = w * 0.27f, y = h * GROUND - w * 0.04f).size(w * 0.46f, w * 0.09f)
@@ -317,27 +314,24 @@ fun GrowScreen(grew: Nest.Grew, inset: Modifier = Modifier, onDone: () -> Unit) 
             },
             squash = { -jump.value * 0.6f }, ghost = { ghost.value },
         )
-        Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(top = h * 0.05f), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(top = h * 0.05f), horizontalAlignment = Alignment.CenterHorizontally) {
             if (!shown) {
-                T("Something is happening to ${card.name}...", 26, Color.White, FontWeight.Black, align = TextAlign.Center)
+                T("Something is happening to ${card.name}...", 28, Color.White, FontWeight.ExtraBold, align = TextAlign.Center)
             } else {
-                Pill(Nest.STAGES[grew.stage].uppercase(), tint, C.ink, Modifier.appear())
-                Spacer(Modifier.height(6.dp))
-                T(if (gold) "${card.name} turned golden!" else "${card.name} grew up!", 30, Color.White, FontWeight.Black, Modifier.appear(1), TextAlign.Center)
+                T(if (gold) "${card.name} turned golden!" else "${card.name} grew up!", 28, Color.White, FontWeight.ExtraBold, Modifier.appear(1), TextAlign.Center)
             }
         }
         if (shown) {
             Column(
-                Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 24.dp, vertical = 16.dp),
+                Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                val min = if (gold) Nest.GOLD_MIN else Nest.GROWN_MIN
                 T(
-                    "${min / 60} hours of locked phone since it hatched. " + if (gold) "This is as golden as it gets." else "At ${Nest.GOLD_MIN / 60} hours it turns golden.",
-                    14, Color(0xFFCBD3FF), FontWeight.Bold, Modifier.appear(3), TextAlign.Center,
+                    if (gold) "${Nest.GOLD_MIN / 60} locked hours. As golden as it gets." else "Turns golden at ${Nest.GOLD_MIN / 60} locked hours.",
+                    16, C.nightText, modifier = Modifier.appear(3), align = TextAlign.Center,
                 )
-                Spacer(Modifier.height(14.dp))
-                Chunky("LOOK AT YOU GO", onDone, Modifier.fillMaxWidth().appear(4))
+                Spacer(Modifier.height(16.dp))
+                Chunky("Continue", onDone, Modifier.fillMaxWidth().appear(4))
             }
         }
     }
@@ -357,7 +351,7 @@ fun EggRow(s: GameState, modifier: Modifier = Modifier, extra: Int = 0, onOpen: 
     val tint = power.main()
     Row(
         modifier.fillMaxWidth().then(if (onOpen != null) Modifier.bouncy(onOpen, pressedScale = 0.98f) else Modifier)
-            .background(Color(0xFF283169), RoundedCornerShape(18.dp)).padding(horizontal = 12.dp, vertical = 9.dp),
+            .background(C.nightSoft, RoundedCornerShape(Corner.tile)).padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         EggArt(power, clock, Modifier.width(32.dp), warm = share)
@@ -368,18 +362,18 @@ fun EggRow(s: GameState, modifier: Modifier = Modifier, extra: Int = 0, onOpen: 
                     extra >= left -> "This lock hatches the egg!"
                     else -> "Hatches in $left locked ${if (left == 1) "minute" else "minutes"}"
                 },
-                13, if (left == 0 || extra >= left) C.gold else Color.White, FontWeight.ExtraBold,
+                14, if (left == 0 || extra >= left) C.gold else Color.White, FontWeight.ExtraBold,
             )
-            Spacer(Modifier.height(5.dp))
-            Box(Modifier.fillMaxWidth().height(9.dp).clip(CircleShape).background(Color(0xFF141A44))) {
+            Spacer(Modifier.height(4.dp))
+            Box(Modifier.fillMaxWidth().height(8.dp).clip(CircleShape).background(C.night900)) {
                 if (more > share) Box(Modifier.fillMaxHeight().fillMaxWidth(more).clip(CircleShape).background(tint.copy(alpha = 0.4f)))
-                if (share > 0f) Box(Modifier.fillMaxHeight().fillMaxWidth(share.coerceAtLeast(0.03f)).clip(CircleShape).background(Brush.horizontalGradient(listOf(tint, tint.lighten(0.45f)))))
+                if (share > 0f) Box(Modifier.fillMaxHeight().fillMaxWidth(share.coerceAtLeast(0.03f)).clip(CircleShape).background(tint))
             }
         }
         if (onOpen != null) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 T("${s.nest.pets.size}", 16, Color.White, FontWeight.Black)
-                T(if (s.nest.pets.size == 1) "pet" else "pets", 11, Color(0xFFAEB8F0), FontWeight.ExtraBold)
+                T(if (s.nest.pets.size == 1) "pet" else "pets", 12, C.nightText, FontWeight.Bold)
             }
         }
     }

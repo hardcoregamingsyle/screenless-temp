@@ -32,7 +32,6 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import kotlin.math.PI
 import kotlin.math.cos
-import kotlin.math.floor
 import kotlin.math.sin
 import kotlin.random.Random
 
@@ -92,17 +91,18 @@ fun ValleyScene(
     boss: String? = null,
     fx: Fx? = null,
     bloom: State<Float>? = null,
-) = Scene(wins, hour, clock, modifier, boss, fx, bloom, null, null)
+) = Scene(wins, hour, clock, modifier, boss, fx, bloom, null, null, true)
 
 @Composable
 private fun Scene(
     wins: Int, hour: Float, clock: State<Float>, modifier: Modifier, boss: String?, fx: Fx?, bloom: State<Float>?, family: Family?, herd: Herd?,
+    ghosts: Boolean,
 ) {
     Canvas(modifier.fillMaxWidth().aspectRatio(4f / 3f).clipToBounds()) {
         val px = size.width / 400f
         scale(px, Offset.Zero) {
             val t = clock.value
-            valley(wins, hour, px, t, bloom?.value ?: 1f)
+            valley(wins, hour, px, t, bloom?.value ?: 1f, ghosts)
             if (boss != null) {
                 translate(BOSS_AT.x, BOSS_AT.y) {
                     scale(BOSS_SCALE, Offset.Zero) {
@@ -161,7 +161,7 @@ internal fun Arena(wins: Int, hour: Float, clock: State<Float>, modifier: Modifi
     }
 }
 
-private fun DrawScope.valley(wins: Int, hour: Float, px: Float, t: Float, bloom: Float) {
+private fun DrawScope.valley(wins: Int, hour: Float, px: Float, t: Float, bloom: Float, ghosts: Boolean) {
     val sky = skyAt(hour)
     val dark = sky.dark
     drawRect(Brush.verticalGradient(listOf(sky.top, sky.low), 0f, 230f), Offset.Zero, Size(400f, 300f))
@@ -188,7 +188,7 @@ private fun DrawScope.valley(wins: Int, hour: Float, px: Float, t: Float, bloom:
     cloud((t * 5f + 60f) % 520f - 60f, 34f, 1f, cl)
     cloud((t * 3.2f + 300f) % 520f - 60f, 62f, 0.7f, cl)
 
-    pieces(wins, px, t, bloom, ghosts = true)
+    pieces(wins, px, t, bloom, ghosts)
 
     if (dark > 0.02f) drawRect(Color(0xFF141A4A).copy(alpha = dark * 0.4f), Offset(0f, 0f), Size(400f, 300f))
 
@@ -200,26 +200,26 @@ private fun DrawScope.valley(wins: Int, hour: Float, px: Float, t: Float, bloom:
 
 /** The land and everything on it, back to front. */
 private fun DrawScope.pieces(wins: Int, px: Float, t: Float, bloom: Float, ghosts: Boolean) {
-    piece(6, wins, t, bloom, ghosts) { translate((t * 5f + 175f) % 560f - 80f, 46f + sin(t * 0.7f) * 6f) { rotate(sin(t * 0.7f + 1f) * 3f, Offset.Zero) { art("whale", px, it) } } }
+    piece(6, wins, bloom, ghosts) { translate((t * 5f + 175f) % 560f - 80f, 46f + sin(t * 0.7f) * 6f) { rotate(sin(t * 0.7f + 1f) * 3f, Offset.Zero) { art("whale", px, it) } } }
     art("mountains", px, 1f)
-    piece(4, wins, t, bloom, ghosts) { art("lighthouse", px, it) }
+    piece(4, wins, bloom, ghosts) { art("lighthouse", px, it) }
     art("hillsBack", px, 1f)
-    piece(7, wins, t, bloom, ghosts) { art("elder", px, it) }
-    piece(1, wins, t, bloom, ghosts) {
+    piece(7, wins, bloom, ghosts) { art("elder", px, it) }
+    piece(1, wins, bloom, ghosts) {
         art("windmill", px, it)
         translate(82f, 116f) { rotate(if (wins > 1) t * 34f else 12f, Offset.Zero) { art("sails", px, it) } }
     }
     art("hillsFront", px, 1f)
-    piece(0, wins, t, bloom, ghosts) {
+    piece(0, wins, bloom, ghosts) {
         art("river", px, it)
         if (wins > 0) shimmer(t)
     }
-    piece(2, wins, t, bloom, ghosts) {
+    piece(2, wins, bloom, ghosts) {
         art("orchard", px, it)
         if (wins > 2) leaves(t)
     }
-    piece(3, wins, t, bloom, ghosts) { art("camp", px, it) }
-    piece(5, wins, t, bloom, ghosts) { translate(212f + sin(t * 0.35f) * 9f, 58f + sin(t * 0.6f) * 7f) { art("balloon", px, it) } }
+    piece(3, wins, bloom, ghosts) { art("camp", px, it) }
+    piece(5, wins, bloom, ghosts) { translate(212f + sin(t * 0.35f) * 9f, 58f + sin(t * 0.6f) * 7f) { art("balloon", px, it) } }
 }
 
 private fun DrawScope.art(key: String, px: Float, alpha: Float) {
@@ -227,16 +227,14 @@ private fun DrawScope.art(key: String, px: Float, alpha: Float) {
     stamp(key, Art.valley(key), HEX, px, alpha, if (alpha < 1f) GreyFilter else null)
 }
 
-/** Draws one piece: whole when it is home, a flickering grey ghost when it is not. */
-private inline fun DrawScope.piece(i: Int, wins: Int, t: Float, bloom: Float, ghosts: Boolean, draw: DrawScope.(Float) -> Unit) {
+/** Draws one piece: whole when it is home, and when it is not, a faint grey ghost if [ghosts] are wanted. */
+private inline fun DrawScope.piece(i: Int, wins: Int, bloom: Float, ghosts: Boolean, draw: DrawScope.(Float) -> Unit) {
     if (i < wins) {
         val grow = if (i == wins - 1) bloom else 1f
         if (grow <= 0.001f) return
         scale(grow, Offset(ROOTS[i].x, ROOTS[i].y)) { draw(1f) }
     } else if (ghosts) {
-        val beat = floor(t * 7f).toInt()
-        val glitch = if (!Feel.calm && (beat * 31 + i * 17) % 23 == 0) ((beat * 13 + i) % 9 - 4) * 1.6f else 0f
-        translate(glitch, 0f) { draw(if (glitch != 0f) 0.34f else 0.24f) }
+        draw(0.24f)
     }
 }
 
@@ -318,6 +316,7 @@ private fun DrawScope.lanterns(t: Float, dark: Float) {
 /**
  * The valley with Moss in it, the boss if one is standing there, and the egg and pets of [family]. All can be poked.
  * [onPet] and [onEgg] get the spot, in units where the width is 100, so sparks can come from there.
+ * With [ghosts] off, what has not been won back is left out.
  */
 @Composable
 fun LivingValley(
@@ -336,6 +335,7 @@ fun LivingValley(
     family: Family? = null,
     onPet: (Int, Offset) -> Unit = { _, _ -> },
     onEgg: (Offset) -> Unit = {},
+    ghosts: Boolean = true,
 ) {
     val herd = remember { Herd() }
     val folks by rememberUpdatedState(family)
@@ -361,7 +361,7 @@ fun LivingValley(
                     }
                 }
             },
-            boss, fx, null, family, herd,
+            boss, fx, null, family, herd, ghosts,
         )
         Moss(
             mood, w * 0.3f,

@@ -24,7 +24,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -58,7 +57,6 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -80,7 +78,7 @@ fun PackOpening(result: PackResult, onDone: () -> Unit) {
     Box(
         Modifier
             .fillMaxSize()
-            .background(Brush.verticalGradient(listOf(STAGE_TOP, lerp(STAGE_LOW, tierDark(result.tier), 0.45f))))
+            .background(C.night900)
             .pointerInput(Unit) { detectTapGestures { } },
         contentAlignment = Alignment.TopCenter,
     ) {
@@ -95,9 +93,6 @@ fun PackOpening(result: PackResult, onDone: () -> Unit) {
     }
 }
 
-/** Quiet words on the dark stage. */
-private val SOFT = Color(0xFFB9C2E8)
-
 /** How far down the pack the tear runs, as a share of its height. */
 private const val TEAR_Y = 0.235f
 
@@ -109,6 +104,8 @@ private fun TearStage(tier: Int, fx: Fx, onOpen: () -> Unit) {
     val scope = rememberCoroutineScope()
     val clock = rememberClock()
     val color = tierColor(tier)
+    // Only an Epic or Mythic pack gets the light and the confetti.
+    val grand = tier >= 2
     val torn = remember { Animatable(0f) }
     val off = remember { Animatable(0f) }
     var notch by remember { mutableIntStateOf(0) }
@@ -138,102 +135,99 @@ private fun TearStage(tier: Int, fx: Fx, onOpen: () -> Unit) {
             val y = at(0.5f, 0.5f).y
             fx.ring(50f, y, 60f, color, 0.6f)
             fx.burst(34, 50f, y, listOf(color, C.gold, Color.White), Bit.SPARK, speed = 130f, size = 1.8f)
-            fx.burst(26, 50f, y, listOf(color, tierDark(tier)), Bit.PAPER, speed = 100f, size = 1.7f, life = 1.2f, up = 25f)
+            if (grand) fx.burst(26, 50f, y, listOf(color, tierDark(tier)), Bit.PAPER, speed = 100f, size = 1.7f, life = 1.2f, up = 25f)
             off.animateTo(1f, tween(420, easing = FastOutLinearInEasing))
             onOpen()
         }
     }
 
-    // The room fills with light as the pack opens.
-    Rays(color, clock) { 0.35f + torn.value * 0.75f + off.value * 0.3f }
     Column(
-        Modifier.fillMaxSize().onGloballyPositioned { places[0] = it }.statusBarsPadding().navigationBarsPadding().padding(24.dp),
+        Modifier.fillMaxSize().onGloballyPositioned { places[0] = it }.statusBarsPadding().navigationBarsPadding().padding(horizontal = 20.dp, vertical = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
     ) {
-        T("${Rules.TIER_NAMES[tier]} pack", 32, Color.White, FontWeight.Black, align = TextAlign.Center)
-        T("Drag across the top to tear it", 15, SOFT, FontWeight.Bold, align = TextAlign.Center)
-        Spacer(Modifier.height(30.dp))
-        Box(
-            Modifier
-                .size(290.dp)
-                .graphicsLayer {
-                    val p = torn.value
-                    translationY = sin(clock.value * 2.4f) * 7f * density * (1f - p)
-                    rotationZ = sin(clock.value * (18f + p * 40f)) * p * 2.2f * (if (Feel.calm) 0f else 1f)
-                    val s = 1f + p * 0.07f - off.value * 0.5f
-                    scaleX = s; scaleY = s
-                    alpha = 1f - off.value
-                }
-                .pointerInput(Unit) {
-                    detectHorizontalDragGestures(
-                        onDragEnd = { if (torn.value >= 0.7f) open() else if (!going) scope.launch { torn.animateTo(0f, spring(dampingRatio = 0.5f, stiffness = 300f)); notch = 0 } },
-                        onDragCancel = { if (!going) scope.launch { torn.animateTo(0f, tween(200)); notch = 0 } },
-                    ) { change, dx ->
-                        change.consume()
-                        if (going) return@detectHorizontalDragGestures
-                        val next = (torn.value + kotlin.math.abs(dx) / (size.width * 0.82f)).coerceIn(0f, 1f)
-                        scope.launch { torn.snapTo(next) }
-                        val k = (next * 14).toInt()
-                        if (k > notch) {
-                            notch = k
-                            Feel.play("tick", rate = 0.8f + next * 1.1f)
-                            Feel.buzz(Buzz.TICK, 0.35f + next * 0.65f)
-                            val tip = at(tearX(next), TEAR_Y)
-                            fx.burst(5, tip.x, tip.y, listOf(C.gold, Color.White, color), Bit.DOT, speed = 40f, size = 0.9f, life = 0.5f)
+        Spacer(Modifier.height(16.dp))
+        T("${Rules.TIER_NAMES[tier]} pack", 28, Color.White, FontWeight.ExtraBold, align = TextAlign.Center)
+        T("Drag across the top to tear it", 16, C.nightText, align = TextAlign.Center)
+        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+            Box(
+                Modifier
+                    .size(290.dp)
+                    .graphicsLayer {
+                        val p = torn.value
+                        translationY = sin(clock.value * 2.4f) * 7f * density * (1f - p)
+                        rotationZ = sin(clock.value * (18f + p * 40f)) * p * 2.2f * (if (Feel.calm) 0f else 1f)
+                        val s = 1f + p * 0.07f - off.value * 0.5f
+                        scaleX = s; scaleY = s
+                        alpha = 1f - off.value
+                    }
+                    .pointerInput(Unit) {
+                        detectHorizontalDragGestures(
+                            onDragEnd = { if (torn.value >= 0.7f) open() else if (!going) scope.launch { torn.animateTo(0f, spring(dampingRatio = 0.5f, stiffness = 300f)); notch = 0 } },
+                            onDragCancel = { if (!going) scope.launch { torn.animateTo(0f, tween(200)); notch = 0 } },
+                        ) { change, dx ->
+                            change.consume()
+                            if (going) return@detectHorizontalDragGestures
+                            val next = (torn.value + kotlin.math.abs(dx) / (size.width * 0.82f)).coerceIn(0f, 1f)
+                            scope.launch { torn.snapTo(next) }
+                            val k = (next * 14).toInt()
+                            if (k > notch) {
+                                notch = k
+                                Feel.play("tick", rate = 0.8f + next * 1.1f)
+                                Feel.buzz(Buzz.TICK, 0.35f + next * 0.65f)
+                                val tip = at(tearX(next), TEAR_Y)
+                                fx.burst(5, tip.x, tip.y, listOf(C.gold, Color.White, color), Bit.DOT, speed = 40f, size = 0.9f, life = 0.5f)
+                            }
+                            if (next >= 1f) open()
                         }
-                        if (next >= 1f) open()
-                    }
-                },
-            contentAlignment = Alignment.Center,
-        ) {
-            Canvas(Modifier.fillMaxSize()) {
-                // Light builds up behind the pack as it opens.
-                val p = torn.value
-                val r = size.minDimension / 2f
-                drawCircle(color.copy(alpha = 0.13f), r)
-                if (p > 0f) {
-                    for (i in 0 until 14) {
-                        val a = i * 2f * PI.toFloat() / 14f + clock.value * 0.5f
-                        drawLine(
-                            C.gold.copy(alpha = 0.35f * p), center,
-                            Offset(center.x + cos(a) * r * (0.7f + p * 0.7f), center.y + sin(a) * r * (0.7f + p * 0.7f)),
-                            strokeWidth = 16f * p, cap = StrokeCap.Round,
-                        )
+                    },
+                contentAlignment = Alignment.Center,
+            ) {
+                Canvas(Modifier.fillMaxSize()) {
+                    // Light builds up behind a rare pack as it opens.
+                    val p = torn.value
+                    val r = size.minDimension / 2f
+                    if (grand && p > 0f) {
+                        for (i in 0 until 14) {
+                            val a = i * 2f * PI.toFloat() / 14f + clock.value * 0.5f
+                            drawLine(
+                                C.gold.copy(alpha = 0.35f * p), center,
+                                Offset(center.x + cos(a) * r * (0.7f + p * 0.7f), center.y + sin(a) * r * (0.7f + p * 0.7f)),
+                                strokeWidth = 16f * p, cap = StrokeCap.Round,
+                            )
+                        }
                     }
                 }
-            }
-            // The body of the pack, below the tear.
-            PackIcon(tier, 230.dp, Modifier.drawWithContent { clipRect(top = size.height * TEAR_Y) { this@drawWithContent.drawContent() } })
-            // The part of the top still attached.
-            PackIcon(tier, 230.dp, Modifier.drawWithContent {
-                clipRect(left = size.width * tearX(torn.value), bottom = size.height * TEAR_Y) { this@drawWithContent.drawContent() }
-            })
-            // The part already torn, curling away.
-            PackIcon(tier, 230.dp, Modifier.graphicsLayer {
-                transformOrigin = TransformOrigin(tearX(torn.value), TEAR_Y)
-                rotationZ = -torn.value * 16f - off.value * 60f
-                translationY = -torn.value * 9f * density - off.value * 190f * density
-                translationX = off.value * 90f * density
-            }.drawWithContent {
-                clipRect(right = size.width * tearX(torn.value), bottom = size.height * TEAR_Y) { this@drawWithContent.drawContent() }
-            })
-            Canvas(Modifier.size(230.dp).onGloballyPositioned { places[1] = it }) {
-                val y = size.height * TEAR_Y
-                val x0 = size.width * tearX(0f)
-                val x = size.width * tearX(torn.value)
-                if (torn.value > 0.01f) {
-                    drawLine(C.gold.copy(alpha = 0.55f), Offset(x0, y), Offset(x, y), 18f, StrokeCap.Round)
-                    drawLine(Color.White, Offset(x0, y), Offset(x, y), 7f, StrokeCap.Round)
-                } else {
-                    // A finger-sized hint that slides along the tear.
-                    val q = (clock.value * 0.55f) % 1f
-                    drawCircle(Color.White.copy(alpha = 0.85f * sin(q * PI.toFloat())), 11f * density, Offset(size.width * tearX(q), y))
+                // The body of the pack, below the tear.
+                PackIcon(tier, 230.dp, Modifier.drawWithContent { clipRect(top = size.height * TEAR_Y) { this@drawWithContent.drawContent() } })
+                // The part of the top still attached.
+                PackIcon(tier, 230.dp, Modifier.drawWithContent {
+                    clipRect(left = size.width * tearX(torn.value), bottom = size.height * TEAR_Y) { this@drawWithContent.drawContent() }
+                })
+                // The part already torn, curling away.
+                PackIcon(tier, 230.dp, Modifier.graphicsLayer {
+                    transformOrigin = TransformOrigin(tearX(torn.value), TEAR_Y)
+                    rotationZ = -torn.value * 16f - off.value * 60f
+                    translationY = -torn.value * 9f * density - off.value * 190f * density
+                    translationX = off.value * 90f * density
+                }.drawWithContent {
+                    clipRect(right = size.width * tearX(torn.value), bottom = size.height * TEAR_Y) { this@drawWithContent.drawContent() }
+                })
+                Canvas(Modifier.size(230.dp).onGloballyPositioned { places[1] = it }) {
+                    val y = size.height * TEAR_Y
+                    val x0 = size.width * tearX(0f)
+                    val x = size.width * tearX(torn.value)
+                    if (torn.value > 0.01f) {
+                        drawLine(C.gold.copy(alpha = 0.55f), Offset(x0, y), Offset(x, y), 18f, StrokeCap.Round)
+                        drawLine(Color.White, Offset(x0, y), Offset(x, y), 7f, StrokeCap.Round)
+                    } else {
+                        // A finger-sized hint that slides along the tear.
+                        val q = (clock.value * 0.55f) % 1f
+                        drawCircle(Color.White.copy(alpha = 0.85f * sin(q * PI.toFloat())), 11f * density, Offset(size.width * tearX(q), y))
+                    }
                 }
             }
         }
-        Spacer(Modifier.height(30.dp))
-        T("Just open it", 14, SOFT, FontWeight.Bold, modifier = Modifier.clickable { open() }.padding(12.dp))
+        Quiet("Just open it", { open() }, color = C.nightText)
     }
 }
 
@@ -242,7 +236,6 @@ private fun FlipCard(
     cardId: String,
     finish: Int,
     serial: Int,
-    isNew: Boolean,
     turn: Animatable<Float, androidx.compose.animation.core.AnimationVector1D>,
     lift: Animatable<Float, androidx.compose.animation.core.AnimationVector1D>,
     trembling: Boolean,
@@ -294,7 +287,7 @@ private fun FlipCard(
             CardBack(Modifier.fillMaxWidth(), glow = glow)
         } else {
             Box(Modifier.graphicsLayer { rotationY = 180f }) {
-                CardFace(def, Modifier.fillMaxWidth(), finish = finish, serial = serial, tilt = tilt, isNew = isNew)
+                CardFace(def, Modifier.fillMaxWidth(), finish = finish, serial = serial, tilt = tilt)
                 Canvas(Modifier.matchParentSize().clip(RoundedCornerShape(23.dp))) {
                     val p = shine.value
                     if (p > 0f && p < 1f) {
@@ -327,10 +320,10 @@ private fun RevealStage(result: PackResult, fx: Fx, onFinish: () -> Unit) {
     val turn = remember(idx) { Animatable(0f) }
     val lift = remember(idx) { Animatable(0f) }
     val rise = remember(idx) { Animatable(1f) }
-    val dim by animateColorAsState(if (trembling) Color(0xA805060F) else Color.Transparent, tween(500), label = "dim")
+    val dim by animateColorAsState(if (trembling) Color.Black.copy(alpha = 0.6f) else Color.Transparent, tween(500), label = "dim")
     val clock = rememberClock()
     // The light only says how rare a card is once it is face up, or while the build for a truly rare one runs.
-    val light by animateColorAsState(if (flipped || trembling) tint else Color(0xFF8C97D8), tween(if (flipped) 120 else 500), label = "light")
+    val light by animateColorAsState(if (flipped || trembling) tint else C.nightText, tween(if (flipped) 120 else 500), label = "light")
     val power by animateFloatAsState(if (flipped) LIGHT[r.ordinal] else if (trembling) 0.3f + charge * 0.8f else 0.22f, tween(if (flipped) 160 else 400), label = "power")
 
     LaunchedEffect(idx) {
@@ -362,7 +355,7 @@ private fun RevealStage(result: PackResult, fx: Fx, onFinish: () -> Unit) {
                 fx.ring(50f, y, 60f, C.gold, 0.6f)
                 fx.ring(50f, y, 90f, Color.White, 0.9f)
                 fx.burst(90, 50f, y, colors, Bit.STAR, speed = 150f, size = 2.2f, life = 1.5f)
-                fx.burst(50, 50f, y, listOf(C.gold, C.goldDk), Bit.PAPER, speed = 120f, size = 1.8f, life = 1.9f, up = 40f)
+                fx.burst(40, 50f, y, listOf(C.gold, C.goldDk), Bit.PAPER, speed = 120f, size = 1.8f, life = 1.9f, up = 40f)
             }
         }
     }
@@ -411,41 +404,45 @@ private fun RevealStage(result: PackResult, fx: Fx, onFinish: () -> Unit) {
     }
 
     Box(Modifier.fillMaxSize()) {
-        Rays(light, clock, y = 0.45f) { power }
+        // Beams are for the cards that are truly rare, and only once they show themselves.
+        if (big && (flipped || trembling)) Rays(light, clock, y = 0.45f) { power }
         Box(Modifier.fillMaxSize().background(dim))
         Column(
-            Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(20.dp),
+            Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 20.dp, vertical = 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
         ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 for (i in result.pulls.indices) {
-                    Box(Modifier.size(if (i == idx) 22.dp else 8.dp, 8.dp).background(if (i <= idx) C.green else Color.White.copy(alpha = 0.25f), CircleShape))
+                    Box(Modifier.size(if (i == idx) 24.dp else 8.dp, 8.dp).background(if (i <= idx) Color.White else Color.White.copy(alpha = 0.25f), CircleShape))
+                }
+            }
+            Box(Modifier.weight(1f).fillMaxWidth().padding(vertical = 16.dp), contentAlignment = Alignment.Center) {
+                key(idx) {
+                    Box(Modifier.graphicsLayer {
+                        translationY = rise.value * size.height * 0.7f
+                        rotationZ = rise.value * 9f
+                        alpha = (1.2f - rise.value).coerceIn(0f, 1f)
+                    }) {
+                        FlipCard(pull.cardId, pull.finish, pull.serial, turn, lift, trembling, if (big && !flipped) tint else null, ::onTap)
+                    }
+                }
+            }
+            Box(Modifier.height(32.dp), contentAlignment = Alignment.Center) {
+                if (flipped) {
+                    Row(Modifier.appear(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        // The card carries only its picture and name, so how rare it is gets said here.
+                        T(if (r.run > 0 && pull.serial > 0) "${r.label} #${pull.serial} of ${r.run}" else r.label, 14, tint, FontWeight.ExtraBold)
+                        if (pull.isNew) Pill("NEW CARD", C.gold, C.ink)
+                        else Pill("Duplicate  +${pull.shards} ${if (pull.shards == 1) "shard" else "shards"}", C.nightSoft, Color.White)
+                    }
                 }
             }
             Spacer(Modifier.height(16.dp))
-            key(idx) {
-                Box(Modifier.weight(1f, fill = false).graphicsLayer {
-                    translationY = rise.value * size.height * 0.7f
-                    rotationZ = rise.value * 9f
-                    alpha = (1.2f - rise.value).coerceIn(0f, 1f)
-                }) {
-                    FlipCard(pull.cardId, pull.finish, pull.serial, pull.isNew, turn, lift, trembling, if (big && !flipped) tint else null, ::onTap)
-                }
-            }
-            Spacer(Modifier.height(18.dp))
-            Column(Modifier.heightIn(min = 132.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                if (flipped) {
-                    if (pull.isNew) Pill("NEW CARD", C.green, modifier = Modifier.appear()) else Pill("Duplicate  +${pull.shards} ${if (pull.shards == 1) "shard" else "shards"}", Color.White.copy(alpha = 0.16f), Color.White, Modifier.appear())
-                    Spacer(Modifier.height(6.dp))
-                    T(def.name, 24, Color.White, FontWeight.Black, align = TextAlign.Center)
-                    T(def.flavor, 13, SOFT, align = TextAlign.Center, modifier = Modifier.padding(horizontal = 12.dp))
-                    Spacer(Modifier.height(10.dp))
-                    T(if (idx < result.pulls.lastIndex) "Tap for the next card" else "Tap to see them all", 13, SOFT, FontWeight.Bold)
-                } else if (!busy) {
-                    T("Tap to flip", 18, Color.White, FontWeight.Black)
-                }
-            }
+            Chunky(
+                if (!flipped) "Flip" else if (idx < result.pulls.lastIndex) "Next card" else "See them all",
+                { onTap() },
+                Modifier.fillMaxWidth().graphicsLayer { alpha = if (busy) 0f else 1f },
+            )
         }
     }
 }
@@ -461,27 +458,23 @@ private fun SummaryStage(result: PackResult, fx: Fx, onDone: () -> Unit) {
             Feel.buzz(Buzz.TICK)
             pause(80)
         }
-        if (best >= Rarity.RARE.ordinal) {
-            fx.burst(40, 50f, fx.height * 0.3f, listOf(C.green, C.gold, C.blue, C.purple), Bit.PAPER, speed = 110f, size = 1.7f, life = 1.6f, up = 40f)
-            fx.rain(30 + best * 25, listOf(C.green, C.gold, C.blue, C.purple, Color.White))
+        if (best >= Rarity.EPIC.ordinal) {
+            fx.rain(40, listOf(C.green, C.gold, C.blue))
         }
     }
     Column(
-        Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(16.dp),
+        Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 20.dp, vertical = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Spacer(Modifier.height(12.dp))
-        T("Pack opened", 30, Color.White, FontWeight.Black)
-        T("$newCount new" + if (shards > 0) "  ·  +$shards shards" else "", 15, SOFT, FontWeight.Bold)
-        Spacer(Modifier.height(14.dp))
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+        Spacer(Modifier.height(16.dp))
+        T("Pack opened", 28, Color.White, FontWeight.ExtraBold)
+        T("$newCount new" + if (shards > 0) "  ·  +$shards shards" else "", 16, C.nightText)
+        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.Center) {
             result.pulls.withIndex().chunked(3).forEach { row ->
                 Row(Modifier.fillMaxWidth()) {
                     for ((i, pull) in row) {
-                        Column(Modifier.weight(1f).appear(i, 80L).padding(4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Box(Modifier.weight(1f).appear(i, 80L).padding(4.dp)) {
                             CardFace(Cards.byId.getValue(pull.cardId), Modifier.fillMaxWidth(), finish = pull.finish, serial = pull.serial, isNew = pull.isNew)
-                            Spacer(Modifier.height(4.dp))
-                            if (!pull.isNew) T("+${pull.shards} ${if (pull.shards == 1) "shard" else "shards"}", 11, SOFT, FontWeight.Bold)
                         }
                     }
                     repeat(3 - row.size) { Spacer(Modifier.weight(1f).padding(4.dp)) }
@@ -489,6 +482,6 @@ private fun SummaryStage(result: PackResult, fx: Fx, onDone: () -> Unit) {
             }
         }
         Spacer(Modifier.height(8.dp))
-        Chunky("COLLECT", onDone, Modifier.fillMaxWidth())
+        Chunky("Collect", onDone, Modifier.fillMaxWidth())
     }
 }

@@ -91,8 +91,8 @@ fun Moss(
         val k = this.size.width / 240f
         val b = if (animated) breathe.value else 0f
         val sw = if (animated) sin(sway.value * 2f * PI.toFloat()) else 0f
-        val bl = blink.value
-        val blinkY = if (animated && mood != Mood.SLEEPY && bl > 0.94f) {
+        val bl = if (animated) blink.value else 0f
+        val blinkY = if (mood != Mood.SLEEPY && bl > 0.94f) {
             1f - 0.92f * sin((bl - 0.94f) / 0.06f * PI.toFloat())
         } else 1f
         val waving = wave || mood == Mood.HYPE
@@ -152,23 +152,24 @@ object Voice {
         }
     }
 
+    /** What Moss says on Home. Every line has to fit two short lines of a speech bubble. */
     fun line(s: GameState, now: Long): String {
         val c = s.forge.charge
         val t = Rules.tierOf(c)
         val h = Rules.streakHours(s.meta.cleanSince, now)
         return when {
-            !s.track.permitted -> "I can't see your screen time yet. Turn on Usage Access and I'll start charging."
-            Rules.dreamPossible(s) -> "Shhh, it's sleep time. Leave the phone till morning and I'll bring you back a dream."
-            s.track.shield -> "Shhh, it's sleep time. No dream tonight, but a good sleep still beats a scroll."
+            !s.track.permitted -> "I can't see your screen time yet."
+            Rules.dreamPossible(s) -> "Shhh. Leave the phone till morning for a dream."
+            s.track.shield -> "Shhh. No dream tonight. Sleep still wins."
             now - s.forge.lastSlipAt < 30 * 60_000L && s.forge.lastSlipAt > 0 ->
-                if (s.adv.comeback != null) "Happens to everyone. Lock the phone for 30 minutes and we win some back."
-                else "Happens to everyone. Lock the phone and we go again."
-            c < 0 -> "We're in debt. Lock your phone and I'll help you climb back to zero."
-            t == 3 -> "Mythic pack! That's the best it gets. Open it before anything goes wrong."
-            t >= 0 -> "Your ${Rules.TIER_NAMES[t]} pack is ready. Open it now, or hold on for an upgrade if you dare."
-            h >= 6 -> "$h hours clean. You're unstoppable. Keep that phone locked."
-            s.adv.flame > 0 && s.adv.flameDay != s.day.id -> "Our ${s.adv.flame} day flame wants one ${s.adv.goalMin}-minute lock today."
-            else -> "Lock the phone and I'll go exploring. Go touch some grass."
+                if (s.adv.comeback != null) "Happens to everyone. Let's win some back."
+                else "Happens to everyone. Lock it and we go again."
+            c < 0 -> "We're in debt. Lock the phone and we climb."
+            t == 3 -> "Mythic pack! Open it before anything goes wrong."
+            t >= 0 -> "Your ${Rules.TIER_NAMES[t]} pack is ready. Wait, if you dare."
+            h >= 6 -> "$h hours clean. You're unstoppable."
+            s.adv.flame > 0 && s.adv.flameDay != s.day.id -> "Our flame wants a ${s.adv.goalMin}-minute lock today."
+            else -> "Lock the phone and I'll go exploring."
         }
     }
 }

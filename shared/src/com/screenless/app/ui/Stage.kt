@@ -17,8 +17,8 @@ import kotlin.math.hypot
 import kotlin.math.sin
 
 /** The dark room the big reveals happen in. Colour only reads as light when what is around it is dark. */
-val STAGE_TOP = Color(0xFF0B0D26)
-val STAGE_LOW = Color(0xFF1E1B4B)
+val STAGE_TOP = C.night900
+val STAGE_LOW = C.night
 
 /** Beams of light turning slowly behind something special. [y] is how far down the middle sits; [power] 0..1 its strength. */
 @Composable

@@ -24,6 +24,7 @@ import androidx.compose.ui.window.isTraySupported
 import androidx.compose.ui.window.rememberTrayState
 import androidx.compose.ui.window.rememberWindowState
 import com.screenless.app.ui.Feel
+import com.screenless.app.ui.Face
 import com.screenless.app.ui.ScreenlessTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -128,6 +129,7 @@ private fun roomFor(height: Int): Int = try {
 }
 
 fun main() {
+    Face.family = Nunito
     if (Disk.claim()) desk() else Disk.knock()
 }
 

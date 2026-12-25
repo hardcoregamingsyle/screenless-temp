@@ -1,31 +1,37 @@
 package com.screenless.app.ui
 
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.screenless.app.data.Power
 import com.screenless.app.data.Rarity
 import kotlin.math.roundToInt
 
-/** Screenless palette. Light, clean, with one confident green and a few bright accents. */
+/**
+ * Screenless palette. White screens, one green for the thing to do, and each other colour with one job:
+ * gold is something earned, blue is gems, orange is the flame, red is a loss, purple is Epic.
+ */
 object C {
     val bg = Color(0xFFFFFFFF)
-    val bgSoft = Color(0xFFF5F7FA)
+    val bgSoft = Color(0xFFF4F6F8)
     val surface = Color(0xFFFFFFFF)
-    val line = Color(0xFFE3E8EE)
-    val lineDk = Color(0xFFCBD3DC)
+    val line = Color(0xFFE5E9EE)
+    val lineDk = Color(0xFFD3DAE1)
 
-    val ink = Color(0xFF1E2A35)
+    val ink = Color(0xFF27333F)
     val sub = Color(0xFF5E6B78)
-    val faint = Color(0xFF9AA6B2)
+    val faint = Color(0xFF75828F)
 
     val green = Color(0xFF2EC27A)
     val greenDk = Color(0xFF1C9A5C)
@@ -45,11 +51,62 @@ object C {
     val orange = Color(0xFFFF8A1F)
     val orangeTint = Color(0xFFFFEBD6)
 
+    /** The dark screens: the room behind a reveal, a panel on it, a tile on that, and quiet text. */
+    val night900 = Color(0xFF0E1230)
     val night = Color(0xFF1B2144)
     val nightSoft = Color(0xFF2A3166)
+    val nightText = Color(0xFFC2CAF0)
 
     val locked = Color(0xFFE5E9EE)
     val lockedDk = Color(0xFFCBD2DA)
+}
+
+/** The only corner sizes: small things, cards and buttons, big panels. Bars and pills are fully round. */
+object Corner {
+    val tile = 12.dp
+    val card = 16.dp
+    val sheet = 24.dp
+}
+
+/**
+ * The one typeface, Nunito (SIL Open Font License, see licenses/Nunito-OFL.txt). Each app hands it in
+ * before it draws anything.
+ */
+object Face {
+    var family: FontFamily = FontFamily.Default
+}
+
+/** Text sizes come from one ladder, so screens stay in step however a size is asked for. */
+fun onLadder(size: Int): Int = when {
+    size <= 12 -> 12
+    size <= 14 -> 14
+    size <= 16 -> 16
+    size <= 19 -> 18
+    size <= 23 -> 22
+    size <= 31 -> 28
+    size <= 39 -> 34
+    else -> 44
+}
+
+/** Small text never takes the heaviest weights, so that the big things can stand out. */
+private fun voice(asked: FontWeight, size: Int): FontWeight = when {
+    asked.weight >= 900 -> if (size >= 22) FontWeight.Black else if (size >= 16) FontWeight.ExtraBold else FontWeight.Bold
+    asked.weight >= 800 -> if (size >= 16) FontWeight.ExtraBold else FontWeight.Bold
+    asked.weight >= 600 -> FontWeight.Bold
+    else -> FontWeight.SemiBold
+}
+
+/** The text style behind [T], for the few places that draw text another way. */
+fun face(size: Int, color: Color, weight: FontWeight, spacing: Float = 0f): TextStyle {
+    val s = onLadder(size)
+    return TextStyle(
+        color = color,
+        fontFamily = Face.family,
+        fontSize = s.sp,
+        fontWeight = voice(weight, s),
+        lineHeight = (s * if (s >= 22) 1.18f else 1.32f).sp,
+        letterSpacing = spacing.sp,
+    )
 }
 
 fun Rarity.tint(): Color = Color(color)
@@ -88,11 +145,10 @@ fun ScreenlessTheme(content: @Composable () -> Unit) {
             onSurface = C.ink,
             onBackground = C.ink,
         ),
-        content = content,
-    )
+    ) { ProvideTextStyle(TextStyle(fontFamily = Face.family), content) }
 }
 
-/** Short text helper so screens stay readable. Headings use Black weight and slightly tight tracking. */
+/** Every line of text in the app. The size is put on the ladder and the weight on the scale by [face]. */
 @Composable
 fun T(
     text: String,
@@ -102,21 +158,15 @@ fun T(
     modifier: Modifier = Modifier,
     align: TextAlign = TextAlign.Start,
     maxLines: Int = Int.MAX_VALUE,
-    spacing: Float = if (weight.weight >= 800) -0.2f else 0f,
+    spacing: Float = 0f,
 ) {
     Text(
         text = text,
         modifier = modifier,
-        color = color,
         maxLines = maxLines,
         overflow = if (maxLines == Int.MAX_VALUE) TextOverflow.Clip else TextOverflow.Ellipsis,
         textAlign = align,
-        style = TextStyle(
-            fontSize = size.sp,
-            fontWeight = weight,
-            lineHeight = (size * 1.28f).sp,
-            letterSpacing = spacing.sp,
-        ),
+        style = face(size, color, weight, spacing),
     )
 }
 

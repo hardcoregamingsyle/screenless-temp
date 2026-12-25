@@ -1,5 +1,6 @@
 package com.screenless.app.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -10,6 +11,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -18,10 +20,14 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
@@ -39,8 +45,7 @@ private val TIER_COLORS = listOf(Color(0xFF9BDC7E), Color(0xFF3CC878), Color(0xF
 fun LeagueBadge(tier: Int, size: Dp, modifier: Modifier = Modifier) {
     val c = TIER_COLORS[tier.coerceIn(0, TIER_COLORS.size - 1)]
     Box(
-        modifier.size(size).background(Brush.verticalGradient(listOf(c.lighten(0.3f), c.darken(0.1f))), CircleShape)
-            .border(size / 14, c.darken(0.25f), CircleShape),
+        modifier.size(size).background(c, CircleShape).border(size / 14, c.darken(0.25f), CircleShape),
         contentAlignment = Alignment.Center,
     ) {
         if (tier >= TIER_COLORS.size - 1) Icon("trophy", size * 0.62f)
@@ -62,103 +67,90 @@ fun LeagueScreen(s: GameState, onAddFriend: (String) -> Boolean, onRemoveFriend:
     val tier = League.TIERS[s.league.tier.coerceIn(0, League.TIERS.size - 1)]
     val myName = s.meta.account?.name?.substringBefore(' ')?.ifBlank { null } ?: "You"
     val rows = League.standings(s.league.tier, s.league.weekId, s.league.weekXp, progressDays, myName)
-    val rank = rows.indexOfFirst { it.you } + 1
+    var friends by remember { mutableStateOf(false) }
+    var rules by remember { mutableStateOf(false) }
+    BackHandler(enabled = rules) { rules = false }
 
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-        Spacer(Modifier.height(6.dp))
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            LeagueBadge(s.league.tier, 64.dp)
-            Column {
-                T("${tier.name} League", 26, C.ink, FontWeight.Black)
-                T(if (daysLeft >= 1) "${daysLeft.toInt()} days left this week" else "${(daysLeft * 24).roundToInt()} hours left", 14, C.sub, FontWeight.Bold)
-            }
-        }
+    val days = daysLeft.toInt()
+    val hours = (daysLeft * 24).roundToInt()
+    val left = if (daysLeft >= 1) "$days ${if (days == 1) "day" else "days"} left" else "$hours ${if (hours == 1) "hour" else "hours"} left"
 
-        val zoneColor = when {
-            rank <= League.PROMOTE -> C.green
-            rank > League.SIZE - League.DEMOTE -> C.red
-            else -> C.blue
-        }
-        Card(color = zoneColor.copy(alpha = 0.1f), border = zoneColor.copy(alpha = 0.4f), edge = zoneColor.copy(alpha = 0.5f), pad = 14.dp) {
-            T("You're #$rank of ${League.SIZE}", 20, C.ink, FontWeight.Black)
-            Spacer(Modifier.height(2.dp))
-            T(
-                when {
-                    rank <= League.PROMOTE -> "You're in the promotion zone. Hold on to it and you move up a league."
-                    rank > League.SIZE - League.DEMOTE -> "You're in the drop zone. Charge more to climb out."
-                    else -> "Safe for now. Climb into the top ${League.PROMOTE} to move up."
-                },
-                13, C.sub,
-            )
-        }
-
-        Podium(rows, s.meta.avatar)
-
-        Card(pad = 4.dp) {
-            rows.forEachIndexed { i, r ->
-                val pos = i + 1
-                val bar = when {
-                    pos <= League.PROMOTE -> C.green
-                    pos > League.SIZE - League.DEMOTE -> C.red
-                    else -> Color.Transparent
-                }
-                Row(
-                    Modifier.fillMaxWidth().background(if (r.you) C.greenTint else Color.Transparent, RoundedCornerShape(16.dp)).padding(horizontal = 10.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    Box(Modifier.width(5.dp).height(34.dp).background(bar, RoundedCornerShape(50)))
-                    T("$pos", 16, if (pos <= 3) C.goldDk else C.sub, FontWeight.Black, Modifier.width(22.dp), TextAlign.Center)
-                    Avatar(if (r.you) s.meta.avatar else rivalAvatar(r.name), 40.dp)
-                    T(if (r.you) "${r.name} (you)" else r.name, 15, C.ink, FontWeight.Bold, Modifier.weight(1f), maxLines = 1)
-                    T("${r.xp.roundToInt()} XP", 14, C.sub, FontWeight.ExtraBold)
-                }
-            }
-        }
-
-        FriendsCard(s, onAddFriend, onRemoveFriend, onNick)
-
-        Card(pad = 14.dp) {
-            T("How leagues work", 16, C.ink, FontWeight.Black)
-            Spacer(Modifier.height(6.dp))
-            T("Every minute you spend off your phone earns XP, and your streak multiplies it. When the week ends, the top ${League.PROMOTE} move up and the bottom ${League.DEMOTE} drop down.", 13, C.sub)
+    Box(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
             Spacer(Modifier.height(8.dp))
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                T("Top 3 win", 13, C.sub, FontWeight.Bold)
-                T("${League.rewardForRank(1)} / ${League.rewardForRank(2)} / ${League.rewardForRank(3)}", 13, C.blueDk, FontWeight.Black)
-                Icon("gem", 16.dp)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                LeagueBadge(s.league.tier, 56.dp)
+                Column(Modifier.weight(1f)) {
+                    T("${tier.name} League", 28, C.ink, FontWeight.ExtraBold)
+                    T(left, 14, C.sub, FontWeight.Bold)
+                }
+                InfoDot({ rules = true })
             }
-            Spacer(Modifier.height(6.dp))
-            T("The names in this league are characters, not real people, so it works offline. Real friends go on the friends board.", 12, C.faint)
+            Spacer(Modifier.height(16.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Choice("Rivals", !friends, { friends = false }, Modifier.weight(1f))
+                Choice("Friends", friends, { friends = true }, Modifier.weight(1f))
+            }
+            Spacer(Modifier.height(16.dp))
+
+            if (friends) {
+                FriendsCard(s, onAddFriend, onRemoveFriend, onNick)
+            } else {
+                T("Rivals are game characters, not real people.", 14, C.sub)
+                Spacer(Modifier.height(8.dp))
+                rows.forEachIndexed { i, r ->
+                    val place = i + 1
+                    if (place == League.SIZE - League.DEMOTE + 1) ZoneLine("Drop zone", up = false, line = C.red, ink = C.redDk)
+                    Standing(place, if (r.you) "${r.name} (you)" else r.name, if (r.you) s.meta.avatar else rivalAvatar(r.name), r.xp.roundToInt(), r.you)
+                    if (place == League.PROMOTE) ZoneLine("Promotion zone", up = true, line = C.green, ink = C.greenDk)
+                }
+            }
+            Spacer(Modifier.height(24.dp))
         }
-        Spacer(Modifier.height(24.dp))
+
+        BottomSheet(rules, { rules = false }) {
+            TallSheet {
+                SheetTitle("How leagues work")
+                Fact("Every minute you spend off your phone earns XP, and your streak multiplies it.")
+                Fact("Weeks run Monday to Sunday. Then the top ${League.PROMOTE} move up and the bottom ${League.DEMOTE} drop down.")
+                Fact("The top 3 also win ${League.rewardForRank(1)}, ${League.rewardForRank(2)} and ${League.rewardForRank(3)} gems.")
+                Fact("The rivals are characters, not real people, so the league works offline.")
+                Fact("Real friends go on the friends board. Send your code, type in theirs, and swap again whenever you want to compare.")
+            }
+        }
     }
 }
 
+/** One line of the league: place, picture, name and XP. Your own is filled in green. */
 @Composable
-private fun Podium(rows: List<League.Row>, myAvatar: Int) {
-    if (rows.size < 3) return
-    val order = listOf(1, 0, 2)
-    val heights = listOf(70.dp, 100.dp, 54.dp)
-    val cols = listOf(Color(0xFFCBD5E0), Color(0xFFFFC21F), Color(0xFFE0A070))
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Bottom) {
-        for ((slot, idx) in order.withIndex()) {
-            val r = rows[idx]
-            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                Avatar(if (r.you) myAvatar else rivalAvatar(r.name), if (idx == 0) 64.dp else 52.dp, ring = cols[slot])
-                Spacer(Modifier.height(4.dp))
-                T(r.name, 13, C.ink, FontWeight.ExtraBold, maxLines = 1)
-                T("${r.xp.roundToInt()} XP", 12, C.sub, FontWeight.Bold)
-                Spacer(Modifier.height(6.dp))
-                Box(
-                    Modifier.fillMaxWidth().height(heights[slot])
-                        .background(Brush.verticalGradient(listOf(cols[slot], cols[slot].darken(0.15f))), RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp)),
-                    contentAlignment = Alignment.TopCenter,
-                ) { T("${idx + 1}", 28, Color.White, FontWeight.Black, Modifier.padding(top = 6.dp)) }
-            }
-        }
+private fun Standing(place: Int, name: String, avatar: Int, xp: Int, you: Boolean) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .background(if (you) C.greenTint else Color.Transparent, RoundedCornerShape(Corner.tile))
+            .heightIn(min = 52.dp)
+            .padding(horizontal = 8.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        T("$place", 16, if (place <= 3) C.goldDk else C.sub, FontWeight.ExtraBold, Modifier.width(24.dp), TextAlign.Center)
+        Avatar(avatar, 36.dp)
+        T(name, 16, C.ink, if (you) FontWeight.ExtraBold else FontWeight.Bold, Modifier.weight(1f), maxLines = 1)
+        T("$xp XP", 14, if (you) C.greenDk else C.sub, FontWeight.Bold)
+    }
+}
+
+/** Where moving up ends or dropping begins. The arrow says which side of the line it means. */
+@Composable
+private fun ZoneLine(text: String, up: Boolean, line: Color, ink: Color) {
+    Row(
+        Modifier.fillMaxWidth().padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Box(Modifier.weight(1f).height(2.dp).background(line))
+        Glyph("chevD", 16.dp, ink, Modifier.graphicsLayer { rotationZ = if (up) 180f else 0f }, width = 3f)
+        T(text, 12, ink, FontWeight.ExtraBold)
+        Box(Modifier.weight(1f).height(2.dp).background(line))
     }
 }

@@ -25,6 +25,7 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -84,6 +85,7 @@ import com.screenless.app.ui.AuthScreen
 import com.screenless.app.ui.Avatar
 import com.screenless.app.ui.Buzz
 import com.screenless.app.ui.C
+import com.screenless.app.ui.Corner
 import com.screenless.app.ui.CollectionScreen
 import com.screenless.app.ui.DemoSeed
 import com.screenless.app.ui.Feel
@@ -536,26 +538,25 @@ private fun openOverlaySettings(ctx: Context) {
 @Composable
 private fun NavItem(label: String, icon: String, i: Int, on: Boolean, avatar: Int, ready: Boolean, modifier: Modifier, onSelect: (Int) -> Unit) {
     val bg by animateColorAsState(if (on) C.greenTint else C.bg, label = "navbg")
-    val lift by animateFloatAsState(if (on) -3f else 0f, spring(dampingRatio = 0.45f, stiffness = 500f), label = "lift")
+    val line by animateColorAsState(if (on) C.green else C.bg, label = "navline")
+    val pop by animateFloatAsState(if (on) 1.12f else 1f, spring(dampingRatio = 0.45f, stiffness = 500f), label = "pop")
+    val shape = RoundedCornerShape(Corner.tile)
     Box(
         modifier
-            .background(bg, RoundedCornerShape(16.dp))
+            .background(bg, shape)
+            .border(2.dp, line, shape)
             .bouncy({ onSelect(i) }, pressedScale = 0.92f)
-            .padding(vertical = 7.dp),
+            .padding(vertical = 6.dp),
         contentAlignment = Alignment.Center,
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Box(Modifier.graphicsLayer { translationY = lift * density }) {
-                if (icon.isEmpty()) {
-                    Avatar(avatar, 30.dp, ring = if (on) C.green else null)
-                } else {
-                    Icon(icon, 30.dp, grey = !on, alpha = if (on) 1f else 0.7f)
-                }
+            Box(Modifier.size(32.dp).graphicsLayer { scaleX = pop; scaleY = pop }, contentAlignment = Alignment.Center) {
+                if (icon.isEmpty()) Avatar(avatar, 30.dp) else Icon(icon, 30.dp)
                 if (i == 0 && ready) {
-                    Box(Modifier.align(Alignment.TopEnd).size(11.dp).background(C.red, CircleShape))
+                    Box(Modifier.align(Alignment.TopEnd).size(10.dp).background(C.red, CircleShape))
                 }
             }
-            T(label, 11, if (on) C.greenDk else C.faint, FontWeight.ExtraBold)
+            T(label, 12, if (on) C.greenDk else C.faint, FontWeight.ExtraBold, maxLines = 1)
         }
     }
 }

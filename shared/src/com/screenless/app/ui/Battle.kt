@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -70,7 +71,7 @@ import kotlin.math.sqrt
 private enum class Act { FIGHT, AIM, LAST_WORDS, RESTORE, STANDING }
 
 private val LEAVES = listOf(Color(0xFF7DE08A), Color(0xFF4FC36B), Color(0xFFB9F27C))
-private val PARTY = listOf(C.green, C.gold, C.blue, C.purple, C.orange, Color(0xFFFF8FC0))
+private val PARTY = listOf(C.green, C.gold, C.blue)
 
 /** How many separate hits a stretch of damage is shown as. More damage, longer flurry, but never a slog. */
 fun hitsFor(damage: Int): Int = (4f + sqrt(damage.toFloat()) * 0.9f).roundToInt().coerceIn(4, 22)
@@ -156,9 +157,8 @@ fun BattleScreen(
     var threw by remember { mutableStateOf(false) }
     var dasher by remember { mutableIntStateOf(0) }
     val ring = remember { mutableFloatStateOf(AIM_FROM) }
-    // The last throw has left Moss's hands, and it has landed.
+    // The last throw has left Moss's hands.
     var loosed by remember { mutableStateOf(false) }
-    var landed by remember { mutableStateOf(false) }
     // Where a beaten boss vanishes, as a share of the height. Always under the health bar.
     val gone = remember { mutableFloatStateOf(GONE_Y) }
     val enter = remember { Animatable(0f) }
@@ -166,8 +166,13 @@ fun BattleScreen(
     val bloom = remember { Animatable(0f) }
     val lunge = remember { Animatable(0f) }
     val dash = remember { Animatable(0f) }
-    val pop = remember { Animatable(0f) }
     val focus = remember { Animatable(0f) }
+    // What the lock was and what it added, said once as the fight opens.
+    val intro = remember { Animatable(1f) }
+    LaunchedEffect(Unit) {
+        pause(2600)
+        intro.animateTo(0f, tween(400))
+    }
     val hits = remember { battle.blows.sumOf { hitsFor(it.dealt) } }
     val heat = animateFloatAsState(combo.toFloat() / hits, tween(200), label = "heat")
 
@@ -186,7 +191,6 @@ fun BattleScreen(
             act = Act.FIGHT
             skip = false
             loosed = false
-            landed = false
             fx.clear()
             leave.snapTo(0f)
             enter.snapTo(0f)
@@ -241,16 +245,11 @@ fun BattleScreen(
                     hurt = total.toFloat()
                     dealt += share
                     fx.punch.floatValue = if (friend >= 0) 0.95f else 0.72f
-                    launch(RealTime) {
-                        pop.snapTo(1f)
-                        pop.animateTo(0f, spring(dampingRatio = 0.4f, stiffness = 500f))
-                    }
                     Feel.play("hit", rate = Feel.step(h * 9 / n), volume = 0.75f)
                     // Buzzes closer together than this blur into one long drone.
                     if (!quick || h % 2 == 0) Feel.buzz(if (friend >= 0) Buzz.HEAVY else Buzz.HIT, 0.35f + 0.5f * warm)
                     fx.shake(0.9f + warm)
                     fx.burst(9 + (warm * 9).toInt(), 56f, bossY, listOf(tint, Color.White, heatColor(warm)), Bit.DOT, speed = 62f + warm * 30f, size = 1.1f, life = 0.45f)
-                    if (share > 0) fx.word("$share", 40f + (h * 13 % 33), bossY - 6f - (h * 5 % 14), 6.6f + warm * 3.4f, heatColor(warm))
                     if (combo % 5 == 0) {
                         Feel.play("upgrade", rate = 0.85f + combo * 0.02f, volume = 0.5f)
                         fx.ring(56f, bossY, 34f + combo, heatColor(warm), 0.5f)
@@ -270,7 +269,6 @@ fun BattleScreen(
                 launch(RealTime) { focus.animateTo(1f, tween(280)) }
                 val off = closeIn(taps, { skip }) { ring.floatValue = it }
                 if (!skip) {
-                    val share = b.dealt - upTo(n - 1)
                     val perfect = off < PERFECT
                     loosed = true
                     ring.floatValue = AIM_FROM
@@ -281,7 +279,6 @@ fun BattleScreen(
                     }
                     fx.shoot(27f, mossY, 56f, bossY, 0.22f, if (perfect) 9f else 6.5f, C.gold, Bit.STAR) {
                         combo++
-                        landed = true
                         hurt = b.to.toFloat()
                         dealt = battle.blows.take(i + 1).sumOf { it.dealt }
                         fx.punch.floatValue = 1f
@@ -291,11 +288,10 @@ fun BattleScreen(
                         fx.shake(if (perfect) 5f else 3.4f)
                         fx.ring(56f, bossY, 44f, Color.White)
                         fx.burst(46, 56f, bossY, listOf(tint, Color.White, C.gold), Bit.SPARK, speed = 120f, size = 1.7f)
-                        fx.word("$share!", 58f, bossY - 12f, 14f, C.gold)
                         if (perfect) {
                             fx.flash(0.45f)
                             fx.ring(56f, bossY, 80f, C.gold, 0.8f)
-                            fx.burst(60, 56f, bossY, PARTY, Bit.STAR, speed = 150f, size = 2f, life = 1.2f)
+                            fx.burst(30, 56f, bossY, PARTY, Bit.STAR, speed = 150f, size = 2f, life = 1.2f)
                         }
                         if (off < GREAT) fx.word(if (perfect) "PERFECT!" else "GREAT!", 50f, bossY - 32f, 12f, Color.White)
                     }
@@ -303,7 +299,6 @@ fun BattleScreen(
                 }
             }
             if (skip) {
-                landed = true
                 fx.clearShots()
                 hurt = b.to.toFloat()
                 dealt = battle.blows.take(i + 1).sumOf { it.dealt }
@@ -330,7 +325,7 @@ fun BattleScreen(
             fx.flash(0.5f)
             fx.shake(4.5f)
             fx.ring(56f, bossY, 70f, tint, 0.7f)
-            fx.burst(80, 56f, bossY, PARTY, Bit.PAPER, speed = 150f, size = 2.2f, life = 1.5f, up = 30f)
+            fx.burst(40, 56f, bossY, PARTY, Bit.PAPER, speed = 150f, size = 2.2f, life = 1.5f, up = 30f)
             leave.animateTo(1f, tween(820, easing = FastOutLinearInEasing))
             // Gone, with one last twinkle.
             Feel.play("tick", rate = 1.8f)
@@ -339,7 +334,7 @@ fun BattleScreen(
             pause(420)
 
             act = Act.RESTORE
-            // "Tap to go on" is up from here, so a tap from here on counts.
+            // "Continue" is up from here, so a tap from here on counts.
             drain(taps)
             bloom.snapTo(0f)
             pause(260)
@@ -363,7 +358,7 @@ fun BattleScreen(
                 if (back) {
                     // Held on to, because the next boss may already be up while this fades out.
                     val done = remember { blow }
-                    Restored(done, Raid.boss(done.wins), hour, clock, bloom.asState(), battle.trophies.firstOrNull { it.wins == done.wins }, inset, trophyCard)
+                    Restored(done, Raid.boss(done.wins), hour, clock, bloom.asState(), battle.trophies.firstOrNull { it.wins == done.wins }, inset, trophyCard) { taps.trySend(Unit) }
                 } else {
                     // The picture leans in as the flurry heats up, and more for the last throw.
                     Arena(Raid.restored(blow.wins), hour, clock, Modifier.graphicsLayer {
@@ -383,10 +378,18 @@ fun BattleScreen(
                         var bar by remember { mutableIntStateOf(0) }
                         val under = with(LocalDensity.current) { bar.toDp() }
                         SideEffect { gone.floatValue = ((under + 46.dp) / h).coerceIn(GONE_Y, BOSS_Y) }
-                        Column(Modifier.fillMaxWidth().onSizeChanged { bar = it.height }.padding(horizontal = 22.dp).padding(top = h * 0.045f), horizontalAlignment = Alignment.CenterHorizontally) {
-                            T(headline, 15, Color.White.copy(alpha = 0.92f), FontWeight.ExtraBold, align = TextAlign.Center)
-                            Spacer(Modifier.height(10.dp))
-                            BossHud(boss.name, blow.hp, hurt)
+                        // Only who it is and how much is left of him.
+                        Column(Modifier.fillMaxWidth().onSizeChanged { bar = it.height }.padding(horizontal = 20.dp).padding(top = h * 0.045f), horizontalAlignment = Alignment.CenterHorizontally) {
+                            T(boss.name, 22, Color.White, FontWeight.ExtraBold, align = TextAlign.Center, maxLines = 1)
+                            Spacer(Modifier.height(8.dp))
+                            HpBar(blow.hp, hurt, height = 16.dp)
+                        }
+                        Column(
+                            Modifier.fillMaxWidth().padding(horizontal = 20.dp).offset(y = under + 8.dp).graphicsLayer { alpha = intro.value },
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            T(headline, 16, Color.White, FontWeight.ExtraBold, align = TextAlign.Center)
+                            for (n in notes) T(n, 14, C.gold, FontWeight.Bold, align = TextAlign.Center)
                         }
                         Box(
                             Modifier.offset(x = w * 0.33f, y = h * BOSS_Y + w * 0.26f).size(w * 0.46f, w * 0.07f)
@@ -453,25 +456,6 @@ fun BattleScreen(
                             }
                         }
                         if (act == Act.AIM && !loosed) Target(ring)
-                        // The count makes room for the big word of the last hit.
-                        val badge = animateFloatAsState(if (combo >= 2 && !landed && (act == Act.FIGHT || act == Act.AIM)) 1f else 0f, tween(160), label = "badge")
-                        val badgeUp by remember { derivedStateOf { badge.value > 0.01f } }
-                        if (badgeUp) {
-                            Column(
-                                Modifier.offset(x = w * 0.04f, y = maxOf(h * (if (short) 0.2f else 0.25f), under + 18.dp)).graphicsLayer {
-                                    alpha = badge.value
-                                    val s = 1f + pop.value * 0.35f + heat.value * 0.25f
-                                    transformOrigin = TransformOrigin(0f, 0.5f)
-                                    scaleX = s
-                                    scaleY = s
-                                    rotationZ = -7f
-                                }.background(Color(0xB3101436), RoundedCornerShape(16.dp)).padding(horizontal = 12.dp, vertical = 4.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                            ) {
-                                T("x$combo", 30, heatColor(combo.toFloat() / hits), FontWeight.Black)
-                                T("COMBO", 11, Color.White, FontWeight.Black, spacing = 1f)
-                            }
-                        }
                         if (act == Act.LAST_WORDS) {
                             // Above his head, or below his face on a screen too short for that.
                             val above = h * BOSS_Y - w * 0.43f
@@ -481,40 +465,44 @@ fun BattleScreen(
                                 alpha = (1f - leave.value * 5f).coerceIn(0f, 1f)
                             })
                         }
-                        Column(
-                            Modifier.align(Alignment.BottomCenter).padding(start = 16.dp, end = 16.dp, bottom = 14.dp).fillMaxWidth()
-                                .then(if (act == Act.STANDING) Modifier.background(Color(0xCC0E1A33), RoundedCornerShape(24.dp)) else Modifier)
-                                .padding(horizontal = 14.dp, vertical = 10.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                        ) {
-                            val near by remember { derivedStateOf { abs(ring.floatValue - 1f) < PERFECT } }
-                            if (act == Act.STANDING) {
+                        if (act == Act.STANDING) {
+                            Column(
+                                Modifier.align(Alignment.BottomCenter).padding(12.dp).fillMaxWidth()
+                                    .background(C.night900.copy(alpha = 0.86f), RoundedCornerShape(Corner.sheet))
+                                    .padding(if (short) 12.dp else 16.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                            ) {
                                 val left = blow.hp - blow.to
-                                T("$dealt damage", if (short) 24 else 32, Color.White, FontWeight.Black)
-                                T("${boss.name} has $left left. ${locksLeft(left)}", if (short) 12 else 14, Color.White.copy(alpha = 0.92f), FontWeight.Bold, align = TextAlign.Center)
-                            } else if (act == Act.AIM && !loosed) {
-                                T(if (near) "NOW!" else "Wait for the ring...", if (short) 24 else 30, if (near) C.gold else Color.White, FontWeight.Black)
-                            } else if (dealt > 0) {
-                                T("$dealt", if (short) 30 else 44, Color.White, FontWeight.Black)
+                                T("$dealt damage", if (short) 22 else 34, Color.White, FontWeight.ExtraBold)
+                                T("${boss.name} has $left health left. ${locksLeft(left)}", if (short) 12 else 14, C.nightText, align = TextAlign.Center)
+                                for (n in notes) T(n, if (short) 12 else 14, C.gold, FontWeight.Bold, align = TextAlign.Center)
+                                Spacer(Modifier.height(12.dp))
+                                Chunky("Continue", { taps.trySend(Unit) }, Modifier.fillMaxWidth(), padV = if (short) 8.dp else 14.dp)
                             }
-                            if (act == Act.FIGHT && !threw && hurt < blow.to) {
-                                T("Tap to throw!", 20, C.gold, FontWeight.Black, Modifier.graphicsLayer {
-                                    val s = 1f + 0.07f * sin(clock.value * 8f)
-                                    scaleX = s
-                                    scaleY = s
-                                }.background(Color(0x99101436), RoundedCornerShape(50)).padding(horizontal = 14.dp, vertical = 3.dp))
+                        } else {
+                            // One line that says what to do, clear of the button in the corner.
+                            Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 56.dp)) {
+                                val near by remember { derivedStateOf { abs(ring.floatValue - 1f) < PERFECT } }
+                                if (act == Act.AIM && !loosed) {
+                                    T(if (near) "NOW!" else "Wait for the ring...", if (short) 22 else 28, if (near) C.gold else Color.White, FontWeight.Black)
+                                } else if (act == Act.FIGHT && !threw && hurt < blow.to) {
+                                    T("Tap to throw!", 22, C.gold, FontWeight.Black, Modifier.graphicsLayer {
+                                        val s = 1f + 0.07f * sin(clock.value * 8f)
+                                        scaleX = s
+                                        scaleY = s
+                                    }.background(C.night900.copy(alpha = 0.6f), CircleShape).padding(horizontal = 16.dp, vertical = 4.dp))
+                                }
                             }
-                            if (!short || act == Act.STANDING) for (n in notes) T(n, if (short) 12 else 13, Color(0xFFFFE27A), FontWeight.ExtraBold, align = TextAlign.Center)
-                            Spacer(Modifier.height(4.dp))
-                            T(if (act == Act.STANDING) "Tap to go on" else " ", 13, Color.White.copy(alpha = 0.7f), FontWeight.Bold)
                         }
                         if ((act == Act.FIGHT || act == Act.AIM) && !skip) {
-                            T(
-                                "Skip", 13, Color.White.copy(alpha = 0.85f), FontWeight.ExtraBold,
-                                Modifier.align(Alignment.BottomEnd).padding(10.dp).bouncy({
+                            Quiet(
+                                "Skip",
+                                {
                                     skip = true
                                     taps.trySend(Unit)
-                                }).background(Color(0x66101436), RoundedCornerShape(50)).padding(horizontal = 16.dp, vertical = 10.dp),
+                                },
+                                Modifier.align(Alignment.BottomEnd).padding(end = 8.dp, bottom = 4.dp),
+                                color = Color.White.copy(alpha = 0.85f),
                             )
                         }
                         FxLayer(fx)
@@ -564,8 +552,8 @@ fun locksLeft(hp: Int): String {
 
 @Composable
 private fun Quote(text: String, modifier: Modifier = Modifier) {
-    Box(modifier.appear().background(Color.White, RoundedCornerShape(18.dp)).padding(horizontal = 16.dp, vertical = 10.dp)) {
-        T(text, 15, C.ink, FontWeight.ExtraBold, align = TextAlign.Center)
+    Box(modifier.appear().background(C.surface, RoundedCornerShape(Corner.card)).padding(horizontal = 16.dp, vertical = 12.dp)) {
+        T(text, 16, C.ink, FontWeight.ExtraBold, align = TextAlign.Center)
     }
 }
 
@@ -579,43 +567,49 @@ private fun Restored(
     trophy: Raid.Trophy?,
     inset: Modifier,
     card: @Composable (Pull) -> Unit,
+    onGo: () -> Unit,
 ) {
     val party = remember { Fx(11) }
     LaunchedEffect(Unit) {
         pause(520)
-        party.burst(60, 50f, 26f, PARTY, Bit.PAPER, speed = 110f, size = 1.9f, life = 1.7f, up = 40f)
-        party.burst(24, 50f, 26f, listOf(Color.White, C.gold), Bit.STAR, speed = 80f, size = 1.5f, life = 1.1f)
-        party.rain(70, PARTY)
+        party.burst(24, 50f, 26f, PARTY, Bit.PAPER, speed = 110f, size = 1.9f, life = 1.7f, up = 40f)
+        party.burst(16, 50f, 26f, listOf(Color.White, C.gold), Bit.STAR, speed = 80f, size = 1.5f, life = 1.1f)
+        party.rain(40, PARTY)
     }
     val again = blow.wins >= Raid.BOSSES.size
     Rays(C.gold, clock, y = 0.36f) { bloom.value }
     BoxWithConstraints(inset.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         // On short, wide screens the picture gives up some width so the prize still fits under it.
-        val picture = maxHeight * 0.66f
+        val picture = maxHeight * 0.55f
         Column(
-            Modifier.widthIn(max = 520.dp).fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 14.dp),
+            Modifier.widthIn(max = 520.dp).fillMaxSize().padding(horizontal = 20.dp, vertical = 12.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
         ) {
-            T(if (again) "${boss.name} is down again" else "${boss.pieceName} ${if (boss.pieceName.endsWith("s")) "are" else "is"} back", 30, Color.White, FontWeight.Black, align = TextAlign.Center)
-            Spacer(Modifier.height(12.dp))
-            Box(Modifier.widthIn(max = picture).clip(RoundedCornerShape(26.dp))) {
-                ValleyScene(Raid.restored(blow.wins + 1), hour, clock, bloom = bloom)
-            }
-            Spacer(Modifier.height(12.dp))
-            T("You beat ${boss.name}. ${boss.trick}", 15, Color.White.copy(alpha = 0.95f), FontWeight.Bold, Modifier.appear(3), TextAlign.Center)
-            if (trophy != null) {
-                Spacer(Modifier.height(14.dp))
-                Row(Modifier.appear(6), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-                    card(trophy.card)
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                        T("+${trophy.gems}", 28, Color.White, FontWeight.Black)
-                        Icon("gem", 30.dp)
+            Column(
+                Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
+            ) {
+                T(if (again) "${boss.name} is down again" else "${boss.pieceName} ${if (boss.pieceName.endsWith("s")) "are" else "is"} back", 28, Color.White, FontWeight.ExtraBold, align = TextAlign.Center)
+                Spacer(Modifier.height(16.dp))
+                Box(Modifier.widthIn(max = picture).clip(RoundedCornerShape(Corner.sheet))) {
+                    ValleyScene(Raid.restored(blow.wins + 1), hour, clock, bloom = bloom)
+                }
+                Spacer(Modifier.height(12.dp))
+                T("You beat ${boss.name}. ${boss.trick}", 16, Color.White, modifier = Modifier.appear(3), align = TextAlign.Center)
+                if (trophy != null) {
+                    Spacer(Modifier.height(16.dp))
+                    Row(Modifier.appear(6), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                        card(trophy.card)
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            T("+${trophy.gems}", 28, Color.White, FontWeight.Black)
+                            Icon("gem", 30.dp)
+                        }
                     }
                 }
             }
-            Spacer(Modifier.height(16.dp))
-            T("Tap to go on", 13, Color.White.copy(alpha = 0.75f), FontWeight.Bold)
+            Spacer(Modifier.height(8.dp))
+            Chunky("Continue", onGo, Modifier.fillMaxWidth())
         }
         FxLayer(party)
     }

@@ -55,13 +55,13 @@ fun TopStat(icon: String, text: String, color: Color, modifier: Modifier = Modif
     val m = if (onClick != null) modifier.bouncy(onClick) else modifier
     Row(m, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         Icon(icon, 28.dp, grey = grey)
-        T(text, 17, if (grey) C.faint else color, FontWeight.Black)
+        T(text, 18, if (grey) C.faint else color, FontWeight.ExtraBold)
     }
 }
 
 @Composable
 fun StatTile(icon: String, value: String, label: String, modifier: Modifier = Modifier, accent: Color = C.ink) {
-    Card(modifier, pad = 12.dp, radius = 16.dp) {
+    Card(modifier, pad = 12.dp) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Icon(icon, 30.dp)
             Column {
@@ -74,7 +74,7 @@ fun StatTile(icon: String, value: String, label: String, modifier: Modifier = Mo
 
 @Composable
 fun SectionTitle(text: String, modifier: Modifier = Modifier) {
-    T(text, 20, C.ink, FontWeight.Black, modifier.padding(top = 8.dp, bottom = 2.dp))
+    T(text, 22, C.ink, FontWeight.ExtraBold, modifier.padding(top = 8.dp, bottom = 2.dp))
 }
 
 /** A little round icon button (back, close, settings). */
@@ -103,7 +103,7 @@ fun ToastBanner(message: String?, onDone: () -> Unit, modifier: Modifier = Modif
             .fillMaxWidth()
             .padding(horizontal = 14.dp)
             .appear()
-            .background(C.ink, RoundedCornerShape(18.dp))
+            .background(C.ink, RoundedCornerShape(Corner.card))
             .clickable { onDone() }
             .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -135,7 +135,7 @@ fun BottomSheet(visible: Boolean, onDismiss: () -> Unit, content: @Composable Co
             Column(
                 Modifier
                     .fillMaxWidth()
-                    .background(C.bg, RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
+                    .background(C.bg, RoundedCornerShape(topStart = Corner.sheet, topEnd = Corner.sheet))
                     .pointerInput(Unit) { detectTapGestures { } }
                     .navigationBarsPadding()
                     .padding(horizontal = 20.dp)
@@ -152,12 +152,12 @@ fun BottomSheet(visible: Boolean, onDismiss: () -> Unit, content: @Composable Co
 
 /** A burst of confetti. Change [trigger] to fire it again. */
 @Composable
-fun Confetti(trigger: Int, modifier: Modifier = Modifier, colors: List<Color> = listOf(C.green, C.gold, C.blue, C.purple, C.red, C.orange)) {
+fun Confetti(trigger: Int, modifier: Modifier = Modifier, colors: List<Color> = listOf(C.green, C.gold, C.blue)) {
     if (trigger <= 0) return
     val prog = remember(trigger) { Animatable(0f) }
     val parts = remember(trigger) {
         val r = Random(trigger * 7919L)
-        List(90) {
+        List(40) {
             val a = r.nextFloat() * 2f * PI.toFloat()
             val sp = 0.35f + r.nextFloat() * 0.9f
             floatArrayOf(cos(a) * sp, sin(a) * sp - 0.55f, r.nextFloat() * 360f, (r.nextFloat() - 0.5f) * 720f, r.nextInt(colors.size).toFloat(), 6f + r.nextFloat() * 8f)

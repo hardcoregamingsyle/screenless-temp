@@ -204,20 +204,16 @@ fun LaunchScreen(hour: Float, line: String, sub: String, hat: String, onArmed: (
             FxLayer(fx)
         }
         Column(
-            Modifier.fillMaxSize().padding(horizontal = 30.dp).padding(top = 40.dp).graphicsLayer { alpha = dark.value },
+            Modifier.fillMaxSize().padding(horizontal = 20.dp).padding(top = 32.dp).graphicsLayer { alpha = dark.value },
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
-            T(line, 30, Color.White, FontWeight.Black, align = TextAlign.Center)
-            Spacer(Modifier.height(10.dp))
-            T(if (!late) sub else "He can't start until the screen is off.", 16, Color(0xFFB9C2E8), FontWeight.Bold, align = TextAlign.Center)
-            if (stars in 1 until SPROUT.size) {
-                Spacer(Modifier.height(10.dp))
-                T("Star ${stars + 1} of ${SPROUT.size} in today's sprout", 14, Color(0xFFFFE27A), FontWeight.ExtraBold, align = TextAlign.Center)
-            }
+            T(line, 28, Color.White, FontWeight.ExtraBold, align = TextAlign.Center)
+            Spacer(Modifier.height(8.dp))
+            T(if (!late) sub else "He can't start until the screen is off.", 16, C.nightText, align = TextAlign.Center)
         }
-        Box(Modifier.align(Alignment.BottomCenter).then(inset).padding(bottom = 24.dp).graphicsLayer { alpha = dark.value * 0.8f }) {
-            T("Call him back", 14, Color(0xFF7E88B8), FontWeight.ExtraBold, Modifier.bouncy(onCancel).padding(14.dp))
+        Box(Modifier.align(Alignment.BottomCenter).then(inset).padding(bottom = 24.dp).graphicsLayer { alpha = dark.value }) {
+            Quiet("Call him back", onCancel, color = C.nightText)
         }
     }
 }

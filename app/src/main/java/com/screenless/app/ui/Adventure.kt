@@ -8,11 +8,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -24,11 +24,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.screenless.app.data.Comeback
 import com.screenless.app.data.GameState
@@ -55,107 +53,39 @@ private val PLANS = listOf(
 
 private fun tripLabel(min: Int): String = if (min >= 60) "${min / 60}h" else "${min}m"
 
-/** Moss's adventures on the Home screen: how far he can get, and what each distance is worth. */
+/** Today's flame on one line, with the week's trail stamps under it. A tap opens the goal and the lock plan. */
 @Composable
-fun AdventureCard(s: GameState, onOpenJournal: () -> Unit, modifier: Modifier = Modifier) {
-    val seen = Adventures.PLACES.count { it.id in s.adv.journal }
-    Card(modifier) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Column(Modifier.weight(1f)) {
-                T("Moss's adventures", 20, C.ink, FontWeight.Black)
-                T("Lock your phone and he sets off. The longer it stays locked, the further he gets.", 13, C.sub)
-            }
-            Icon("chest", 46.dp)
-        }
-        Spacer(Modifier.height(12.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            for (i in Rules.TRIP_BANDS.indices) {
-                Column(
-                    Modifier.weight(1f).background(C.bgSoft, RoundedCornerShape(14.dp)).padding(vertical = 8.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    T(tripLabel(Rules.TRIP_BANDS[i]), 16, C.ink, FontWeight.Black)
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                        T("+${Adventures.GEMS[i]}", 12, C.blueDk, FontWeight.Black)
-                        Icon("gem", 13.dp)
-                    }
-                    T("${(Adventures.CARD_CHANCE[i] * 100).roundToInt()}% card", 11, C.sub)
-                }
-            }
-        }
-        Spacer(Modifier.height(6.dp))
-        T("Past 2h the reward keeps growing until 4h.", 12, C.faint, FontWeight.Bold, Modifier.fillMaxWidth(), TextAlign.Center)
-        Spacer(Modifier.height(10.dp))
-        if (s.adv.totalTrips > 0) {
-            T(
-                "${s.adv.totalTrips} trips so far · longest ${fmtMin(s.adv.longestMin.toDouble())}",
-                12, C.faint, FontWeight.Bold, Modifier.fillMaxWidth(), TextAlign.Center,
-            )
-            Spacer(Modifier.height(8.dp))
-        }
-        Chunky(
-            "TRAVEL JOURNAL  $seen/${Adventures.PLACES.size}", onOpenJournal, Modifier.fillMaxWidth(),
-            C.blue, C.blueDk, size = 14, padV = 11.dp,
-        )
-    }
-}
-
-/** The day streak, its rest days, the week's trail card and the player's lock plan. */
-@Composable
-fun FlameCard(s: GameState, onSetGoal: (Int) -> Unit, onSetPlan: (String) -> Unit, modifier: Modifier = Modifier) {
+fun FlameRow(s: GameState, onOpen: () -> Unit, modifier: Modifier = Modifier) {
     val a = s.adv
-    val today = s.day.id
-    val lit = a.flame > 0 && a.flameDay == today
-    val week = League.weekId(today)
+    val lit = a.flame > 0 && a.flameDay == s.day.id
+    val week = League.weekId(s.day.id)
     val stamped = a.flameDays.count { League.weekId(it) == week }
     val filled = (Rules.TRAIL_FREE + stamped).coerceAtMost(Rules.TRAIL_STAMPS)
-    Card(
-        modifier,
-        color = if (lit) C.orangeTint else C.surface,
-        border = if (lit) C.orange.copy(alpha = 0.5f) else C.line,
-        edge = if (lit) C.orange.copy(alpha = 0.6f) else C.lineDk,
+    Column(
+        modifier.fillMaxWidth().bouncy(onOpen, pressedScale = 0.98f),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Icon("flame", 52.dp, grey = !lit)
+            Icon("flame", 32.dp, grey = !lit)
             Column(Modifier.weight(1f)) {
-                T("${a.flame} day flame", 22, C.orange, FontWeight.Black)
+                T(if (lit) "Flame lit for today" else "Light today's flame", 16, C.ink, FontWeight.ExtraBold)
                 T(
-                    if (lit) "Lit for today. Nothing can take today away."
-                    else if (s.track.shield) "Sleep time. Locks count for the flame again after your first pick-up past 4 AM."
-                    else "Lock for ${a.goalMin} minutes in one go to light today.",
-                    13, C.sub,
+                    when {
+                        lit -> "Nothing can take today away."
+                        s.track.shield -> "Locks count again after your 4 AM pick-up."
+                        else -> "Lock ${a.goalMin} minutes in one go."
+                    },
+                    14, C.sub,
                 )
             }
+            Glyph("chevR", 16.dp, C.faint)
         }
-        Spacer(Modifier.height(12.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            for (g in Rules.FLAME_GOALS) {
-                val on = g == a.goalMin
-                Box(
-                    Modifier.weight(1f)
-                        .background(if (on) C.orange else C.bgSoft, RoundedCornerShape(50))
-                        .bouncy({ onSetGoal(g) })
-                        .padding(vertical = 8.dp),
-                    contentAlignment = Alignment.Center,
-                ) { T("${g}m", 13, if (on) Color.White else C.sub, FontWeight.ExtraBold) }
-            }
-        }
-        Spacer(Modifier.height(8.dp))
-        if (a.nextGoalMin > 0) T("Changes to ${a.nextGoalMin}m tomorrow.", 12, C.faint, FontWeight.Bold)
-        T(
-            "${a.restLeft} rest ${if (a.restLeft == 1) "day" else "days"} left this week. Miss a day and one is used for you.",
-            12, C.sub,
-        )
-
-        Spacer(Modifier.height(14.dp))
-        T("This week's trail card", 14, C.ink, FontWeight.Black)
-        Spacer(Modifier.height(6.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             for (i in 0 until Rules.TRAIL_STAMPS) {
                 val on = i < filled
                 Box(
-                    Modifier.weight(1f).aspectRatio(1f)
-                        .background(if (on) C.orange else C.bgSoft, CircleShape)
+                    Modifier.size(32.dp)
+                        .background(if (on) C.orange else C.surface, CircleShape)
                         .border(2.dp, if (on) C.orange else C.line, CircleShape),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -164,31 +94,34 @@ fun FlameCard(s: GameState, onSetGoal: (Int) -> Unit, onSetPlan: (String) -> Uni
                 }
             }
         }
-        Spacer(Modifier.height(6.dp))
         T(
-            if (a.trailWeek != 0L && a.trailWeek == week) "Card full. Your Epic was sent. A new card starts Monday."
-            else "${Rules.TRAIL_FREE} stamps are free. Fill the rest with flame days for a guaranteed Epic card.",
-            12, C.sub,
+            if (a.trailWeek != 0L && a.trailWeek == week) "Card full. Your Epic was sent."
+            else "Fill all ${Rules.TRAIL_STAMPS} this week for an Epic card.",
+            14, C.sub,
         )
-
-        Spacer(Modifier.height(14.dp))
-        T("My lock plan", 14, C.ink, FontWeight.Black)
-        Spacer(Modifier.height(6.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            for ((name, _) in PLANS) {
-                val on = a.plan == name
-                Box(
-                    Modifier.weight(1f)
-                        .background(if (on) C.green else C.bgSoft, RoundedCornerShape(50))
-                        .bouncy({ onSetPlan(name) })
-                        .padding(vertical = 8.dp),
-                    contentAlignment = Alignment.Center,
-                ) { T(name, 13, if (on) Color.White else C.sub, FontWeight.ExtraBold) }
-            }
-        }
-        Spacer(Modifier.height(6.dp))
-        T(PLANS.firstOrNull { it.first == a.plan }?.second ?: "Pick one moment. Deciding it now makes it far more likely to happen.", 12, C.sub)
     }
+}
+
+/** Behind the flame: how long a lock lights it, rest days, the trail card and the lock plan. */
+@Composable
+fun FlameSettings(s: GameState, onSetGoal: (Int) -> Unit, onSetPlan: (String) -> Unit) {
+    val a = s.adv
+    T("${a.flame} day flame", 22, C.ink, FontWeight.ExtraBold)
+    T("One lock this long lights the day.", 14, C.sub)
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        for (g in Rules.FLAME_GOALS) Choice("${g}m", g == a.goalMin, { onSetGoal(g) }, Modifier.weight(1f))
+    }
+    if (a.nextGoalMin > 0) T("Changes to ${a.nextGoalMin}m tomorrow.", 14, C.sub)
+    T("${a.restLeft} rest ${if (a.restLeft == 1) "day" else "days"} left this week. Miss a day and one is used for you.", 14, C.sub)
+    Rule()
+    T("This week's trail card", 16, C.ink, FontWeight.ExtraBold)
+    T("${Rules.TRAIL_FREE} stamps are free. Fill the rest with flame days for a guaranteed Epic card. A new card starts Monday.", 14, C.sub)
+    Rule()
+    T("My lock plan", 16, C.ink, FontWeight.ExtraBold)
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        for ((name, _) in PLANS) Choice(name, a.plan == name, { onSetPlan(name) }, Modifier.weight(1f))
+    }
+    T(PLANS.firstOrNull { it.first == a.plan }?.second ?: "Pick one moment. Deciding it now makes it far more likely to happen.", 14, C.sub)
 }
 
 /** Shown after a slip: one locked half hour wins part of it back. */
@@ -200,30 +133,29 @@ fun ComebackCard(cb: Comeback, night: Boolean, modifier: Modifier = Modifier) {
         if (cb.charge >= 1.0) "${cb.charge.roundToInt()} charge" else null,
         if (cb.streakHours >= 1) "your ${cb.streakHours}h streak" else null,
     ).joinToString(" and ")
-    Card(modifier, color = C.purpleTint, border = C.purple.copy(alpha = 0.5f), edge = C.purple.copy(alpha = 0.6f)) {
-        T("Comeback lock", 20, C.ink, FontWeight.Black)
+    Card(modifier, color = C.redTint, border = C.red) {
+        T("Comeback lock", 16, C.ink, FontWeight.ExtraBold)
         T(
             if (night) "When you wake, lock for $left more minutes and get back $prize."
             else "Lock for $left more minutes before $until and get back $prize.",
-            13, C.sub,
+            14, C.sub,
         )
-        Spacer(Modifier.height(10.dp))
-        Bar((cb.doneMin / Rules.COMEBACK_MIN).toFloat(), C.purple)
+        Spacer(Modifier.height(8.dp))
+        Bar((cb.doneMin / Rules.COMEBACK_MIN).toFloat(), C.green, track = C.surface)
     }
 }
 
 /** Proof that it is working: locked time that only ever grows, and phone-on time day by day. */
 @Composable
-fun TimeBackCard(s: GameState, modifier: Modifier = Modifier) {
+fun TimeBack(s: GameState, modifier: Modifier = Modifier) {
     val days = s.history.takeLast(6).map { it.id to it.screenOn } + (s.day.id to s.day.screenOn)
     val guess = s.meta.baselineHours * 60.0
     val top = max(guess, days.maxOf { it.second }).coerceAtLeast(1.0)
-    Card(modifier) {
-        T("Time you got back", 20, C.ink, FontWeight.Black)
-        T("${fmtMin(s.adv.lockedTotalMin)} with your phone locked. This number never goes down.", 13, C.sub)
-        Spacer(Modifier.height(12.dp))
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        T("Time you got back", 22, C.ink, FontWeight.ExtraBold)
+        T("${fmtMin(s.adv.lockedTotalMin)} locked so far. This number never goes down.", 14, C.sub)
         Row(
-            Modifier.fillMaxWidth().height(96.dp),
+            Modifier.fillMaxWidth().height(104.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.Bottom,
         ) {
@@ -235,45 +167,58 @@ fun TimeBackCard(s: GameState, modifier: Modifier = Modifier) {
                 ) {
                     Box(
                         Modifier.fillMaxWidth()
-                            .height((72.0 * on / top).toFloat().coerceAtLeast(3f).dp)
-                            .background(if (on <= guess) C.green else C.red, RoundedCornerShape(6.dp)),
+                            .height((72.0 * on / top).toFloat().coerceAtLeast(4f).dp)
+                            .background(if (on <= guess) C.green else C.red, CircleShape),
                     )
-                    T(LocalDate.ofEpochDay(id).dayOfWeek.getDisplayName(TextStyle.NARROW, Locale.getDefault()), 11, C.faint, FontWeight.Bold)
+                    T(LocalDate.ofEpochDay(id).dayOfWeek.getDisplayName(TextStyle.NARROW, Locale.getDefault()), 12, C.faint, FontWeight.Bold)
                 }
             }
         }
-        Spacer(Modifier.height(6.dp))
-        T("Phone-on time each day. Green means under your ${s.meta.baselineHours}h guess.", 12, C.faint)
+        T("Phone-on time by day. Green is under your ${s.meta.baselineHours}h guess.", 14, C.sub)
     }
 }
 
-/** Every place Moss can reach. The blank ones say how long a trip it takes to find them. */
+/**
+ * Every place Moss can reach, and what each distance brings back. The blank ones say how long a trip it takes
+ * to find them.
+ */
 @Composable
 fun JournalScreen(s: GameState, onClose: () -> Unit) {
     val a = s.adv
     val seen = Adventures.PLACES.count { it.id in a.journal }
     Column(
         Modifier.fillMaxSize().background(C.bg).pointerInput(Unit) { detectTapGestures { } }
-            .statusBarsPadding().navigationBarsPadding().padding(horizontal = 16.dp),
+            .statusBarsPadding().navigationBarsPadding().padding(horizontal = 20.dp),
     ) {
         Spacer(Modifier.height(8.dp))
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             RoundGlyphButton("back", onClose)
             Column(Modifier.weight(1f)) {
-                T("Travel journal", 24, C.ink, FontWeight.Black)
-                T("$seen of ${Adventures.PLACES.size} places found", 12, C.sub, FontWeight.Bold)
+                T("Travel journal", 28, C.ink, FontWeight.ExtraBold)
+                T("$seen of ${Adventures.PLACES.size} places found", 14, C.sub, FontWeight.Bold)
             }
         }
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Spacer(Modifier.height(8.dp))
+            T("The longer your phone stays locked, the further Moss gets.", 14, C.sub)
+            if (a.totalTrips > 0) {
+                T("${a.totalTrips} trips so far · longest ${fmtMin(a.longestMin.toDouble())}", 14, C.sub)
+            }
             for (band in Rules.TRIP_BANDS.indices) {
-                Spacer(Modifier.height(6.dp))
-                SectionTitle("Lock for ${tripLabel(Rules.TRIP_BANDS[band])}")
+                Spacer(Modifier.height(8.dp))
+                T("Lock for ${tripLabel(Rules.TRIP_BANDS[band])}", 22, C.ink, FontWeight.ExtraBold)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    T("+${Adventures.GEMS[band]}", 14, C.blueDk, FontWeight.Bold)
+                    Icon("gem", 16.dp)
+                    T("and a ${(Adventures.CARD_CHANCE[band] * 100).roundToInt()}% chance of a card", 14, C.sub)
+                }
                 for (row in Adventures.PLACES.filter { it.band == band }.chunked(2)) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         for (p in row) PlaceTile(p, a.journal[p.id] ?: 0, Modifier.weight(1f))
                     }
                 }
             }
+            T("Past 2h the reward keeps growing until 4h.", 14, C.sub)
             Spacer(Modifier.height(24.dp))
         }
     }
@@ -282,19 +227,15 @@ fun JournalScreen(s: GameState, onClose: () -> Unit) {
 @Composable
 private fun PlaceTile(p: Place, visits: Int, modifier: Modifier) {
     val found = visits > 0
-    val colors = if (found) listOf(p.power.main(), p.power.deep()) else listOf(C.bgSoft, C.locked)
     Column(
-        modifier.padding(vertical = 5.dp)
-            .background(Brush.verticalGradient(colors), RoundedCornerShape(18.dp))
+        modifier
+            .background(if (found) p.power.deep() else C.bgSoft, RoundedCornerShape(Corner.tile))
             .padding(12.dp)
-            .height(124.dp),
+            .heightIn(min = 124.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         if (found) PowerEmblem(p.power, 28.dp) else Glyph("lock", 24.dp, C.faint)
-        Spacer(Modifier.height(4.dp))
-        T(if (found) p.name else "???", 14, if (found) Color.White else C.faint, FontWeight.Black, maxLines = 1)
-        T(
-            if (found) p.story else "Not found yet",
-            11, if (found) Color.White.copy(alpha = 0.92f) else C.faint, maxLines = 4,
-        )
+        T(if (found) p.name else "???", 14, if (found) Color.White else C.faint, FontWeight.ExtraBold, maxLines = 1)
+        T(if (found) p.story else "Not found yet", 12, if (found) Color.White else C.faint)
     }
 }

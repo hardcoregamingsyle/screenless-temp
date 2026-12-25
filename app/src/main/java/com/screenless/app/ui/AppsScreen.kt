@@ -1,6 +1,7 @@
 package com.screenless.app.ui
 
 import android.util.LruCache
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -11,9 +12,9 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -28,7 +29,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
@@ -128,129 +128,83 @@ fun AppsScreen(
     var filter by remember { mutableStateOf(0) }
     var shown by remember { mutableStateOf<AppRow?>(null) }
     var open by remember { mutableStateOf(false) }
+    var rules by remember { mutableStateOf(false) }
+    BackHandler(enabled = open || rules) { open = false; rules = false }
 
     val allowed = rows.filter { it.effective == Side.ALLOW }
     val blocked = rows.filter { it.effective == Side.BLOCK }
+    // Blocked first: they are the ones that cost something.
+    val list = when (filter) {
+        1 -> allowed
+        2 -> blocked
+        else -> blocked + allowed
+    }
 
     Box(Modifier.fillMaxSize()) {
-        Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            Spacer(Modifier.height(6.dp))
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Column(Modifier.weight(1f)) {
-                    T("Apps", 28, C.ink, FontWeight.Black)
-                    T("Every app on your phone is checked automatically.", 14, C.sub)
-                }
-                Icon("shield", 48.dp)
-            }
-
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
             val p = progress
-            Card(color = C.greenTint, border = C.green.copy(alpha = 0.35f), edge = C.green.copy(alpha = 0.5f), pad = 14.dp) {
-                if (p != null) {
-                    T("Checking your apps…  ${p.first} of ${p.second}", 15, C.ink, FontWeight.Black)
-                    Spacer(Modifier.height(8.dp))
-                    Bar(if (p.second == 0) 0f else p.first.toFloat() / p.second, C.green, height = 12.dp)
-                } else {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            T("${rows.size} apps checked", 16, C.ink, FontWeight.Black)
-                            T("New installs are checked within seconds.", 13, C.sub)
-                        }
-                        Chunky("CHECK AGAIN", { AutoScan.run(ctx, true) }, color = C.green, dark = C.greenDk, size = 12, padV = 9.dp)
-                    }
-                }
+            Spacer(Modifier.height(8.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                T("Apps", 28, C.ink, FontWeight.ExtraBold, Modifier.weight(1f))
+                if (p == null) Quiet("Check again", { AutoScan.run(ctx, true) })
+                InfoDot({ rules = true })
             }
-
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Tally("Allowed", allowed.size, C.green, C.greenTint, Modifier.weight(1f))
-                Tally("Blocked", blocked.size, C.red, C.redTint, Modifier.weight(1f))
+            if (p == null) {
+                T("Tap an app to allow or block it.", 14, C.sub)
+            } else {
+                T("Checking your apps… ${p.first} of ${p.second}", 14, C.ink, FontWeight.ExtraBold)
+                Spacer(Modifier.height(8.dp))
+                Bar(if (p.second == 0) 0f else p.first.toFloat() / p.second, C.green, height = 8.dp)
             }
-
+            Spacer(Modifier.height(16.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                for ((i, n) in listOf("All", "Allowed", "Blocked").withIndex()) {
-                    val on = filter == i
-                    Box(
-                        Modifier
-                            .background(if (on) C.ink else C.bgSoft, RoundedCornerShape(50))
-                            .bouncy({ filter = i })
-                            .padding(horizontal = 14.dp, vertical = 8.dp),
-                    ) { T(n, 13, if (on) Color.White else C.sub, FontWeight.ExtraBold) }
+                for ((i, n) in listOf("All ${rows.size}", "Allowed ${allowed.size}", "Blocked ${blocked.size}").withIndex()) {
+                    Choice(n, filter == i, { filter = i })
                 }
             }
-
-            if (filter == 0 || filter == 2) Group("Blocked", blocked, C.red, "These drain your charge. Tap one to allow it.") { shown = it; open = true }
-            if (filter == 0 || filter == 1) Group("Allowed", allowed, C.greenDk, null) { shown = it; open = true }
-
-            Card(pad = 14.dp) {
-                T("Always allowed", 16, C.ink, FontWeight.Black)
-                Spacer(Modifier.height(4.dp))
-                T(
-                    AppClassifier.CORE.joinToString(", ") { it.label } + ". Your phone's own system screens never count against you.",
-                    13, C.sub,
-                )
+            Spacer(Modifier.height(8.dp))
+            list.forEachIndexed { i, r ->
+                if (i > 0) Rule()
+                AppRowView(r) { shown = r; open = true }
+            }
+            if (list.isEmpty() && rows.isNotEmpty()) {
+                T(if (filter == 2) "Nothing is blocked." else "Nothing is allowed.", 16, C.sub, modifier = Modifier.padding(vertical = 24.dp))
             }
             Spacer(Modifier.height(24.dp))
         }
 
         BottomSheet(open && shown != null, { open = false }) {
             val r = shown
-            if (r != null) AppDetail(r, onAllow = { onAllow(r.pkg); open = false }, onBlock = { onBlock(r.pkg); open = false }, onClear = { onClear(r.pkg); open = false })
+            if (r != null) TallSheet {
+                AppDetail(r, onAllow = { onAllow(r.pkg); open = false }, onBlock = { onBlock(r.pkg); open = false }, onClear = { onClear(r.pkg); open = false })
+            }
         }
-    }
-}
-
-@Composable
-private fun Tally(label: String, n: Int, fg: Color, bg: Color, modifier: Modifier) {
-    Column(modifier.background(bg, RoundedCornerShape(16.dp)).padding(vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        CountText(n, 26, fg)
-        T(label, 12, fg, FontWeight.ExtraBold)
-    }
-}
-
-@Composable
-private fun Group(title: String, rows: List<AppRow>, color: Color, note: String?, onOpen: (AppRow) -> Unit) {
-    if (rows.isEmpty()) return
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            T(title, 18, C.ink, FontWeight.Black)
-            Pill("${rows.size}", color, size = 12)
-        }
-        if (note != null) T(note, 13, C.sub)
-        Card(pad = 4.dp, radius = 20.dp) {
-            rows.forEachIndexed { i, r ->
-                AppRowView(r) { onOpen(r) }
-                if (i != rows.lastIndex) Box(Modifier.fillMaxWidth().padding(start = 62.dp).height(1.dp).background(C.line))
+        BottomSheet(rules, { rules = false }) {
+            TallSheet {
+                SheetTitle("How checking works")
+                Fact("Every app on your phone is checked automatically. New installs are checked within seconds.")
+                Fact("The checker runs on your phone and uploads nothing.")
+                Fact("Blocked apps drain your charge. Tap any app to change it.")
+                Fact("Always allowed: " + AppClassifier.CORE.joinToString(", ") { it.label } + ". Your phone's own system screens never count against you.")
             }
         }
     }
 }
 
+/** One app. Only the blocked ones are marked. */
 @Composable
 private fun AppRowView(r: AppRow, onClick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().bouncy(onClick, pressedScale = 0.985f).padding(horizontal = 10.dp, vertical = 9.dp),
+        Modifier.fillMaxWidth().bouncy(onClick, pressedScale = 0.98f).heightIn(min = 64.dp).padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        AppIcon(r.pkg, r.label, 44.dp)
+        AppIcon(r.pkg, r.label, 40.dp)
         Column(Modifier.weight(1f)) {
-            T(r.label, 15, C.ink, FontWeight.Bold, maxLines = 1)
-            T(r.kind.label + if (r.pinned != null) "  ·  set by you" else "", 12, C.sub, maxLines = 1)
+            T(r.label, 16, C.ink, FontWeight.ExtraBold, maxLines = 1)
+            T(r.kind.label + if (r.pinned != null) "  ·  set by you" else "", 14, C.sub, maxLines = 1)
         }
-        SideBadge(r.effective)
-    }
-}
-
-@Composable
-private fun SideBadge(side: Side) {
-    val (txt, fg, bg) = when (side) {
-        Side.ALLOW -> Triple("Allowed", C.greenDk, C.greenTint)
-        Side.BLOCK -> Triple("Blocked", C.redDk, C.redTint)
-    }
-    Box(Modifier.background(bg, RoundedCornerShape(50)).padding(horizontal = 10.dp, vertical = 5.dp)) {
-        T(txt, 12, fg, FontWeight.ExtraBold)
+        if (r.effective == Side.BLOCK) Pill("Blocked", C.redTint, C.redDk)
     }
 }
 
@@ -263,43 +217,39 @@ private fun AppDetail(r: AppRow, onAllow: () -> Unit, onBlock: () -> Unit, onCle
             Gatekeeper.check(ctx, r.pkg, r.label).checks
         }
     }
-    AppIcon(r.pkg, r.label, 72.dp)
-    Spacer(Modifier.height(10.dp))
-    T(r.label, 22, C.ink, FontWeight.Black, align = TextAlign.Center)
-    Spacer(Modifier.height(6.dp))
+    val blocked = r.effective == Side.BLOCK
+    AppIcon(r.pkg, r.label, 64.dp)
+    Spacer(Modifier.height(8.dp))
+    T(r.label, 22, C.ink, FontWeight.ExtraBold, align = TextAlign.Center)
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        SideBadge(r.effective)
-        T(r.kind.label, 13, C.sub, FontWeight.Bold)
+        T(if (blocked) "Blocked" else "Allowed", 14, if (blocked) C.redDk else C.greenDk, FontWeight.ExtraBold)
+        T(r.kind.label, 14, C.sub, FontWeight.Bold)
     }
-    Spacer(Modifier.height(10.dp))
-    T(r.kind.blurb, 14, C.sub, align = TextAlign.Center)
+    Spacer(Modifier.height(8.dp))
+    T(r.kind.blurb, 16, C.sub, align = TextAlign.Center)
+    Spacer(Modifier.height(16.dp))
+    Rule()
     Spacer(Modifier.height(12.dp))
-    Card(color = C.bgSoft, border = C.bgSoft, edge = C.bgSoft, pad = 12.dp) {
-        T("Why", 13, C.faint, FontWeight.Black, spacing = 0.6f)
-        Spacer(Modifier.height(6.dp))
-        val shownChecks = if (checks.isNotEmpty()) checks else listOf(Check("Checked", r.why, 0))
-        for (c in shownChecks.take(5)) {
-            Row(Modifier.padding(vertical = 3.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
-                Box(
-                    Modifier.padding(top = 5.dp).size(8.dp).background(if (c.delta > 0) C.green else if (c.delta < 0) C.red else C.faint, CircleShape),
-                )
-                Column {
-                    T(c.title, 13, C.ink, FontWeight.Bold)
-                    T(c.detail, 12, C.sub)
-                }
+    T("Why", 16, C.ink, FontWeight.ExtraBold, Modifier.fillMaxWidth())
+    Spacer(Modifier.height(4.dp))
+    val shownChecks = if (checks.isNotEmpty()) checks else listOf(Check("Checked", r.why, 0))
+    for (c in shownChecks.take(5)) {
+        Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
+            Box(
+                Modifier.padding(top = 4.dp).size(8.dp).background(if (c.delta > 0) C.green else if (c.delta < 0) C.red else C.faint, CircleShape),
+            )
+            Column {
+                T(c.title, 14, C.ink, FontWeight.Bold)
+                T(c.detail, 12, C.sub)
             }
         }
     }
-    Spacer(Modifier.height(14.dp))
+    Spacer(Modifier.height(16.dp))
     // One button: the opposite of what the app counts as right now.
-    if (r.effective == Side.BLOCK) {
-        Chunky("ALLOW THIS APP", onAllow, Modifier.fillMaxWidth(), C.green, C.greenDk)
+    if (blocked) {
+        Chunky("Allow this app", onAllow, Modifier.fillMaxWidth(), C.green, C.greenDk)
     } else {
-        Chunky("BLOCK THIS APP", onBlock, Modifier.fillMaxWidth(), C.red, C.redDk)
+        Chunky("Block this app", onBlock, Modifier.fillMaxWidth(), C.red, C.redDk)
     }
-    if (r.pinned != null) {
-        Spacer(Modifier.height(4.dp))
-        Chunky("GO BACK TO AUTOMATIC", onClear, Modifier.fillMaxWidth(), C.bgSoft, C.line, C.ink)
-    }
-    Spacer(Modifier.width(1.dp))
+    if (r.pinned != null) Quiet("Go back to automatic", onClear, Modifier.fillMaxWidth())
 }

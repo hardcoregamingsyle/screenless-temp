@@ -1,15 +1,18 @@
 package com.screenless.app.ui
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -19,7 +22,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -36,6 +38,7 @@ import com.screenless.app.BuildConfig
 import com.screenless.app.data.Cards
 import com.screenless.app.data.GameState
 import com.screenless.app.engine.Actions
+import com.screenless.app.engine.Nest
 import com.screenless.app.engine.Rules
 import kotlin.math.max
 
@@ -59,6 +62,8 @@ class YouActions(
     val lab: (String) -> Unit,
 )
 
+private enum class YouSheet { AVATAR, HOW, TRICKS, SHOP }
+
 @Composable
 fun Toggle(on: Boolean, onChange: (Boolean) -> Unit) {
     val x by animateDpAsState(if (on) 22.dp else 0.dp, spring(dampingRatio = 0.6f, stiffness = 600f), label = "tx")
@@ -70,167 +75,222 @@ fun Toggle(on: Boolean, onChange: (Boolean) -> Unit) {
     }
 }
 
+/** Who you are, what you have done, what you can dress Moss in, and every setting. */
 @Composable
 fun YouScreen(s: GameState, hasUsage: Boolean, hasLocation: Boolean, notificationsOk: Boolean, stepInOk: Boolean, a: YouActions) {
-    val now = System.currentTimeMillis()
-    val h = Rules.streakHours(s.meta.cleanSince, now)
     val owned = Cards.all.count { (s.col.cards[it.id]?.count ?: 0) > 0 }
-    var pick by remember { mutableStateOf(false) }
+    var sheet by remember { mutableStateOf<YouSheet?>(null) }
+    var laptop by remember { mutableStateOf(false) }
     val acct = s.meta.account
+    val close = { sheet = null }
 
     Box(Modifier.fillMaxSize()) {
         Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(32.dp),
         ) {
-            Spacer(Modifier.height(6.dp))
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                Box(Modifier.bouncy({ pick = true })) {
-                    Avatar(s.meta.avatar, 84.dp, ring = C.line)
-                    Box(
-                        Modifier.align(Alignment.BottomEnd).size(28.dp).background(C.blue, CircleShape).border(2.dp, Color.White, CircleShape),
-                        contentAlignment = Alignment.Center,
-                    ) { Glyph("sparkle", 14.dp, Color.White, width = 2.4f) }
-                }
-                Column(Modifier.weight(1f)) {
-                    T(acct?.name ?: "Guest", 24, C.ink, FontWeight.Black, maxLines = 1)
-                    T(acct?.email ?: "Not signed in", 13, C.sub, maxLines = 1)
-                    Spacer(Modifier.height(6.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Pill("Level ${levelOf(s.meta.xp)}", C.blue)
-                        T("${(s.meta.xp % 2500.0).toInt()} / 2500 XP", 12, C.sub, FontWeight.Bold)
-                    }
-                }
-            }
-            Bar(((s.meta.xp % 2500.0) / 2500.0).toFloat(), C.blue, height = 12.dp)
+            Header(s) { sheet = YouSheet.AVATAR }
 
             if (acct == null) {
-                Card(color = C.blueTint, border = C.blue.copy(alpha = 0.4f), edge = C.blue.copy(alpha = 0.5f)) {
-                    T("Save your progress", 18, C.ink, FontWeight.Black)
-                    Spacer(Modifier.height(2.dp))
-                    T("Sign up so your streak, cards and league spot follow you to a new phone.", 13, C.sub)
-                    Spacer(Modifier.height(12.dp))
-                    Chunky("SIGN UP OR LOG IN", a.openAuth, Modifier.fillMaxWidth(), C.blue, C.blueDk)
-                }
-            } else {
-                Card(pad = 14.dp) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Box(Modifier.size(40.dp).background(C.greenTint, CircleShape), contentAlignment = Alignment.Center) {
-                            Glyph(if (acct.provider == "google") "user" else "mail", 22.dp, C.greenDk)
-                        }
-                        Column(Modifier.weight(1f)) {
-                            T("Signed in with ${if (acct.provider == "google") "Google" else "email"}", 15, C.ink, FontWeight.Black)
-                            T(acct.email, 12, C.sub, maxLines = 1)
-                        }
-                        Box(Modifier.background(C.bgSoft, RoundedCornerShape(50)).bouncy(a.signOut).padding(horizontal = 14.dp, vertical = 8.dp)) {
-                            T("Sign out", 13, C.sub, FontWeight.ExtraBold)
-                        }
-                    }
+                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    T("Create your profile", 22, C.ink, FontWeight.ExtraBold)
+                    T("Put your name on it. Accounts stay on this phone.", 14, C.sub)
+                    Chunky("Sign up or log in", a.openAuth, Modifier.fillMaxWidth())
                 }
             }
 
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                StatTile("flame", fmtHours(max(s.meta.bestStreakH, h)), "best streak", Modifier.weight(1f), C.orange)
-                StatTile("pack", s.forge.totalPacks.toString(), "packs opened", Modifier.weight(1f))
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                StatTile("navCards", "$owned/${Cards.all.size}", "cards found", Modifier.weight(1f))
-                StatTile("flameOff", s.meta.totalSlips.toString(), "total slips", Modifier.weight(1f))
-            }
-
-            // dressing room and shop
-            SectionTitle("Moss's wardrobe")
-            Card {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                    Moss(Voice.mood(s, now), 110.dp, hat = s.meta.hat, leaf = leafFor(s.forge.charge))
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.weight(1f)) {
-                        for (hat in Actions.HATS) {
-                            val have = hat.id in s.meta.hats
-                            val on = s.meta.hat == hat.id
-                            Row(
-                                Modifier.fillMaxWidth()
-                                    .background(if (on) C.greenTint else C.bgSoft, RoundedCornerShape(14.dp))
-                                    .bouncy({ a.hat(hat.id) })
-                                    .padding(horizontal = 12.dp, vertical = 9.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                T(hat.name, 14, C.ink, FontWeight.ExtraBold, Modifier.weight(1f))
-                                when {
-                                    on -> Glyph("check", 18.dp, C.greenDk, width = 3f)
-                                    have -> T("Wear", 12, C.sub, FontWeight.ExtraBold)
-                                    else -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                                        T("${hat.price}", 13, C.blueDk, FontWeight.Black)
-                                        Icon("gem", 16.dp)
-                                    }
-                                }
-                            }
-                        }
-                    }
+            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    BigStat("flame", s.adv.bestFlame.toString(), "best day flame", Modifier.weight(1f))
+                    BigStat("navCards", "$owned/${Cards.all.size}", "cards found", Modifier.weight(1f))
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    BigStat("pack", s.forge.totalPacks.toString(), "packs opened", Modifier.weight(1f))
+                    BigStat("shieldWarn", s.meta.totalSlips.toString(), "slips so far", Modifier.weight(1f))
                 }
             }
 
-            SectionTitle("Shop")
-            ShopRow("snow", "Streak Freeze", "Saves a streak of 1 hour or more from one slip.", Actions.FREEZE_PRICE, s.meta.streakFreezes, Actions.MAX_FREEZES, s.meta.gems, a.buyFreeze)
-            ShopRow("shield", "Charge Guard", "Absorbs the charge penalty of one slip.", Actions.GUARD_PRICE, s.meta.guards, Actions.MAX_GUARDS, s.meta.gems, a.buyGuard)
-            T("Packs can't be bought. You earn them by putting your phone down.", 12, C.faint)
+            Today(s)
+            TimeBack(s)
+            CleanStreak(s)
 
-            SectionTitle("Laptop")
-            DeskCard(s, a.redeem)
-
-            SectionTitle("Feel")
-            Card(pad = 6.dp) {
-                SwitchRow("Sound", "Follows your ringer. On silent, nothing plays.", s.meta.soundOn, a.setSound)
-                Divider()
-                SwitchRow("Vibration", "Taps, hits and card reveals you can feel.", s.meta.buzzOn, a.setBuzz)
-                Divider()
-                SwitchRow("Less motion", "No shaking or flashing, smaller bursts.", s.meta.calmOn, a.setCalm)
-                Divider()
-                SwitchRow(
-                    "Moss steps in",
-                    "When a scroll app opens, Moss asks if you meant to. Needs Android's \"display over other apps\" permission.",
-                    s.meta.stepInOn && stepInOk, a.setStepIn,
-                )
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                T("Moss's wardrobe", 22, C.ink, FontWeight.ExtraBold)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    for (hat in Actions.HATS) HatTile(s, hat, { a.hat(hat.id) }, Modifier.weight(1f))
+                }
             }
 
-            SectionTitle("Permissions")
-            Card(pad = 6.dp) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    T("Shop", 22, C.ink, FontWeight.ExtraBold, Modifier.weight(1f))
+                    InfoDot({ sheet = YouSheet.SHOP })
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ShopTile("snow", "Streak Freeze", "Saves a streak once", Actions.FREEZE_PRICE, s.meta.streakFreezes, Actions.MAX_FREEZES, s.meta.gems, a.buyFreeze, Modifier.weight(1f))
+                    ShopTile("shield", "Charge Guard", "Covers one slip", Actions.GUARD_PRICE, s.meta.guards, Actions.MAX_GUARDS, s.meta.gems, a.buyGuard, Modifier.weight(1f))
+                }
+            }
+
+            Column {
+                ListRow("How it works", note = "Charging, bosses, odds and sleep", onClick = { sheet = YouSheet.HOW }) { Glyph("chevR", 16.dp, C.faint) }
+                Rule()
+                ListRow("The tricks this app uses on you", onClick = { sheet = YouSheet.TRICKS }) { Glyph("chevR", 16.dp, C.faint) }
+                Rule()
+                ListRow("Laptop code", onClick = { laptop = !laptop }) { Glyph(if (laptop) "chevD" else "chevR", 16.dp, C.faint) }
+                AnimatedVisibility(laptop, enter = expandVertically(), exit = shrinkVertically()) {
+                    Box(Modifier.padding(bottom = 8.dp)) { DeskCard(s, a.redeem) }
+                }
+            }
+
+            Column {
+                T("Settings", 22, C.ink, FontWeight.ExtraBold)
+                ListRow("Sound", note = "Follows your ringer. On silent, nothing plays.") { Toggle(s.meta.soundOn, a.setSound) }
+                Rule()
+                ListRow("Vibration", note = "Taps, hits and card reveals you can feel.") { Toggle(s.meta.buzzOn, a.setBuzz) }
+                Rule()
+                ListRow("Less motion", note = "No shaking or flashing, smaller bursts.") { Toggle(s.meta.calmOn, a.setCalm) }
+                Rule()
+                ListRow("Moss steps in", note = "Asks when a scroll app opens. Needs Android's \"display over other apps\" permission.") {
+                    Toggle(s.meta.stepInOn && stepInOk, a.setStepIn)
+                }
+                Rule()
+                ListRow("Alerts", note = "Slips, comebacks and a heads-up before the Sleep Shield.") { Toggle(s.meta.notifyOn, a.setNotify) }
+            }
+
+            Column {
+                T("Permissions", 22, C.ink, FontWeight.ExtraBold)
                 PermRow("Usage Access", "Needed to see which app is open.", hasUsage, "Turn on", a.openUsage)
-                Divider()
+                Rule()
                 PermRow("Notifications", "Slips, comebacks and the live status.", notificationsOk, "Allow", a.askNotifications)
-                Divider()
+                Rule()
                 PermRow("Approximate location", "Only used to check your timezone.", hasLocation, "Allow", a.askLocation)
-                Divider()
-                Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        T("Keep Screenless awake", 15, C.ink, FontWeight.Bold)
-                        T("Some phones close apps to save battery. Turn off battery limits for Screenless.", 12, C.sub)
-                    }
-                    Box(Modifier.background(C.bgSoft, RoundedCornerShape(50)).bouncy(a.openBattery).padding(horizontal = 14.dp, vertical = 8.dp)) {
-                        T("Open", 13, C.ink, FontWeight.ExtraBold)
-                    }
+                Rule()
+                ListRow("Keep Screenless awake", note = "Some phones close apps to save battery. Turn off battery limits for Screenless.") {
+                    Quiet("Open", a.openBattery, color = C.greenDk)
                 }
-                Divider()
-                SwitchRow("Alerts", "Slips, comebacks and a heads-up before the Sleep Shield.", s.meta.notifyOn, a.setNotify)
             }
 
             if (BuildConfig.DEBUG) TestLab(a)
 
-            T("Screenless 0.4 · Everything runs on your phone. Nothing about your screen time leaves it.", 12, C.faint, align = TextAlign.Center, modifier = Modifier.fillMaxWidth())
-            Spacer(Modifier.height(24.dp))
+            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (acct != null) {
+                    T("Signed in with ${if (acct.provider == "google") "Google" else "email"}: ${acct.email}", 14, C.sub, align = TextAlign.Center)
+                    Quiet("Sign out", a.signOut)
+                }
+                T("Screenless 0.4 · Everything runs on your phone. Nothing about your screen time leaves it.", 12, C.faint, align = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+            }
         }
 
-        BottomSheet(pick, { pick = false }) {
-            T("Pick your character", 20, C.ink, FontWeight.Black)
-            Spacer(Modifier.height(4.dp))
-            T("This is you. Moss is the one in charge of the sprout.", 13, C.sub)
-            Spacer(Modifier.height(14.dp))
-            for (row in (0 until ArtData.AVATARS.size).chunked(4)) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                    for (i in row) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(vertical = 6.dp)) {
-                            Avatar(i, 64.dp, Modifier.bouncy({ a.setAvatar(i); pick = false }), ring = if (i == s.meta.avatar) C.green else null)
-                            T(ArtData.AVATAR_NAMES[i], 12, if (i == s.meta.avatar) C.greenDk else C.sub, FontWeight.Bold)
-                        }
+        BottomSheet(sheet == YouSheet.AVATAR, close) { SheetColumn { AvatarPicker(s.meta.avatar) { a.setAvatar(it); close() } } }
+        BottomSheet(sheet == YouSheet.HOW, close) { SheetColumn { HowItWorks() } }
+        BottomSheet(sheet == YouSheet.TRICKS, close) { SheetColumn { Tricks() } }
+        BottomSheet(sheet == YouSheet.SHOP, close) { SheetColumn { ShopFacts() } }
+    }
+    BackHandler(enabled = sheet != null) { close() }
+}
+
+@Composable
+private fun Header(s: GameState, onPick: () -> Unit) {
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Box(Modifier.bouncy(onPick)) {
+            Avatar(s.meta.avatar, 96.dp, ring = C.line)
+            Box(
+                Modifier.align(Alignment.BottomEnd).size(28.dp).background(C.blue, CircleShape).border(2.dp, Color.White, CircleShape),
+                contentAlignment = Alignment.Center,
+            ) { Glyph("sparkle", 16.dp, Color.White, width = 2.4f) }
+        }
+        T(s.meta.account?.name ?: "Guest", 28, C.ink, FontWeight.ExtraBold, maxLines = 1)
+        Bar(((s.meta.xp % 2500.0) / 2500.0).toFloat(), C.blue, Modifier.width(240.dp), height = 12.dp)
+        T("Level ${levelOf(s.meta.xp)} · ${(s.meta.xp % 2500.0).toInt()} / 2500 XP", 14, C.sub, FontWeight.Bold)
+    }
+}
+
+/** A picture and a number, with no box around them. */
+@Composable
+private fun BigStat(icon: String, value: String, label: String, modifier: Modifier) {
+    Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Icon(icon, 32.dp)
+        Column {
+            T(value, 22, C.ink, FontWeight.ExtraBold)
+            T(label, 14, C.sub)
+        }
+    }
+}
+
+@Composable
+private fun Today(s: GameState) {
+    val d = s.day
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        T("Today", 22, C.ink, FontWeight.ExtraBold)
+        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            Figure(fmtMin(d.charged), "charged", C.ink, Modifier.weight(1f))
+            Figure(fmtMin(d.screenOn), "phone on", C.ink, Modifier.weight(1f))
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            Figure(fmtMin(d.distract), "scrolling", if (d.distract > 0) C.red else C.ink, Modifier.weight(1f))
+            Figure(d.slips.toString(), "slips", if (d.slips > 0) C.red else C.ink, Modifier.weight(1f))
+        }
+    }
+}
+
+@Composable
+private fun Figure(value: String, label: String, color: Color, modifier: Modifier) {
+    Column(modifier) {
+        T(value, 22, color, FontWeight.ExtraBold)
+        T(label, 14, C.sub)
+    }
+}
+
+/** Hours in a row with no slip, and the next reward on the way. */
+@Composable
+private fun CleanStreak(s: GameState) {
+    val now = System.currentTimeMillis()
+    val since = s.meta.cleanSince
+    val hf = if (since <= 0L) 0.0 else ((now - since) / 3_600_000.0).coerceAtLeast(0.0)
+    val h = hf.toInt()
+    val next = Rules.MILESTONES.firstOrNull { it > h } ?: (h + 24)
+    val prev = Rules.MILESTONES.lastOrNull { it <= h } ?: 0
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            // A shield, not a flame: the flame is the daily one.
+            Icon("shield", 40.dp, grey = h == 0)
+            Column(Modifier.weight(1f)) {
+                T("${fmtHours(h)} clean streak", 22, C.ink, FontWeight.ExtraBold)
+                T("Best ${fmtHours(max(s.meta.bestStreakH, h))} · XP ×${Rules.streakMult(h)}", 14, C.sub)
+            }
+        }
+        Bar(((hf - prev) / max(1, next - prev)).toFloat(), C.green, height = 12.dp)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            T("Next reward at ${next}h: +${Rules.milestoneGems(next)}", 14, C.sub, FontWeight.Bold)
+            Icon("gem", 16.dp)
+        }
+    }
+}
+
+/** Moss in one hat. Tapping wears it, or buys it first. */
+@Composable
+private fun HatTile(s: GameState, hat: Actions.Hat, onClick: () -> Unit, modifier: Modifier) {
+    val on = s.meta.hat == hat.id
+    Card(
+        modifier,
+        color = if (on) C.greenTint else C.surface,
+        border = if (on) C.green else C.line,
+        edge = if (on) C.green else C.lineDk,
+        pad = 8.dp,
+        radius = Corner.tile,
+        onClick = onClick,
+    ) {
+        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Moss(Mood.HAPPY, 48.dp, hat = hat.id, leaf = leafFor(s.forge.charge), animated = false)
+            T(hat.name, 14, C.ink, FontWeight.ExtraBold, maxLines = 1)
+            Row(Modifier.height(24.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                when {
+                    on -> Glyph("check", 16.dp, C.greenDk, width = 3f)
+                    hat.id in s.meta.hats -> T("Wear", 12, C.sub, FontWeight.ExtraBold)
+                    else -> {
+                        T("${hat.price}", 14, C.blueDk, FontWeight.ExtraBold)
+                        Icon("gem", 16.dp)
                     }
                 }
             }
@@ -238,72 +298,118 @@ fun YouScreen(s: GameState, hasUsage: Boolean, hasLocation: Boolean, notificatio
     }
 }
 
+/** One thing for sale. It only stands up off the page when it can be bought. */
 @Composable
-private fun SwitchRow(title: String, sub: String, on: Boolean, onChange: (Boolean) -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Column(Modifier.weight(1f)) {
-            T(title, 15, C.ink, FontWeight.Bold)
-            T(sub, 12, C.sub)
-        }
-        Toggle(on, onChange)
-    }
-}
-
-@Composable
-private fun Divider() {
-    Box(Modifier.fillMaxWidth().padding(horizontal = 12.dp).height(1.dp).background(C.line))
-}
-
-@Composable
-private fun PermRow(title: String, sub: String, ok: Boolean, action: String, onClick: () -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Column(Modifier.weight(1f)) {
-            T(title, 15, C.ink, FontWeight.Bold)
-            T(sub, 12, C.sub)
-        }
-        if (ok) {
-            Box(Modifier.size(30.dp).background(C.greenTint, CircleShape), contentAlignment = Alignment.Center) { Glyph("check", 18.dp, C.greenDk, width = 3f) }
-        } else {
-            Box(Modifier.background(C.green, RoundedCornerShape(50)).bouncy(onClick).padding(horizontal = 14.dp, vertical = 8.dp)) {
-                T(action, 13, Color.White, FontWeight.ExtraBold)
-            }
-        }
-    }
-}
-
-@Composable
-private fun ShopRow(icon: String, title: String, text: String, price: Int, have: Int, max: Int, gems: Int, onBuy: () -> Unit) {
+private fun ShopTile(icon: String, title: String, text: String, price: Int, have: Int, max: Int, gems: Int, onBuy: () -> Unit, modifier: Modifier) {
     val full = have >= max
     val can = gems >= price && !full
-    Card(pad = 12.dp) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Icon(icon, 46.dp)
-            Column(Modifier.weight(1f)) {
-                T("$title  ($have/$max)", 16, C.ink, FontWeight.Black)
-                T(text, 12, C.sub)
+    Card(modifier, pad = 12.dp, radius = Corner.tile, onClick = if (can) onBuy else null) {
+        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Icon(icon, 48.dp)
+            T(title, 16, C.ink, FontWeight.ExtraBold, align = TextAlign.Center)
+            T(text, 12, C.sub, align = TextAlign.Center)
+            T("You have $have of $max", 12, C.sub, align = TextAlign.Center)
+            Row(Modifier.height(24.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                if (full) {
+                    T("Full", 14, C.faint, FontWeight.ExtraBold)
+                } else {
+                    T("$price", 16, if (can) C.blueDk else C.faint, FontWeight.ExtraBold)
+                    Icon("gem", 16.dp, grey = !can)
+                }
             }
-            Chunky(if (full) "FULL" else "$price", onBuy, color = C.blue, dark = C.blueDk, enabled = can, size = 14, icon = if (full) null else "gem", padV = 9.dp)
         }
+    }
+}
+
+@Composable
+private fun PermRow(title: String, note: String, ok: Boolean, action: String, onClick: () -> Unit) {
+    ListRow(title, note = note) {
+        if (ok) Glyph("check", 24.dp, C.green, width = 3f) else Quiet(action, onClick, color = C.greenDk)
+    }
+}
+
+@Composable
+private fun AvatarPicker(current: Int, onPick: (Int) -> Unit) {
+    T("Pick your character", 22, C.ink, FontWeight.ExtraBold)
+    T("This is you. Moss is the one in charge of the sprout.", 14, C.sub)
+    for (row in (0 until ArtData.AVATARS.size).chunked(4)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+            for (i in row) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Avatar(i, 64.dp, Modifier.bouncy({ onPick(i) }), ring = if (i == current) C.green else null)
+                    T(ArtData.AVATAR_NAMES[i], 12, if (i == current) C.greenDk else C.sub, FontWeight.Bold)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ShopFacts() {
+    T("Shop", 22, C.ink, FontWeight.ExtraBold)
+    RuleLine("snow", "Streak Freeze saves a streak of 1 hour or more from one slip.")
+    RuleLine("shield", "Charge Guard absorbs the charge penalty of one slip.")
+    T("Packs can't be bought. You earn them by putting your phone down.", 14, C.sub)
+}
+
+@Composable
+private fun HowItWorks() {
+    T("How it works", 22, C.ink, FontWeight.ExtraBold)
+    RuleLine("lock", "Phone locked or off: +1 charge every minute")
+    RuleLine("star", "Phone on but calm (home, lock screen, an allowed app): +0.5 a minute. Time inside Screenless earns nothing")
+    RuleLine("chest", "Lock for 15 minutes or more and Moss brings home a crate: wood, then silver at 30 minutes, gold at 60, crystal at 120. Your first few trips only need 5 minutes")
+    RuleLine("trophy", "Bosses lose 1 health a minute, 1.5 after half an hour, 2 after an hour. One long lock beats many short ones")
+    RuleLine("trophy", "Call how long before you lock: make it and hits land 25% harder. Miss it and you still keep every minute.")
+    RuleLine("star", "Locked minutes keep the egg warm, and a quiet night adds ${Nest.NIGHT_WARM.toInt()}. It hatches into a pet that grows up after ${Nest.GROWN_MIN / 60} more locked hours and turns golden after ${Nest.GOLD_MIN / 60}. Pets are company: they change nothing about your luck or your damage")
+    RuleLine("bolt", "In a fight every tap throws a hit, and you can time the last one. That is for show. The damage was settled by how long the phone was locked")
+    RuleLine("flame", "One long enough lock a day lights your flame. You get 2 rest days a week")
+    RuleLine("trophy", "Slipped? Lock for 30 minutes within 6 hours to win some of it back, once a day")
+    RuleLine("shieldWarn", "A distracting app: -2 a minute. After 15 seconds your charge wipes to 0, and if you had little or none you drop at least -30 into debt")
+    RuleLine("pack", "45 charge is a Basic pack. Every +30 upgrades it: Rare, Epic, Mythic")
+    RuleLine("moon", "Sleep Shield, 10 PM until your first pick-up after 4 AM: sleeping earns nothing, phone on costs -2 a minute (-4 in distracting apps)")
+    RuleLine("shield", "Your streak grows each hour with no slip")
+    RuleLine("shield", "Allowed apps are checked automatically. Review them in the Apps tab")
+    Rule()
+    T("Egg odds: ${eggOdds()}. What is inside is settled when the egg is laid. The first egg is always Rare or better.", 14, C.sub)
+    PackOdds()
+}
+
+/** The same tricks scroll apps use, pointed the other way, and said out loud. */
+@Composable
+private fun Tricks() {
+    T("The tricks this app uses on you", 22, C.ink, FontWeight.ExtraBold)
+    T("Feeds use these to keep you looking. Here they only pay out while your phone is locked.", 14, C.sub)
+    RuleLine("chest", "Surprise. You never know what is in the crate, and not knowing is what makes you want to look. Every chance is printed, and the crate's size depends only on your time")
+    RuleLine("trophy", "Nearly there. A health bar that is almost empty pulls you on. Bosses never heal, so you can walk away any time")
+    RuleLine("star", "Something to look after. A pet that is yours is hard to leave. So yours never go hungry, sad or cold, and they grow while you are gone")
+    RuleLine("flame", "Streaks. Losing one hurts more than gaining one feels good, so you get rest days and a comeback")
+    RuleLine("star", "Sound, shaking and sparks. They make a win feel bigger. Here, big ones are only for things you earned")
+    RuleLine("shield", "Asking at the door. Moss steps in when a scroll app opens, because the first second is when it is easiest to leave")
+    T("You can turn the sound, the vibration, the motion and the step-in off on this screen.", 14, C.sub)
+}
+
+@Composable
+private fun RuleLine(icon: String, text: String) {
+    Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Icon(icon, 24.dp)
+        T(text, 14, C.sub, modifier = Modifier.weight(1f))
     }
 }
 
 @Composable
 private fun TestLab(a: YouActions) {
-    Card(color = C.goldTint, border = C.gold, edge = C.goldDk) {
-        T("Test Lab (debug build only)", 16, C.ink, FontWeight.Black)
-        T("Skip the waiting while you try things out. This section is removed from release builds.", 12, C.sub)
-        Spacer(Modifier.height(8.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Chunky("+45", { a.lab("c45") }, Modifier.weight(1f), C.blue, C.blueDk, size = 12, padV = 10.dp)
-            Chunky("+135", { a.lab("c135") }, Modifier.weight(1f), C.purple, C.purpleDk, size = 12, padV = 10.dp)
-            Chunky("-60", { a.lab("cm60") }, Modifier.weight(1f), C.red, C.redDk, size = 12, padV = 10.dp)
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        T("Test Lab (debug build only)", 16, C.ink, FontWeight.ExtraBold)
+        T("Skip the waiting while you try things out. This section is removed from release builds.", 14, C.sub)
+        Row(Modifier.fillMaxWidth()) {
+            Quiet("+45", { a.lab("c45") }, Modifier.weight(1f))
+            Quiet("+135", { a.lab("c135") }, Modifier.weight(1f))
+            Quiet("-60", { a.lab("cm60") }, Modifier.weight(1f))
         }
-        Spacer(Modifier.height(4.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Chunky("+100 gems", { a.lab("g100") }, Modifier.weight(1f), C.green, C.greenDk, size = 12, padV = 10.dp)
-            Chunky("+500 shards", { a.lab("s500") }, Modifier.weight(1f), C.gold, C.goldDk, C.ink, size = 12, padV = 10.dp)
+        Row(Modifier.fillMaxWidth()) {
+            Quiet("+100 gems", { a.lab("g100") }, Modifier.weight(1f))
+            Quiet("+500 shards", { a.lab("s500") }, Modifier.weight(1f))
         }
-        Spacer(Modifier.height(4.dp))
-        Chunky("Bring Moss home from a 75-minute trip", { a.lab("find") }, Modifier.fillMaxWidth(), C.blue, C.blueDk, size = 12, padV = 10.dp)
+        Quiet("Bring Moss home from a 75-minute trip", { a.lab("find") }, Modifier.fillMaxWidth())
     }
 }

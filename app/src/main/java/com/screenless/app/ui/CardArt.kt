@@ -7,19 +7,14 @@ import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -39,9 +34,11 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.screenless.app.data.CardDef
 import com.screenless.app.data.Power
 import com.screenless.app.data.Rarity
@@ -78,22 +75,25 @@ fun rememberTilt(enabled: Boolean = true): State<Offset> {
     return st
 }
 
-/** A collectible card. Foil and Holo finishes shimmer with the phone's tilt. */
+/** A collectible card: the picture and the name. Foil and Holo pictures shimmer with the phone's tilt. */
 @Composable
 fun CardFace(
     def: CardDef,
     modifier: Modifier = Modifier,
     finish: Int = 0,
-    serial: Int = 0,
+    @Suppress("UNUSED_PARAMETER") serial: Int = 0,
     tilt: State<Offset>? = null,
     isNew: Boolean = false,
 ) {
     val pc = def.power.main()
-    val deep = def.power.deep()
     BoxWithConstraints(modifier.aspectRatio(0.72f)) {
         val w = maxWidth.value
         val corner = (w * 0.085f).dp
         val inset = (w * 0.032f).dp
+        // A small card keeps two lines for its name, so that none is cut off and a row of cards stays level.
+        val lines = if (w < 170f) 2 else 1
+        val letters = onLadder((w * 0.08f).toInt())
+        val plate = with(LocalDensity.current) { (letters * 1.32f * lines).sp.toDp() } + 8.dp
         Box(Modifier.fillMaxSize().clip(RoundedCornerShape(corner)).background(frameBrush(def.rarity))) {
             Column(
                 Modifier
@@ -112,125 +112,96 @@ fun CardFace(
                 ) {
                     PowerEmblem(def.power, (w * 0.62f).dp, tint = Color.White, alpha = 0.32f)
                     CreatureArt(def.id, Modifier.fillMaxWidth().aspectRatio(1f).padding((w * 0.04f).dp))
-                    Box(
-                        Modifier
-                            .align(Alignment.TopStart)
-                            .padding((w * 0.04f).dp)
-                            .size((w * 0.17f).dp)
-                            .background(Color.White.copy(alpha = 0.85f), CircleShape),
-                        contentAlignment = Alignment.Center,
-                    ) { PowerEmblem(def.power, (w * 0.11f).dp, tint = deep) }
+                    if (finish > 0) Shimmer(finish, tilt, Modifier.matchParentSize())
                     if (isNew) {
                         Box(
                             Modifier.align(Alignment.TopEnd).padding((w * 0.04f).dp)
-                                .background(C.red, RoundedCornerShape(50)).padding(horizontal = (w * 0.04f).dp, vertical = (w * 0.012f).dp),
-                        ) { T("NEW", (w * 0.062f).toInt().coerceAtLeast(8), Color.White, FontWeight.Black) }
+                                .background(C.gold, RoundedCornerShape(50)).padding(horizontal = 8.dp, vertical = 2.dp),
+                        ) { T("NEW", 12, C.ink, FontWeight.ExtraBold) }
                     }
                 }
-                // name plate
-                Column(
-                    Modifier.fillMaxWidth().padding(horizontal = (w * 0.05f).dp, vertical = (w * 0.035f).dp),
-                    verticalArrangement = Arrangement.spacedBy((w * 0.012f).dp),
-                ) {
-                    T(def.name, (w * 0.088f).toInt().coerceAtLeast(9), C.ink, FontWeight.Black, maxLines = 1)
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy((w * 0.02f).dp)) {
-                        T(def.rarity.label.uppercase(), (w * 0.055f).toInt().coerceAtLeast(7), def.rarity.tint().darken(0.15f), FontWeight.Black, spacing = 0.6f)
-                        Box(Modifier.size((w * 0.014f).dp).background(C.faint, CircleShape))
-                        T(def.power.label, (w * 0.055f).toInt().coerceAtLeast(7), C.sub, FontWeight.Bold)
-                        Spacer(Modifier.weight(1f))
-                        if (def.rarity.run > 0 && serial > 0) {
-                            T("#$serial/${def.rarity.run}", (w * 0.052f).toInt().coerceAtLeast(7), C.sub, FontWeight.Bold)
-                        }
-                    }
-                }
-            }
-            if (finish > 0) {
-                val t = tilt?.value ?: Offset.Zero
-                Canvas(Modifier.fillMaxSize()) {
-                    val cx = size.width * (0.5f + t.x * 0.7f)
-                    val cy = size.height * (0.5f + t.y * 0.5f)
-                    val span = size.width * 0.55f
-                    if (finish == 2) {
-                        drawRect(
-                            Brush.linearGradient(
-                                listOf(
-                                    Color(0x33FF6EC7), Color(0x33FFE66E), Color(0x336EFFB5), Color(0x336EC8FF), Color(0x33B66EFF),
-                                ),
-                                start = Offset(cx - span, cy - span), end = Offset(cx + span, cy + span),
-                            ),
-                        )
-                    }
-                    drawRect(
-                        Brush.linearGradient(
-                            listOf(Color.Transparent, Color.White.copy(alpha = if (finish == 2) 0.5f else 0.4f), Color.Transparent),
-                            start = Offset(cx - span * 0.5f, cy - span * 0.5f), end = Offset(cx + span * 0.5f, cy + span * 0.5f),
-                        ),
-                    )
+                // name plate, kept clear of the shimmer so the name stays easy to read
+                Box(Modifier.fillMaxWidth().height(plate).padding(horizontal = 4.dp), contentAlignment = Alignment.Center) {
+                    T(def.name, letters, C.ink, FontWeight.ExtraBold, align = TextAlign.Center, maxLines = lines)
                 }
             }
         }
     }
 }
 
-/** The back of a card. */
+/** The light that runs over Foil and Holo pictures. */
+@Composable
+private fun Shimmer(finish: Int, tilt: State<Offset>?, modifier: Modifier) {
+    val t = tilt?.value ?: Offset.Zero
+    Canvas(modifier) {
+        val cx = size.width * (0.5f + t.x * 0.7f)
+        val cy = size.height * (0.5f + t.y * 0.5f)
+        val span = size.width * 0.55f
+        if (finish == 2) {
+            drawRect(
+                Brush.linearGradient(
+                    listOf(
+                        Color(0x33FF6EC7), Color(0x33FFE66E), Color(0x336EFFB5), Color(0x336EC8FF), Color(0x33B66EFF),
+                    ),
+                    start = Offset(cx - span, cy - span), end = Offset(cx + span, cy + span),
+                ),
+            )
+        }
+        drawRect(
+            Brush.linearGradient(
+                listOf(Color.Transparent, Color.White.copy(alpha = if (finish == 2) 0.5f else 0.4f), Color.Transparent),
+                start = Offset(cx - span * 0.5f, cy - span * 0.5f), end = Offset(cx + span * 0.5f, cy + span * 0.5f),
+            ),
+        )
+    }
+}
+
+/** The back of a card: Moss's leaf in a frame, which [glow] colours when something good is underneath. */
 @Composable
 fun CardBack(modifier: Modifier = Modifier, glow: Color? = null) {
     BoxWithConstraints(modifier.aspectRatio(0.72f)) {
         val w = maxWidth.value
         val corner = (w * 0.085f).dp
         Box(
-            Modifier.fillMaxSize().clip(RoundedCornerShape(corner))
-                .background(Brush.linearGradient(listOf(Color(0xFF3B4A8F), Color(0xFF1B2144)))),
+            Modifier.fillMaxSize().clip(RoundedCornerShape(corner)).background(C.nightSoft),
             contentAlignment = Alignment.Center,
         ) {
             Canvas(Modifier.fillMaxSize()) {
-                val step = size.width * 0.16f
-                var x = -size.height
-                while (x < size.width) {
-                    drawLine(Color.White.copy(alpha = 0.06f), Offset(x, size.height), Offset(x + size.height, 0f), strokeWidth = size.width * 0.04f)
-                    x += step
-                }
                 drawRoundRect(
-                    glow ?: Color.White.copy(alpha = 0.25f),
+                    glow ?: C.nightText.copy(alpha = 0.35f),
                     Offset(size.width * 0.05f, size.width * 0.05f),
                     Size(size.width * 0.9f, size.height - size.width * 0.1f),
-                    CornerRadius(size.width * 0.06f), style = Stroke(size.width * 0.015f),
+                    CornerRadius(size.width * 0.06f), style = Stroke(size.width * 0.02f),
                 )
             }
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Icon("gem", (w * 0.36f).dp)
-                Spacer(Modifier.height((w * 0.04f).dp))
-                T("SCREENLESS", (w * 0.075f).toInt().coerceAtLeast(8), Color.White.copy(alpha = 0.9f), FontWeight.Black, spacing = 1.5f)
-            }
+            PowerEmblem(Power.FLORA, (w * 0.42f).dp, tint = C.green)
         }
     }
 }
 
-/** A card you don't own yet: its silhouette, so you know what you're hunting. */
+/**
+ * A card you don't own yet: its silhouette, so you know what you're hunting. Under it, how rare it is, or
+ * that you can craft it; [label] leaves that off where it is already said.
+ */
 @Composable
-fun CardLocked(def: CardDef, modifier: Modifier = Modifier, craftable: Boolean = false) {
+fun CardLocked(def: CardDef, modifier: Modifier = Modifier, craftable: Boolean = false, label: Boolean = true) {
     val ls = remember(def.id) { Art.creature(def.id) }
-    val tintFilter = remember { ColorFilter.tint(Color(0xFFC9D1DA), BlendMode.SrcIn) }
+    val tintFilter = remember { ColorFilter.tint(C.lockedDk, BlendMode.SrcIn) }
     val res: (String) -> Color = { if (it.startsWith("#")) Art.hex(it) else Color.Gray }
     BoxWithConstraints(modifier.aspectRatio(0.72f)) {
         val w = maxWidth.value
         val corner = (w * 0.085f).dp
         Box(
-            Modifier.fillMaxSize().clip(RoundedCornerShape(corner))
-                .background(if (craftable) C.greenTint else C.bgSoft),
+            Modifier.fillMaxSize().clip(RoundedCornerShape(corner)).background(C.bgSoft),
             contentAlignment = Alignment.Center,
         ) {
             Canvas(Modifier.fillMaxWidth().aspectRatio(1f).padding((w * 0.1f).dp)) {
                 scale(size.width / 200f, Offset.Zero) { drawLayers(ls, res, 0.9f, tintFilter) }
             }
-            Box(
-                Modifier.align(Alignment.TopStart).padding((w * 0.06f).dp).size((w * 0.16f).dp)
-                    .background(Color.White, CircleShape),
-                contentAlignment = Alignment.Center,
-            ) { PowerEmblem(def.power, (w * 0.1f).dp, tint = C.faint) }
-            Box(Modifier.align(Alignment.BottomCenter).padding(bottom = (w * 0.05f).dp)) {
-                if (craftable) Pill("Craft", C.green, size = (w * 0.07f).toInt().coerceAtLeast(9))
-                else T(def.rarity.label, (w * 0.065f).toInt().coerceAtLeast(8), C.faint, FontWeight.Bold, align = TextAlign.Center)
+            if (label) {
+                Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 8.dp)) {
+                    T(if (craftable) "Craft" else def.rarity.label, 12, if (craftable) C.greenDk else C.faint, FontWeight.ExtraBold)
+                }
             }
         }
     }

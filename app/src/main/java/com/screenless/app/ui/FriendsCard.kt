@@ -75,32 +75,33 @@ fun FriendsCard(s: GameState, onAdd: (String) -> Boolean, onRemove: (String) -> 
         }
     }
 
-    Card(pad = 14.dp) {
-        T("Friends this week", 20, C.ink, FontWeight.Black)
-        T("Real people. Send your code, type in theirs, and swap again whenever you want to compare.", 13, C.sub)
-        Spacer(Modifier.height(10.dp))
+    Column(Modifier.fillMaxWidth()) {
+        T("This week", 22, C.ink, FontWeight.ExtraBold)
+        T("Real people. Swap codes to compare.", 14, C.sub)
+        Spacer(Modifier.height(8.dp))
         for ((i, r) in rows.withIndex()) {
+            if (i > 0) Rule()
             Column(
-                Modifier.fillMaxWidth().padding(vertical = 3.dp)
-                    .background(if (r.you) C.greenTint else C.bgSoft, RoundedCornerShape(16.dp))
+                Modifier.fillMaxWidth()
+                    .background(if (r.you) C.greenTint else Color.Transparent, RoundedCornerShape(Corner.tile))
                     .then(if (r.you) Modifier else Modifier.bouncy({ open = if (open == r.name) null else r.name }, pressedScale = 0.98f))
-                    .padding(10.dp),
+                    .padding(8.dp),
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    T("${i + 1}", 16, if (i == 0) C.goldDk else C.sub, FontWeight.Black, Modifier.width(20.dp), TextAlign.Center)
-                    Avatar(r.avatar, 38.dp)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    T("${i + 1}", 16, if (i == 0) C.goldDk else C.sub, FontWeight.ExtraBold, Modifier.width(24.dp), TextAlign.Center)
+                    Avatar(r.avatar, 36.dp)
                     Column(Modifier.weight(1f)) {
-                        T(if (r.you && r.name != "You") "${r.name} (you)" else r.name, 15, C.ink, FontWeight.ExtraBold, maxLines = 1)
+                        T(if (r.you && r.name != "You") "${r.name} (you)" else r.name, 16, C.ink, FontWeight.ExtraBold, maxLines = 1)
                         T("${r.flame} day flame · ${Raid.restored(r.wins)}/${Raid.BOSSES.size} of the valley", 12, C.sub, maxLines = 1)
                     }
-                    T(if (r.fresh) "${r.xp} XP" else "old code", 13, C.sub, FontWeight.ExtraBold)
+                    T(if (r.fresh) "${r.xp} XP" else "old code", 14, C.sub, FontWeight.Bold)
                 }
                 AnimatedVisibility(open == r.name && !r.you) {
-                    T("Remove from my board", 13, C.redDk, FontWeight.ExtraBold, Modifier.bouncy({ open = null; onRemove(r.name) }).padding(top = 8.dp, start = 30.dp, bottom = 4.dp))
+                    Quiet("Remove from my board", { open = null; onRemove(r.name) }, color = C.redDk)
                 }
             }
         }
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(24.dp))
         if (myName == null || naming) {
             // Codes are told apart by name, so nobody gets one without it.
             fun save() {
@@ -109,45 +110,46 @@ fun FriendsCard(s: GameState, onAdd: (String) -> Boolean, onRemove: (String) -> 
                     Feel.play("pop")
                 } else Feel.nope()
             }
-            T(if (myName == null) "Pick a name to get your code" else "Change your name", 14, C.ink, FontWeight.Black)
-            Spacer(Modifier.height(6.dp))
+            T(if (myName == null) "Pick a name to get your code" else "Change your name", 16, C.ink, FontWeight.ExtraBold)
+            Spacer(Modifier.height(8.dp))
             Field("What friends call you", nick, { nick = it }, ime = ImeAction.Done, onImeDone = { save() })
             T("Letters A to Z, the first ${Codes.NAME_MAX} are used.", 12, C.faint)
             Spacer(Modifier.height(8.dp))
-            Chunky("SAVE NAME", { save() }, Modifier.fillMaxWidth(), C.blue, C.blueDk, enabled = nick.isNotBlank(), size = 14, padV = 11.dp)
+            Chunky("Save name", { save() }, Modifier.fillMaxWidth(), enabled = nick.isNotBlank())
         } else {
-            T("Your code", 14, C.ink, FontWeight.Black)
-            Spacer(Modifier.height(6.dp))
+            T("Your code", 16, C.ink, FontWeight.ExtraBold)
+            Spacer(Modifier.height(8.dp))
             CodeBox(code)
             Spacer(Modifier.height(8.dp))
+            T("It holds your name, picture, XP, flame and bosses beaten. Nothing else.", 14, C.sub)
+            Spacer(Modifier.height(8.dp))
             Chunky(
-                "SEND MY CODE",
+                "Send my code",
                 { share(ctx, "Beat this. ${s.league.weekXp.toInt()} XP off my phone this week and a ${s.adv.flame} day flame.\nMy Screenless code: $code") },
-                Modifier.fillMaxWidth(), C.blue, C.blueDk, size = 14, padV = 11.dp,
+                Modifier.fillMaxWidth(),
             )
-            T("The code holds your name, picture, XP, flame and bosses beaten. Nothing else.", 12, C.faint)
-            T("Change my name", 13, C.blueDk, FontWeight.ExtraBold, Modifier.bouncy({ nick = myName; naming = true }).padding(vertical = 6.dp))
+            Quiet("Change my name", { nick = myName; naming = true }, Modifier.fillMaxWidth())
         }
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(24.dp))
         Field("Friend's code", text, { text = it; note = null }, ime = ImeAction.Done, onImeDone = { add() })
-        Spacer(Modifier.height(8.dp))
-        Chunky("ADD FRIEND", { add() }, Modifier.fillMaxWidth(), enabled = text.isNotBlank(), size = 14, padV = 11.dp)
-        note?.let { T(it, 13, if (it.startsWith("That code")) C.redDk else C.greenDk, FontWeight.Bold) }
+        Quiet("Add friend", { if (text.isNotBlank()) add() }, Modifier.fillMaxWidth(), color = if (text.isNotBlank()) C.greenDk else C.faint)
+        note?.let { T(it, 14, if (it.startsWith("That code")) C.redDk else C.greenDk, FontWeight.Bold) }
     }
 }
 
 @Composable
 fun CodeBox(code: String, modifier: Modifier = Modifier) {
-    Box(modifier.fillMaxWidth().background(C.bgSoft, RoundedCornerShape(14.dp)).padding(vertical = 12.dp), contentAlignment = Alignment.Center) {
-        T(code, 18, C.ink, FontWeight.Black, spacing = 1.4f, align = TextAlign.Center)
+    Box(modifier.fillMaxWidth().background(C.bgSoft, RoundedCornerShape(Corner.tile)).padding(vertical = 12.dp), contentAlignment = Alignment.Center) {
+        T(code, 18, C.ink, FontWeight.ExtraBold, spacing = 1.4f, align = TextAlign.Center)
     }
 }
 
-/** Where the laptop's daily code is typed in. */
+/** Where the laptop's daily code is typed in. How it works is behind the "?". */
 @Composable
 fun DeskCard(s: GameState, onRedeem: (String) -> Actions.DeskResult) {
     var text by remember { mutableStateOf("") }
     var note by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
+    var how by remember { mutableStateOf(false) }
     fun go() {
         val r = onRedeem(text)
         note = r.text to (r.state != null)
@@ -159,17 +161,24 @@ fun DeskCard(s: GameState, onRedeem: (String) -> Actions.DeskResult) {
             Feel.nope()
         }
     }
-    Card {
-        T("Your laptop fights too", 18, C.ink, FontWeight.Black)
-        T(DeskText.HOW, 13, C.sub)
-        if (s.desk.totalMin > 0) {
-            Spacer(Modifier.height(6.dp))
-            T("${fmtMin(s.desk.totalMin.toDouble())} of laptop focus so far", 13, C.greenDk, FontWeight.ExtraBold)
+    Column(Modifier.fillMaxWidth()) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.weight(1f)) {
+                T("Your laptop fights too", 16, C.ink, FontWeight.ExtraBold)
+                T(
+                    if (s.desk.totalMin > 0) "${fmtMin(s.desk.totalMin.toDouble())} of laptop focus so far" else "Type the code from your computer.",
+                    14, C.sub,
+                )
+            }
+            InfoDot({ how = !how })
         }
-        Spacer(Modifier.height(12.dp))
+        AnimatedVisibility(how) {
+            T(DeskText.HOW, 14, C.sub, modifier = Modifier.padding(vertical = 8.dp))
+        }
+        Spacer(Modifier.height(8.dp))
         Field("Laptop code", text, { text = it; note = null }, ime = ImeAction.Done, onImeDone = { go() })
         Spacer(Modifier.height(8.dp))
-        Chunky("LAND THE HITS", { go() }, Modifier.fillMaxWidth(), C.purple, C.purpleDk, enabled = text.isNotBlank(), size = 14, padV = 11.dp)
-        note?.let { (t, ok) -> T(t, 13, if (ok) C.greenDk else C.redDk, FontWeight.Bold) }
+        Chunky("Land the hits", { go() }, Modifier.fillMaxWidth(), enabled = text.isNotBlank())
+        note?.let { (t, ok) -> T(t, 14, if (ok) C.greenDk else C.redDk, FontWeight.Bold) }
     }
 }

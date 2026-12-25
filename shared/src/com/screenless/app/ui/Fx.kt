@@ -260,7 +260,7 @@ class Fx(seed: Int = 7) {
         for (w in words) {
             val p = w.age / WORD_LIFE
             val pop = if (w.age < 0.12f) 0.6f + w.age / 0.12f * 0.65f else 1.25f - min(0.25f, (w.age - 0.12f) * 2f)
-            val style = TextStyle(fontSize = (w.size * m / density / fontScale).sp, fontWeight = FontWeight.Black)
+            val style = TextStyle(fontFamily = Face.family, fontSize = (w.size * m / density / fontScale).sp, fontWeight = FontWeight.Black)
             val lay = tm.measure(w.text, style)
             val cx = w.x * u
             val cy = (w.y - 14f * (1f - (1f - p) * (1f - p))) * u
