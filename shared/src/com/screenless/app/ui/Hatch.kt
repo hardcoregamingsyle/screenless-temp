@@ -179,7 +179,9 @@ fun HatchScreen(hatched: Nest.Hatched, inset: Modifier = Modifier, onDone: () ->
                     val g = shell + (1f - shell) * grow.value.coerceAtMost(1f)
                     scaleX = g
                     scaleY = g
-                    translationY = -jump.value.coerceAtLeast(0f) * size.height * 0.22f
+                    // The shell reaches a little below the feet, and it starts level with the egg.
+                    val lift = (1f - grow.value.coerceAtMost(1f)) * 0.0407f * shell
+                    translationY = -(jump.value.coerceAtLeast(0f) * 0.22f + lift) * size.height
                 },
                 squash = { -jump.value * 0.6f }, ghost = { ghost.value }, rise = { 0.4f + 0.6f * grow.value },
             )
