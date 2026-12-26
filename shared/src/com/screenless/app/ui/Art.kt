@@ -90,7 +90,7 @@ internal val CREATURE_COLORS: (String) -> Color = slotResolver(emptyMap())
 @Composable
 fun Icon(name: String, size: Dp, modifier: Modifier = Modifier, grey: Boolean = false, alpha: Float = 1f, slots: Map<String, Color> = emptyMap()) {
     val ls = Art.icon(name)
-    val res = slotResolver(slots)
+    val res = slotResolver(C.look.recolor[name]?.let { it + slots } ?: slots)
     Canvas(modifier.size(size)) {
         scale(this.size.width / 64f, Offset.Zero) { drawLayers(ls, res, alpha, if (grey) GreyFilter else null) }
     }
@@ -138,9 +138,9 @@ fun Avatar(index: Int, size: Dp, modifier: Modifier = Modifier, ring: Color? = n
     val bg = AVATAR_BG[Math.floorMod(index, AVATAR_BG.size)]
     Canvas(modifier.size(size).clip(CircleShape)) {
         drawRect(bg)
-        val s = this.size.width / 150f
+        val s = this.size.width / 170f
         scale(s, Offset.Zero) {
-            translate(-25f, -43f) { drawLayers(ls, res) }
+            translate(-15f, -30f) { drawLayers(ls, res) }
         }
         if (ring != null) drawCircle(ring, this.size.width / 2f - 2f, center, style = Stroke(4f))
     }

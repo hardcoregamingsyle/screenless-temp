@@ -433,7 +433,7 @@ private fun RevealStage(result: PackResult, fx: Fx, onFinish: () -> Unit) {
                         // The card carries only its picture and name, so how rare it is gets said here.
                         T(if (r.run > 0 && pull.serial > 0) "${r.label} #${pull.serial} of ${r.run}" else r.label, 14, tint, FontWeight.ExtraBold)
                         if (pull.isNew) Pill("New card", C.gold, C.ink)
-                        else Pill("Duplicate  +${pull.shards} ${if (pull.shards == 1) "shard" else "shards"}", C.nightSoft, Color.White)
+                        else Pill("Duplicate · +${pull.shards} ${if (pull.shards == 1) "shard" else "shards"}", C.nightSoft, Color.White)
                     }
                 }
             }

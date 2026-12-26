@@ -364,7 +364,7 @@ private fun BagStage(s: GameState, h: Actions.Homecoming, onSendOut: () -> Unit,
                     Spacer(Modifier.height(gap))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         for ((i, pull) in cards.withIndex()) {
-                            Box(Modifier.width(if (short) 76.dp else if (cards.size > 2) 96.dp else 112.dp).appear(i + 4, 160L)) {
+                            Box(Modifier.width(if (short && cards.size > 2) 76.dp else if (short) 88.dp else if (cards.size > 2) 96.dp else 112.dp).appear(i + 4, 160L)) {
                                 CardFace(Cards.byId.getValue(pull.cardId), Modifier.fillMaxWidth(), finish = pull.finish, serial = pull.serial, isNew = pull.isNew)
                             }
                         }
@@ -372,7 +372,7 @@ private fun BagStage(s: GameState, h: Actions.Homecoming, onSendOut: () -> Unit,
                 }
                 if (h.loot.isNotEmpty()) {
                     Spacer(Modifier.height(8.dp))
-                    Quiet("See his postcards", { stories = true })
+                    Solid("See his postcards", { stories = true }, tone = Tone.SOFT, size = 16, padV = 10.dp)
                     Spacer(Modifier.height(if (short) 0.dp else 16.dp))
                 }
             }

@@ -20,6 +20,8 @@ adb shell appops set $PKG GET_USAGE_STATS allow || true
 adb shell wm size > "$OUT/device.txt" || true
 # The emulator's own "isn't responding" pop-ups would cover the app and swallow every touch.
 adb shell settings put global hide_error_dialogs 1 || true
+# One that is already up stays up, so stop the launcher that raised it.
+adb shell am force-stop com.google.android.apps.nexuslauncher || true
 
 log() {
   adb logcat -d | grep -E "AndroidRuntime|FATAL EXCEPTION|com\.screenless" | tail -n 80 > "$OUT/log_$1.txt" || true
@@ -31,6 +33,7 @@ log() {
 shot() {
   adb shell am force-stop $PKG
   adb logcat -c
+  adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS > /dev/null || true
   adb shell am start -W -n $PKG/.MainActivity --es shot "$1" > /dev/null
   sleep "$2"
   adb exec-out screencap -p > "$OUT/${3:-$1}.png"
@@ -113,10 +116,10 @@ if [ "$PART" = tablet ]; then
   shot home 8 home_1
   for i in 2 3 4 5 6; do swipe 360 1000 360 250 700; sleep 4; snap home_$i; done
   # The same app on a tablet, both ways round.
-  adb shell wm size 1600x2560; sleep 4
+  adb shell wm size 1200x1920; adb shell wm density 240; sleep 6
   shot home 8 tablet_home
   shot raid 12 tablet_raid
-  adb shell wm size 2560x1600; sleep 4
+  adb shell wm size 1920x1200; sleep 6
   shot home 8 tablet_wide_home
   shot raid 12 tablet_wide_raid
   shot league 6 tablet_wide_league

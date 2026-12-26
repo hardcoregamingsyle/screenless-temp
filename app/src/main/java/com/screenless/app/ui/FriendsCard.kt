@@ -80,7 +80,7 @@ fun FriendsCard(s: GameState, onAdd: (String) -> Boolean, onRemove: (String) -> 
         T("Real people. Swap codes to compare.", 14, C.sub)
         Spacer(Modifier.height(8.dp))
         for ((i, r) in rows.withIndex()) {
-            if (i > 0) Rule()
+            if (i > 0) { if (r.you || rows[i - 1].you) Spacer(Modifier.height(1.dp)) else Rule() }
             Column(
                 Modifier.fillMaxWidth()
                     .background(if (r.you) C.mainTint else Color.Transparent, RoundedCornerShape(Corner.tile))
@@ -128,11 +128,12 @@ fun FriendsCard(s: GameState, onAdd: (String) -> Boolean, onRemove: (String) -> 
                 { share(ctx, "Beat this. ${s.league.weekXp.toInt()} XP off my phone this week and a ${s.adv.flame} day flame.\nMy Screenless code: $code") },
                 Modifier.fillMaxWidth(),
             )
-            Quiet("Change my name", { nick = myName; naming = true }, Modifier.fillMaxWidth())
+            Quiet("Change my name", { nick = myName; naming = true }, Modifier.fillMaxWidth(), color = C.main)
         }
         Spacer(Modifier.height(24.dp))
         Field("Friend's code", text, { text = it; note = null }, ime = ImeAction.Done, onImeDone = { add() })
-        Quiet("Add friend", { if (text.isNotBlank()) add() }, Modifier.fillMaxWidth(), color = if (text.isNotBlank()) C.greenDk else C.faint)
+        Spacer(Modifier.height(8.dp))
+        Solid("Add friend", { add() }, Modifier.fillMaxWidth(), tone = Tone.SOFT, enabled = text.isNotBlank(), size = 16, padV = 12.dp)
         note?.let { T(it, 14, if (it.startsWith("That code")) C.redDk else C.greenDk, FontWeight.Bold) }
     }
 }

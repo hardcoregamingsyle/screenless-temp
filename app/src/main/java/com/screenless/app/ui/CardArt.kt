@@ -45,12 +45,7 @@ import com.screenless.app.data.CardDef
 import com.screenless.app.data.Power
 import com.screenless.app.data.Rarity
 
-private fun frameBrush(r: Rarity): Brush = when (r) {
-    Rarity.COMMON -> Brush.linearGradient(listOf(Color(0xFFD3DBE3), Color(0xFF9DAAB8)))
-    Rarity.RARE -> Brush.linearGradient(listOf(Color(0xFF8CCBFF), Color(0xFF2F7FE0)))
-    Rarity.EPIC -> Brush.linearGradient(listOf(Color(0xFFC4AEFF), Color(0xFF6A44E0)))
-    Rarity.MYTHIC -> Brush.linearGradient(listOf(Color(0xFFFFEA8A), Color(0xFFE59A00), Color(0xFFFFD04D)))
-}
+private fun frameBrush(r: Rarity): Brush = Brush.linearGradient(C.look.frames[r.ordinal])
 
 /** Phone tilt, -1..1 on each axis, smoothed. Makes foil and holo cards shimmer as you move. */
 @Composable
@@ -109,7 +104,7 @@ fun CardFace(
                     Modifier
                         .fillMaxWidth()
                         .weight(1f)
-                        .background(Brush.verticalGradient(listOf(pc.lighten(0.6f), pc.lighten(0.15f)))),
+                        .background(Brush.verticalGradient(listOf(pc.lighten(0.84f), pc.lighten(0.56f)))),
                     contentAlignment = Alignment.Center,
                 ) {
                     CreatureArt(def.id, Modifier.fillMaxWidth().aspectRatio(1f).padding((w * 0.04f).dp))
@@ -120,7 +115,7 @@ fun CardFace(
                     ) { PowerEmblem(def.power, (w * 0.14f).dp, tint = def.power.deep()) }
                     if (isNew) {
                         Box(
-                            Modifier.align(Alignment.TopEnd).padding((w * 0.04f).dp)
+                            Modifier.align(if (w < 130f) Alignment.BottomEnd else Alignment.TopEnd).padding((w * 0.04f).dp)
                                 .background(C.gold, RoundedCornerShape(50)).padding(horizontal = 8.dp, vertical = 2.dp),
                         ) { T("New", 12, C.ink, FontWeight.ExtraBold) }
                     }

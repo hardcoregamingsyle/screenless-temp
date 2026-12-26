@@ -289,7 +289,7 @@ fun ListRow(
     Row(
         m.fillMaxWidth().heightIn(min = 64.dp).padding(vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         if (icon != null) Badge(icon)
         Column(Modifier.weight(1f)) {
@@ -304,7 +304,7 @@ fun ListRow(
 private val MONO = mapOf(
     "star" to "starMono", "chest" to "chestMono", "trophy" to "tabLeague", "lock" to "lock", "shield" to "tabApps",
     "flame" to "flameMono", "moon" to "moonMono", "shieldWarn" to "warnMono", "gem" to "gemMono", "bolt" to "boltMono",
-    "pack" to "tabCards",
+    "pack" to "tabCards", "navCards" to "tabCards", "map" to "mapMono",
 )
 
 /** A small picture in a soft round. Pictures with no line drawing are shown as they are. */
@@ -326,7 +326,7 @@ fun Rule(modifier: Modifier = Modifier) {
 /** A small "?" that opens the rules, so that screens do not have to carry them. */
 @Composable
 fun InfoDot(onClick: () -> Unit, modifier: Modifier = Modifier, color: Color = C.faint) {
-    Box(modifier.size(44.dp).bouncy(onClick).semantics { contentDescription = "How this works" }, contentAlignment = Alignment.Center) {
+    Box(modifier.size(44.dp).bouncy(onClick).semantics { contentDescription = "How this works" }, contentAlignment = Alignment.CenterEnd) {
         Box(Modifier.size(24.dp).border(BorderStroke(1.5.dp, color), CircleShape), contentAlignment = Alignment.Center) {
             T("?", 14, color, FontWeight.ExtraBold)
         }

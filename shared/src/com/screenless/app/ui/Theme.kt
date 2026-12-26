@@ -37,7 +37,13 @@ class Look(
     val night900: Color, val night: Color, val nightSoft: Color, val nightText: Color,
     val locked: Color, val lockedDk: Color,
     val tile: Dp, val button: Dp, val card: Dp, val sheet: Dp,
+    /** The drawn icons that change colour with the look: icon name, then its drawn colour to the one to use. */
+    val recolor: Map<String, Map<String, Color>>,
+    /** Common, Rare, Epic, Mythic: the colour that names each, and the two or three of its card frame. */
+    val rarity: List<Color>, val frames: List<List<Color>>,
 )
+
+private fun swap(vararg to: Pair<String, Long>): Map<String, Color> = to.associate { it.first to Color(it.second) }
 
 /** Warm paper, one deep green for the thing to do, amber for what is earned. */
 val Forest = Look(
@@ -53,6 +59,25 @@ val Forest = Look(
     night900 = Color(0xFF0F1D16), night = Color(0xFF183024), nightSoft = Color(0xFF27452F), nightText = Color(0xFFC3D1BF),
     locked = Color(0xFFEAE4D5), lockedDk = Color(0xFFD6CDB8),
     tile = 14.dp, button = 18.dp, card = 18.dp, sheet = 28.dp,
+    recolor = mapOf(
+        "gem" to swap(
+            "#2AA9EB" to 0xFF2F8A63, "#8BE3FF" to 0xFF9AD1B3, "#5CCBFA" to 0xFF5BB08A,
+            "#B8F0FF" to 0xFFC9E9D8, "#1F8FD8" to 0xFF256F51, "#1878C4" to 0xFF1C5A42,
+        ),
+        "shield" to swap("#25A85A" to 0xFF1F5B43, "#3DD27A" to 0xFF3C8C63),
+        "snow" to swap("#6AD0FF" to 0xFF3E8C86),
+        "chest" to swap("#8E5BF0" to 0xFF6A4D8E, "#A57BFF" to 0xFF8566A8, "#BC9BFF" to 0xFF9E82BD, "#FFC800" to 0xFFD99A33, "#FFD84D" to 0xFFEDBE6A),
+        "star" to swap("#FFC800" to 0xFFD99A33, "#FFE066" to 0xFFEDBE6A, "#F5A000" to 0xFFB97F1E),
+        "trophy" to swap("#FFC800" to 0xFFD99A33, "#FFE066" to 0xFFEDBE6A, "#E8A200" to 0xFFB97F1E),
+        "flame" to swap("#FF7A18" to 0xFFC8642B, "#FFB52E" to 0xFFE09038, "#FFE98A" to 0xFFF3D083),
+    ),
+    rarity = listOf(Color(0xFF9DB59F), Color(0xFF79B5AC), Color(0xFFB69AD0), Color(0xFFE9B85A)),
+    frames = listOf(
+        listOf(Color(0xFFD9D4C3), Color(0xFFA7A18D)),
+        listOf(Color(0xFF9CC9C0), Color(0xFF2F7470)),
+        listOf(Color(0xFFC3ACDA), Color(0xFF76579A)),
+        listOf(Color(0xFFF6DB95), Color(0xFFD99A33), Color(0xFFEDC166)),
+    ),
 )
 
 /**
@@ -155,7 +180,7 @@ fun face(size: Int, color: Color, weight: FontWeight, spacing: Float = 0f): Text
     )
 }
 
-fun Rarity.tint(): Color = Color(color)
+fun Rarity.tint(): Color = C.look.rarity[ordinal]
 fun Power.main(): Color = Color(c1)
 fun Power.deep(): Color = Color(c2)
 
@@ -212,7 +237,8 @@ fun T(
         maxLines = maxLines,
         overflow = if (maxLines == Int.MAX_VALUE) TextOverflow.Clip else TextOverflow.Ellipsis,
         textAlign = align,
-        style = face(size, color, weight, spacing),
+        // Centred lines are evened out, so that one word is never left under a long line.
+        style = face(size, color, weight, spacing).let { if (align == TextAlign.Center) it.copy(lineBreak = LineBreak.Heading) else it },
     )
 }
 

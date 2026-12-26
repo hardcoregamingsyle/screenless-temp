@@ -100,6 +100,7 @@ import com.screenless.app.ui.PackOpening
 import com.screenless.app.ui.PetsScreen
 import com.screenless.app.ui.ScreenlessTheme
 import com.screenless.app.ui.StepInActivity
+import com.screenless.app.ui.SheetShade
 import com.screenless.app.ui.T
 import com.screenless.app.ui.ToastBanner
 import com.screenless.app.ui.YouActions
@@ -441,13 +442,19 @@ private fun Root(shot: String?) {
         val ready = Rules.tierOf(s.forge.charge) >= 0
         if (wide) {
             Row(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
-                SideNav(tab, ready, onTab)
+                Box {
+                    SideNav(tab, ready, onTab)
+                    SheetShade(Modifier.matchParentSize())
+                }
                 screen(Modifier.weight(1f).fillMaxHeight())
             }
         } else {
             Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
                 screen(Modifier.weight(1f).fillMaxWidth())
-                BottomNav(tab, ready, onTab)
+                Box {
+                    BottomNav(tab, ready, onTab)
+                    SheetShade(Modifier.matchParentSize())
+                }
             }
         }
         if (authOpen) {

@@ -147,7 +147,7 @@ fun AppsScreen(
             Spacer(Modifier.height(8.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 T("Apps", 28, C.ink, FontWeight.ExtraBold, Modifier.weight(1f))
-                if (p == null) Quiet("Check again", { AutoScan.run(ctx, true) })
+                if (p == null) Quiet("Check again", { AutoScan.run(ctx, true) }, color = C.main)
                 InfoDot({ rules = true })
             }
             if (p == null) {

@@ -95,7 +95,7 @@ fun HomeScreen(
             ListRow(
                 "Travel journal", Modifier.appear(4),
                 note = "${Adventures.PLACES.count { it.id in s.adv.journal }} of ${Adventures.PLACES.size} places found",
-                icon = "star", onClick = onOpenJournal,
+                icon = "map", onClick = onOpenJournal,
             ) { Glyph("chevR", 16.dp, C.faint) }
         }
     }
@@ -211,7 +211,7 @@ private fun PackRow(s: GameState, onRip: () -> Unit, onInfo: () -> Unit, modifie
                     if (c < 0) C.red else if (tier < 0) C.green else tierColor(tier),
                     height = 8.dp,
                 )
-                if (tier >= 0) T("Tap to open", 14, tierDark(tier), FontWeight.ExtraBold)
+                if (tier >= 0) T("Tap to open", 14, C.main, FontWeight.ExtraBold)
             }
             InfoDot(onInfo)
         }

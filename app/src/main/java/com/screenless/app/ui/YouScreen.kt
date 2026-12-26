@@ -101,7 +101,7 @@ fun YouScreen(s: GameState, hasUsage: Boolean, hasLocation: Boolean, notificatio
 
             Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    BigStat("flame", s.adv.bestFlame.toString(), "best day flame", Modifier.weight(1f))
+                    BigStat("flame", "${s.adv.bestFlame} days", "longest flame", Modifier.weight(1f))
                     BigStat("navCards", "$owned/${Cards.all.size}", "cards found", Modifier.weight(1f))
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -196,7 +196,7 @@ private fun Header(s: GameState, onPick: () -> Unit) {
         Box(Modifier.bouncy(onPick)) {
             Avatar(s.meta.avatar, 96.dp, ring = C.line)
             Box(
-                Modifier.align(Alignment.BottomEnd).size(28.dp).background(C.blue, CircleShape).border(2.dp, Color.White, CircleShape),
+                Modifier.align(Alignment.BottomEnd).size(28.dp).background(C.main, CircleShape).border(2.dp, Color.White, CircleShape),
                 contentAlignment = Alignment.Center,
             ) { Glyph("pencil", 16.dp, Color.White, width = 2.2f) }
         }
@@ -288,7 +288,7 @@ private fun HatTile(s: GameState, hat: Actions.Hat, onClick: () -> Unit, modifie
                     on -> Glyph("check", 16.dp, C.greenDk, width = 3f)
                     hat.id in s.meta.hats -> T("Wear", 12, C.sub, FontWeight.ExtraBold)
                     else -> {
-                        T("${hat.price}", 14, C.blueDk, FontWeight.ExtraBold)
+                        T("${hat.price}", 14, C.ink, FontWeight.ExtraBold)
                         Icon("gem", 16.dp)
                     }
                 }
@@ -312,7 +312,7 @@ private fun ShopTile(icon: String, title: String, text: String, price: Int, have
                 if (full) {
                     T("Full", 14, C.faint, FontWeight.ExtraBold)
                 } else {
-                    T("$price", 16, if (can) C.blueDk else C.faint, FontWeight.ExtraBold)
+                    T("$price", 16, if (can) C.ink else C.faint, FontWeight.ExtraBold)
                     Icon("gem", 16.dp, grey = !can)
                 }
             }

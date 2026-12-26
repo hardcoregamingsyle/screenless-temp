@@ -74,12 +74,13 @@ private fun DrawScope.crate(c: CrateLook, tier: Int, crack: Float, t: Float, ope
         }
     }
     if (crack > 0f && open == 0f) {
+        // Breaks run in from the edges of the box, more of them as it gets closer to bursting.
         val p = Path().apply {
-            moveTo(100f, 112f); lineTo(90f, 122f); lineTo(98f, 130f); lineTo(84f, 146f)
-            if (crack > 0.34f) { moveTo(98f, 130f); lineTo(114f, 138f); lineTo(110f, 154f) }
-            if (crack > 0.67f) { moveTo(90f, 122f); lineTo(74f, 116f); lineTo(70f, 128f); moveTo(110f, 86f); lineTo(122f, 78f); lineTo(118f, 68f) }
+            moveTo(38f, 122f); lineTo(54f, 128f); lineTo(64f, 118f); lineTo(80f, 134f)
+            if (crack > 0.34f) { moveTo(162f, 130f); lineTo(146f, 124f); lineTo(136f, 142f); lineTo(120f, 138f) }
+            if (crack > 0.67f) { moveTo(94f, 166f); lineTo(104f, 150f); lineTo(94f, 140f); lineTo(104f, 128f); moveTo(120f, 61f); lineTo(112f, 72f); lineTo(124f, 79f) }
         }
-        drawPath(p, c.glow, style = Stroke(6f, cap = StrokeCap.Round, join = StrokeJoin.Round), alpha = 0.55f)
-        drawPath(p, Color.White, style = Stroke(2.6f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+        drawPath(p, c.glow, style = Stroke(5.5f, cap = StrokeCap.Round, join = StrokeJoin.Round), alpha = 0.6f)
+        drawPath(p, Color(0xFF2E2218), style = Stroke(2.4f, cap = StrokeCap.Round, join = StrokeJoin.Round), alpha = 0.8f)
     }
 }

@@ -38,7 +38,7 @@ import java.time.LocalDate
 import java.time.ZoneId
 import kotlin.math.roundToInt
 
-private val TIER_COLORS = listOf(Color(0xFF9BDC7E), Color(0xFF3CC878), Color(0xFF1FA66B), Color(0xFF0F8A72), Color(0xFFFFC21F))
+private val TIER_COLORS get() = listOf(C.green.lighten(0.45f), C.green.lighten(0.2f), C.green, C.main, C.gold)
 
 /** A round badge for a league tier. */
 @Composable

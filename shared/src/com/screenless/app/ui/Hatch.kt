@@ -5,6 +5,7 @@ import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -35,7 +36,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
@@ -70,14 +73,17 @@ internal fun greet(id: String, fx: Fx, x: Float, y: Float, times: Int) {
 /** The dark room with something in the middle that the reveals share. [beams] of light are for the big ones only. */
 @Composable
 private fun Room(tint: Color, fx: Fx, glow: () -> Float, onTap: () -> Unit, inset: Modifier, beams: Boolean, content: @Composable BoxScope.(w: Dp, h: Dp) -> Unit) {
-    val clock = rememberClock()
     Box(
         Modifier.fillMaxSize().background(C.night900)
             .pointerInput(Unit) { detectTapGestures(onPress = { onTap() }) },
         contentAlignment = Alignment.TopCenter,
     ) {
         BoxWithConstraints(fx.shaken(inset.widthIn(max = 560.dp).fillMaxSize())) {
-            if (beams) Rays(tint, clock, y = GROUND - 0.12f, power = glow)
+            if (beams) Canvas(Modifier.fillMaxSize()) {
+                val mid = Offset(size.width / 2f, size.height * (GROUND - 0.12f))
+                val r = size.width * 0.8f
+                drawCircle(Brush.radialGradient(listOf(tint.copy(alpha = 0.34f * glow().coerceIn(0f, 1f)), tint.copy(alpha = 0f)), mid, r), r, mid)
+            }
             content(maxWidth, maxHeight)
             FxLayer(fx)
         }
@@ -213,7 +219,7 @@ fun HatchScreen(hatched: Nest.Hatched, inset: Modifier = Modifier, onDone: () ->
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             if (shown) {
-                Pill(card.rarity.label, tint, modifier = Modifier.appear(2))
+                Pill(card.rarity.label, tint, C.ink, Modifier.appear(2))
                 Spacer(Modifier.height(8.dp))
                 if (hatched.isNew) {
                     T("${stageLine(0)}.", 16, C.nightText, modifier = Modifier.appear(3), align = TextAlign.Center)
@@ -277,8 +283,8 @@ fun GrowScreen(grew: Nest.Grew, inset: Modifier = Modifier, onDone: () -> Unit) 
         fx.freeze(90)
         fx.flash(0.55f)
         fx.shake(3.4f)
-        fx.ring(50f, y(), 60f, Color.White, 0.6f)
-        fx.ring(50f, y(), 92f, tint, 0.9f)
+        fx.ring(50f, y(), 30f, Color.White, 0.6f)
+        fx.ring(50f, y(), 40f, tint, 0.9f)
         fx.burst(40, 50f, y(), listOf(tint, C.gold, Color.White), Bit.STAR, speed = 145f, size = 2f, life = 1.3f)
         fx.rain(40, listOf(tint, C.gold, Color.White))
         launch(RealTime) {
@@ -316,7 +322,7 @@ fun GrowScreen(grew: Nest.Grew, inset: Modifier = Modifier, onDone: () -> Unit) 
         )
         Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(top = h * 0.05f), horizontalAlignment = Alignment.CenterHorizontally) {
             if (!shown) {
-                T("Something is happening to ${card.name}...", 28, Color.White, FontWeight.ExtraBold, align = TextAlign.Center)
+                T("${card.name} is changing...", 28, Color.White, FontWeight.ExtraBold, align = TextAlign.Center)
             } else {
                 T(if (gold) "${card.name} turned golden!" else "${card.name} grew up!", 28, Color.White, FontWeight.ExtraBold, Modifier.appear(1), TextAlign.Center)
             }

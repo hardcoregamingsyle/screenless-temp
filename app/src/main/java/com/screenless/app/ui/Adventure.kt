@@ -68,7 +68,9 @@ fun FlameRow(s: GameState, onOpen: () -> Unit, modifier: Modifier = Modifier) {
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Icon("flame", 32.dp, grey = !lit)
+            Box(Modifier.size(40.dp).background(if (lit) C.orangeTint else C.bgSoft, CircleShape), contentAlignment = Alignment.Center) {
+                Glyph("flameMono", 22.dp, if (lit) C.orange else C.idle, fill = lit)
+            }
             Column(Modifier.weight(1f)) {
                 T(if (lit) "Flame lit for today" else "Light today's flame", 16, C.ink, FontWeight.ExtraBold)
                 T(
@@ -92,7 +94,7 @@ fun FlameRow(s: GameState, onOpen: () -> Unit, modifier: Modifier = Modifier) {
                     contentAlignment = Alignment.Center,
                 ) {
                     if (on) Glyph("check", 16.dp, Color.White, width = 3f)
-                    else if (i == Rules.TRAIL_STAMPS - 1) Icon("chest", 20.dp)
+                    else if (i == Rules.TRAIL_STAMPS - 1) Glyph("chestMono", 18.dp, C.goldDk)
                 }
             }
         }
@@ -213,7 +215,7 @@ fun JournalScreen(s: GameState, onClose: () -> Unit) {
                 Spacer(Modifier.height(8.dp))
                 T("Lock for ${tripLabel(Rules.TRIP_BANDS[band])}", 22, C.ink, FontWeight.ExtraBold)
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    T("+${Adventures.GEMS[band]}", 14, C.blueDk, FontWeight.Bold)
+                    T("+${Adventures.GEMS[band]}", 14, C.ink, FontWeight.Bold)
                     Icon("gem", 16.dp)
                     T("and a ${(Adventures.CARD_CHANCE[band] * 100).roundToInt()}% chance of a card", 14, C.sub)
                 }
@@ -232,18 +234,26 @@ fun JournalScreen(s: GameState, onClose: () -> Unit) {
 @Composable
 private fun PlaceTile(p: Place, visits: Int, modifier: Modifier) {
     val found = visits > 0
+    val shape = RoundedCornerShape(Corner.tile)
     Column(
         modifier
-            .background(if (found) readable(p.power.deep()) else C.bgSoft, RoundedCornerShape(Corner.tile))
+            .background(if (found) C.surface else C.bgSoft, shape)
+            .border(1.5.dp, if (found) C.line else C.bgSoft, shape)
             .padding(12.dp)
             .heightIn(min = 124.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        if (found) PowerEmblem(p.power, 28.dp) else Glyph("lock", 24.dp, C.faint)
-        T(if (found) p.name else "???", 14, if (found) Color.White else C.faint, FontWeight.ExtraBold, maxLines = 1)
-        T(if (found) p.story else "Not found yet", 12, if (found) Color.White else C.faint)
+        if (found) {
+            Box(Modifier.size(32.dp).background(p.power.main().copy(alpha = 0.18f), CircleShape), contentAlignment = Alignment.Center) {
+                PowerEmblem(p.power, 20.dp, tint = readable(p.power.deep()))
+            }
+        } else {
+            Glyph("lock", 24.dp, C.faint)
+        }
+        T(if (found) p.name else "???", 14, if (found) C.ink else C.faint, FontWeight.ExtraBold, maxLines = 1)
+        T(if (found) p.story else "Not found yet", 12, if (found) C.sub else C.faint)
     }
 }
 
-/** White story text goes on these, so a light colour is deepened until it can be read. */
+/** A light power colour is deepened until its mark can be seen on paper. */
 private fun readable(c: Color): Color = if (c.luminance() > 0.18f) lerp(c, Color.Black, 0.3f) else c

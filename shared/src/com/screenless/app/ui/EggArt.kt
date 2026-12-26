@@ -41,9 +41,9 @@ private val SHELL = path("M50 12C74 12 90 50 90 72C90 96 72 110 50 110C28 110 10
 private val TOP_HALF = path("M-20 -20H120V58H92L80 66L69 56L57 67L45 55L33 66L22 54L10 62H-20Z")
 private val LOW_HALF = path("M-20 140H120V58H92L80 66L69 56L57 67L45 55L33 66L22 54L10 62H-20Z")
 private val CRACKS = listOf(
-    path("M45 55L57 67L52 80M57 67L69 56"),
-    path("M22 54L33 66L45 55L40 42M33 66L30 78"),
-    path("M10 62L22 54M69 56L80 66L92 58M80 66L84 78"),
+    path("M54 10L46 28L57 38L48 52M57 38L69 34"),
+    path("M8 66L24 60L30 72L44 66M30 72L27 84"),
+    path("M92 70L78 62L68 74L56 68M68 74L72 87"),
 )
 private val SPOTS = listOf(
     floatArrayOf(31f, 42f, 7f), floatArrayOf(61f, 30f, 5f), floatArrayOf(71f, 56f, 9f), floatArrayOf(25f, 74f, 8f),
@@ -71,8 +71,8 @@ internal fun DrawScope.egg(p: Power, crack: Int = 0, light: Color = Color.White,
     shell(p)
     if (crack > 0) clipPath(SHELL) {
         for (i in 0 until crack.coerceAtMost(3)) {
-            drawPath(CRACKS[i], light, 0.6f, Stroke(7f, cap = StrokeCap.Round, join = StrokeJoin.Round))
-            drawPath(CRACKS[i], Color.White, 1f, Stroke(2.6f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+            drawPath(CRACKS[i], light, 0.55f, Stroke(5f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+            drawPath(CRACKS[i], Color(0xFF33261C), 0.85f, Stroke(2f, cap = StrokeCap.Round, join = StrokeJoin.Round))
         }
     }
 }
@@ -185,7 +185,7 @@ fun PetArt(id: String, stage: Int, size: Dp, clock: State<Float>, modifier: Modi
 
 /** What to call a stage out loud. */
 fun stageLine(stage: Int): String = when (stage) {
-    0 -> "Grows up after ${Nest.GROWN_MIN / 60} more hours of locked phone"
+    0 -> "Grows up after ${Nest.GROWN_MIN / 60} more locked hours"
     1 -> "All grown up"
     else -> "As golden as they get"
 }

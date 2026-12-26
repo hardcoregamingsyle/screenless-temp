@@ -35,6 +35,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -122,9 +126,33 @@ fun ToastBanner(message: String?, onDone: () -> Unit, modifier: Modifier = Modif
     }
 }
 
+/** The open sheet's way out, so that the tabs beside the screen can dim with it. */
+private object OpenSheet {
+    var close by mutableStateOf<(() -> Unit)?>(null)
+}
+
+/** Lies over the tabs while a sheet is open, so the sheet sits on the whole app. A tap on it closes the sheet. */
+@Composable
+fun SheetShade(modifier: Modifier = Modifier) {
+    AnimatedVisibility(OpenSheet.close != null, modifier, enter = fadeIn(tween(200)), exit = fadeOut(tween(160))) {
+        Box(
+            Modifier.fillMaxSize()
+                // Runs on under the tabs, over the strip by the bottom edge of the phone.
+                .drawBehind { drawRect(Color(0x99101820), size = Size(size.width, size.height + 120.dp.toPx())) }
+                .pointerInput(Unit) { detectTapGestures { OpenSheet.close?.invoke() } },
+        )
+    }
+}
+
 /** A bottom sheet over a dimmed screen. */
 @Composable
 fun BottomSheet(visible: Boolean, onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+    val dismiss by rememberUpdatedState(onDismiss)
+    if (visible) DisposableEffect(Unit) {
+        val mine = { dismiss() }
+        OpenSheet.close = mine
+        onDispose { if (OpenSheet.close === mine) OpenSheet.close = null }
+    }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val tallest = maxHeight * 0.9f
         AnimatedVisibility(visible, enter = fadeIn(tween(200)), exit = fadeOut(tween(160))) {

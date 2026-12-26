@@ -176,7 +176,7 @@ fun RaidHero(
                     said ?: (home to false),
                     // Moss's words stand just over his head and grow upward, so they never leave a stub of windmill poking out.
                     (if (bossTalks) Modifier.align(Alignment.TopEnd).offset(x = (-12).dp, y = maxOf(w * 0.17f, under))
-                    else Modifier.align(Alignment.BottomStart).padding(start = 12.dp, bottom = h * 0.42f)).widthIn(max = w * 0.6f),
+                    else Modifier.align(Alignment.BottomStart).padding(start = 12.dp, bottom = h * 0.455f)).widthIn(max = w * 0.6f),
                     contentAlignment = if (bossTalks) Alignment.TopEnd else Alignment.BottomStart,
                     transitionSpec = { (fadeIn(tween(140)) + scaleIn(spring(dampingRatio = 0.55f, stiffness = 500f), 0.85f)) togetherWith fadeOut(tween(90)) },
                     label = "said",
@@ -185,7 +185,7 @@ fun RaidHero(
         }
         Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(top = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             when {
-                first -> HeroLine("First mission: lock for 60 seconds to beat ${boss.name}.")
+                first -> HeroLine("Lock 60 seconds to beat ${boss.name}.")
                 night -> HeroLine(
                     if (Rules.dreamPossible(s)) "${Raid.NIGHT_DAMAGE.toInt()} damage and a dream by morning."
                     else "Fights start again with your first pick-up after 4 AM.",
@@ -261,7 +261,7 @@ private val EGG_LINES = listOf(
 
 /** The one line between the choice and the button. */
 @Composable
-private fun HeroLine(text: String, size: Int = 16, color: Color = C.ink) {
+private fun HeroLine(text: String, size: Int = 14, color: Color = C.sub) {
     T(text, size, color, FontWeight.Bold, Modifier.fillMaxWidth(), TextAlign.Center)
 }
 
@@ -274,7 +274,7 @@ private fun HeroEgg(s: GameState, clock: State<Float>, extra: Int, onOpen: (() -
     val power = Nest.power(s)
     val left = Nest.left(s.nest)
     val share = Nest.share(s.nest)
-    val more = ((s.nest.warm + extra) / Nest.need(s.nest.no)).toFloat().coerceIn(share, 1f)
+    val more = ((s.nest.warm + extra) / Nest.need(s.nest.no)).toFloat().coerceIn(share, 1f).let { if (it > 0.93f) 1f else it }
     val tint = C.gold
     val soon = left == 0 || extra >= left
     Row(

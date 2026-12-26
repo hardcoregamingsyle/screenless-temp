@@ -120,7 +120,7 @@ fun LaunchScreen(hour: Float, line: String, sub: String, hat: String, onArmed: (
             val w = size.width
             val h = size.height
             fun up(low: Color, space: Color, night: Color) = lerp(lerp(low, space, high), night, d)
-            drawRect(Brush.verticalGradient(listOf(up(sky.top, Color(0xFF0C1036), Color(0xFF05060F)), up(sky.low, Color(0xFF2B2F80), Color(0xFF090B1C)))))
+            drawRect(Brush.verticalGradient(listOf(up(sky.top, C.night900, Color(0xFF060C08)), up(sky.low, C.nightSoft, C.night900))))
             for (s in DUST) {
                 val a = maxOf(high * 0.9f, sky.dark * 0.5f) * (0.35f + 0.45f * sin(t * 1.3f + s[3]).coerceAtLeast(0f)) * (1f - d * 0.35f)
                 // The far stars drift down a little, so the climb still reads up here.
@@ -133,9 +133,9 @@ fun LaunchScreen(hour: Float, line: String, sub: String, hat: String, onArmed: (
                 val drop = if (still) 0f else ease(c / 0.45f) * h * 1.1f
                 val seen = if (still) 1f - c else 1f
                 val dim = if (still) sky.dark * 0.55f + (1f - sky.dark * 0.55f) * c else sky.dark * 0.55f
-                drawOval(lerp(Color(0xFF8ED6A0), Color(0xFF1A2456), dim), Offset(-w * 0.5f, h * 0.68f + drop * 0.7f), Size(w * 1.5f, h * 0.6f), seen)
-                drawOval(lerp(Color(0xFF6CC384), Color(0xFF1A2456), dim), Offset(w * 0.15f, h * 0.71f + drop * 0.85f), Size(w * 1.4f, h * 0.6f), seen)
-                drawOval(lerp(Color(0xFF4FAE6B), Color(0xFF1A2456), dim), Offset(-w * 0.3f, h * 0.75f + drop), Size(w * 1.6f, h * 0.7f), seen)
+                drawOval(lerp(Color(0xFF8ED6A0), C.night, dim), Offset(-w * 0.5f, h * 0.68f + drop * 0.7f), Size(w * 1.5f, h * 0.6f), seen)
+                drawOval(lerp(Color(0xFF6CC384), C.night, dim), Offset(w * 0.15f, h * 0.71f + drop * 0.85f), Size(w * 1.4f, h * 0.6f), seen)
+                drawOval(lerp(Color(0xFF4FAE6B), C.night, dim), Offset(-w * 0.3f, h * 0.75f + drop), Size(w * 1.6f, h * 0.7f), seen)
             }
             if (!still && c > 0f && c < 0.8f) {
                 for (i in 0 until 9) {
