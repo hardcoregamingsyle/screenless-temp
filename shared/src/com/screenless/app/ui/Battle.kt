@@ -47,6 +47,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
@@ -472,7 +473,7 @@ fun BattleScreen(
                             // Above his head, or below his face on a screen too short for that.
                             val above = h * BOSS_Y - w * 0.43f
                             val y = if (above >= under + 8.dp) above else h * BOSS_Y + w * 0.2f
-                            Quote(boss.lastWords, Modifier.align(Alignment.TopCenter).offset(y = y).graphicsLayer {
+                            Quote(boss.lastWords, tailUp = above < under + 8.dp, Modifier.align(Alignment.TopCenter).offset(y = y).graphicsLayer {
                                 // It goes when he goes.
                                 alpha = (1f - leave.value * 5f).coerceIn(0f, 1f)
                             })
@@ -564,8 +565,23 @@ fun locksLeft(hp: Int, bonusPct: Int = 0): String {
 }
 
 @Composable
-private fun Quote(text: String, modifier: Modifier = Modifier) {
-    Box(modifier.appear().background(C.surface, RoundedCornerShape(Corner.card)).padding(horizontal = 16.dp, vertical = 12.dp)) {
+private fun Quote(text: String, tailUp: Boolean, modifier: Modifier = Modifier) {
+    val bg = C.surface
+    Box(
+        modifier.appear()
+            .drawBehind {
+                // The point of the bubble, towards whoever is talking.
+                val d = density
+                val edge = if (tailUp) 1f else size.height - 1f
+                val tip = if (tailUp) -9f * d else size.height + 9f * d
+                val p = Path()
+                p.moveTo(size.width / 2f - 10f * d, edge); p.lineTo(size.width / 2f, tip); p.lineTo(size.width / 2f + 10f * d, edge)
+                p.close()
+                drawPath(p, bg)
+            }
+            .background(bg, RoundedCornerShape(Corner.card))
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+    ) {
         T(text, 16, C.ink, FontWeight.ExtraBold, align = TextAlign.Center)
     }
 }

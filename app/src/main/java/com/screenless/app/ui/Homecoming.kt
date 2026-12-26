@@ -347,8 +347,8 @@ private fun BagStage(s: GameState, h: Actions.Homecoming, onSendOut: () -> Unit,
             ) {
                 // On a short phone everything draws in, so the prize cards are not left behind the button.
                 val short = LocalConfiguration.current.screenHeightDp < 720
-                val gap = if (short) 12.dp else 24.dp
-                Moss(Mood.HYPE, if (cards.isEmpty()) (if (short) 136.dp else 180.dp) else if (short) 80.dp else 120.dp, hat = s.meta.hat, wave = true)
+                val gap = if (short) 10.dp else 24.dp
+                Moss(Mood.HYPE, if (cards.isEmpty()) (if (short) 136.dp else 180.dp) else if (short) 72.dp else 120.dp, hat = s.meta.hat, wave = true)
                 Spacer(Modifier.height(if (short) 4.dp else 16.dp))
                 T("Moss is back", 28, C.ink, FontWeight.ExtraBold)
                 if (h.minutes > 0) T("Locked ${fmtMin(h.minutes.toDouble())}", 16, C.sub)
@@ -364,7 +364,7 @@ private fun BagStage(s: GameState, h: Actions.Homecoming, onSendOut: () -> Unit,
                     Spacer(Modifier.height(gap))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         for ((i, pull) in cards.withIndex()) {
-                            Box(Modifier.width(if (short && cards.size > 2) 76.dp else if (short) 88.dp else if (cards.size > 2) 96.dp else 112.dp).appear(i + 4, 160L)) {
+                            Box(Modifier.width(if (short && cards.size > 2) 76.dp else if (short) 80.dp else if (cards.size > 2) 96.dp else 112.dp).appear(i + 4, 160L)) {
                                 CardFace(Cards.byId.getValue(pull.cardId), Modifier.fillMaxWidth(), finish = pull.finish, serial = pull.serial, isNew = pull.isNew)
                             }
                         }
@@ -372,10 +372,11 @@ private fun BagStage(s: GameState, h: Actions.Homecoming, onSendOut: () -> Unit,
                 }
                 if (h.loot.isNotEmpty()) {
                     Spacer(Modifier.height(8.dp))
-                    Solid("See his postcards", { stories = true }, tone = Tone.SOFT, size = 16, padV = 10.dp)
+                    Solid("See his postcards", { stories = true }, tone = Tone.SOFT, size = 16, padV = 8.dp)
                     Spacer(Modifier.height(if (short) 0.dp else 16.dp))
                 }
             }
+            Spacer(Modifier.height(8.dp))
             Solid("Send Moss back out", onSendOut, Modifier.fillMaxWidth())
             Quiet("Stay a bit", onStay)
             Spacer(Modifier.height(8.dp))
