@@ -259,18 +259,22 @@ fun Quiet(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, colo
     }
 }
 
-/** One of a few to pick from. The picked one is filled with the main colour, the same everywhere. */
+/**
+ * One of a few to pick from. The picked one is filled with the main colour, the same everywhere. With
+ * [toggle] it is one of many switches that can all be on, so "on" is a tint and a tick, not a solid block.
+ */
 @Composable
-fun Choice(text: String, on: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, icon: String? = null) {
+fun Choice(text: String, on: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, icon: String? = null, toggle: Boolean = false) {
     val shape = RoundedCornerShape(Corner.tile)
-    val face by animateColorAsState(if (on) C.main else C.bgSoft, label = "face")
-    val ink by animateColorAsState(if (on) C.onMain else C.sub, label = "ink")
+    val face by animateColorAsState(if (!on) C.bgSoft else if (toggle) C.mainTint else C.main, label = "face")
+    val ink by animateColorAsState(if (!on) C.sub else if (toggle) C.main else C.onMain, label = "ink")
     Row(
         modifier.bouncy(onClick).background(face, shape).heightIn(min = 44.dp).padding(horizontal = 14.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
     ) {
         if (icon != null) Icon(icon, 20.dp)
+        if (toggle && on) Glyph("check", 16.dp, ink, width = 3f)
         T(text, 14, ink, FontWeight.ExtraBold, maxLines = 1)
     }
 }

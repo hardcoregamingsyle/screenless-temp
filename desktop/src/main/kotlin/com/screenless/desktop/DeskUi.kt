@@ -143,15 +143,15 @@ private fun Ready(
             Spacer(Modifier.height(12.dp))
             for (row in Distractions.ALL.chunked(2)) {
                 Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    for (d in row) Choice(d.name, Desk.counts(s, d.id), { onFlip(d.id) }, Modifier.weight(1f))
+                    for (d in row) Choice(d.name, Desk.counts(s, d.id), { onFlip(d.id) }, Modifier.weight(1f), toggle = true)
                     if (row.size == 1) Spacer(Modifier.weight(1f))
                 }
             }
         }
         Part {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Choice("Sound", s.sound, onSound, Modifier.weight(1f))
-                Choice("Less motion", s.calm, onCalm, Modifier.weight(1f))
+                Choice("Sound", s.sound, onSound, Modifier.weight(1f), toggle = true)
+                Choice("Less motion", s.calm, onCalm, Modifier.weight(1f), toggle = true)
             }
         }
     }
