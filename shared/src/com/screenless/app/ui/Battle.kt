@@ -488,7 +488,7 @@ fun BattleScreen(
                                 T("$dealt damage", if (short) 22 else 34, Color.White, FontWeight.ExtraBold)
                                 T("${boss.name} has $left health left. ${locksLeft(left, battle.bonusPct)}", if (short) 12 else 14, C.nightText, align = TextAlign.Center)
                                 Spacer(Modifier.height(12.dp))
-                                Chunky("Continue", { taps.trySend(Unit) }, Modifier.fillMaxWidth(), padV = if (short) 8.dp else 14.dp)
+                                Solid("Continue", { taps.trySend(Unit) }, Modifier.fillMaxWidth(), tone = Tone.LIGHT, padV = if (short) 8.dp else 14.dp)
                             }
                         } else {
                             // One line that says what to do, clear of the button in the corner.
@@ -625,7 +625,7 @@ private fun Restored(
                 }
             }
             Spacer(Modifier.height(8.dp))
-            Chunky("Continue", onGo, Modifier.fillMaxWidth())
+            Solid("Continue", onGo, Modifier.fillMaxWidth(), tone = Tone.LIGHT)
         }
         FxLayer(party)
     }

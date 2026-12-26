@@ -10,6 +10,7 @@ import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -248,10 +249,11 @@ private fun CrateStage(loot: List<Loot>, onOpen: () -> Unit) {
                     Spill(lid.asState())
                 }
             }
-            Chunky(
+            Solid(
                 if (left == 1) "Open it" else "Crack it",
                 { hit() },
                 Modifier.fillMaxWidth().graphicsLayer { alpha = if (bursting) 0f else 1f },
+                tone = Tone.LIGHT,
             )
         }
         // How the better crates happen is one tap away, so nobody has to wonder.
@@ -353,8 +355,8 @@ private fun BagStage(s: GameState, h: Actions.Homecoming, onSendOut: () -> Unit,
                 if (h.loot.isNotEmpty()) {
                     Spacer(Modifier.height(gap))
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        RewardTile("gem", if (counted) gems else 0, "gems", C.blue, Color.White, C.blueDk, Modifier.weight(1f).appear(1, 160L))
-                        RewardTile("star", if (counted) shards else 0, "shards", C.gold, C.ink, C.goldDk, Modifier.weight(1f).appear(2, 160L))
+                        RewardTile("gem", if (counted) gems else 0, "Gems", Modifier.weight(1f).appear(1, 160L))
+                        RewardTile("star", if (counted) shards else 0, "Shards", Modifier.weight(1f).appear(2, 160L))
                         if (lit) FlameTile(s.adv.flame, Modifier.weight(1f).appear(3, 160L))
                     }
                 }
@@ -374,7 +376,7 @@ private fun BagStage(s: GameState, h: Actions.Homecoming, onSendOut: () -> Unit,
                     Spacer(Modifier.height(if (short) 0.dp else 16.dp))
                 }
             }
-            Chunky("Send Moss back out", onSendOut, Modifier.fillMaxWidth())
+            Solid("Send Moss back out", onSendOut, Modifier.fillMaxWidth())
             Quiet("Stay a bit", onStay)
             Spacer(Modifier.height(8.dp))
         }
@@ -383,25 +385,24 @@ private fun BagStage(s: GameState, h: Actions.Homecoming, onSendOut: () -> Unit,
     }
 }
 
-/** A prize tile: its name on a band of its colour, the thing and how many underneath. */
+/** A prize tile: the thing, how many, and its name underneath. */
 @Composable
-private fun PrizeTile(label: String, color: Color, onColor: Color, modifier: Modifier, content: @Composable ColumnScope.() -> Unit) {
+private fun PrizeTile(label: String, modifier: Modifier, content: @Composable ColumnScope.() -> Unit) {
     val shape = RoundedCornerShape(Corner.card)
-    Column(modifier.background(color, shape).padding(2.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        T(label.uppercase(), 12, onColor, FontWeight.ExtraBold, Modifier.padding(vertical = 4.dp), spacing = 0.6f, maxLines = 1)
-        Column(
-            Modifier.fillMaxWidth().background(C.surface, RoundedCornerShape(Corner.tile)).padding(vertical = 12.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            content = content,
-        )
+    Column(
+        modifier.background(C.surface, shape).border(1.5.dp, C.line, shape).padding(vertical = 14.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        content()
+        T(label, 12, C.sub, FontWeight.Bold, maxLines = 1)
     }
 }
 
 @Composable
-private fun RewardTile(icon: String, value: Int, label: String, color: Color, onColor: Color, number: Color, modifier: Modifier) {
-    PrizeTile(label, color, onColor, modifier) {
+private fun RewardTile(icon: String, value: Int, label: String, modifier: Modifier) {
+    PrizeTile(label, modifier) {
         Icon(icon, 32.dp)
-        CountText(value, 28, number, weight = FontWeight.Black)
+        CountText(value, 28, C.ink, weight = FontWeight.Black)
     }
 }
 
@@ -419,7 +420,7 @@ private fun FlameTile(days: Int, modifier: Modifier) {
         grow.animateTo(1f, spring(dampingRatio = 0.35f, stiffness = 260f))
     }
     Box(modifier) {
-        PrizeTile("day flame", C.orange, Color.White, Modifier.fillMaxWidth()) {
+        PrizeTile("Day flame", Modifier.fillMaxWidth()) {
             Box(Modifier.size(32.dp), contentAlignment = Alignment.Center) {
                 Icon("flame", 32.dp, grey = true, alpha = 1f - grow.value.coerceIn(0f, 1f))
                 Icon("flame", 32.dp, Modifier.graphicsLayer {
@@ -429,7 +430,7 @@ private fun FlameTile(days: Int, modifier: Modifier) {
                     scaleY = grow.value * (1f + f)
                 })
             }
-            T("$days", 28, C.orange, FontWeight.Black)
+            T("$days", 28, C.ink, FontWeight.Black)
         }
         FxLayer(fx, Modifier.matchParentSize())
     }

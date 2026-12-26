@@ -127,7 +127,7 @@ private fun Standing(place: Int, name: String, avatar: Int, xp: Int, you: Boolea
     Row(
         Modifier
             .fillMaxWidth()
-            .background(if (you) C.greenTint else Color.Transparent, RoundedCornerShape(Corner.tile))
+            .background(if (you) C.mainTint else Color.Transparent, RoundedCornerShape(Corner.tile))
             .heightIn(min = 52.dp)
             .padding(horizontal = 8.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,

@@ -94,7 +94,7 @@ fun Onboarding(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 if (step > 0 && step < STEP_DONE) RoundGlyphButton("back", { step -= 1 })
-                Bar((step + 1f) / (STEP_DONE + 1f), C.green, Modifier.weight(1f), height = 12.dp)
+                Bar((step + 1f) / (STEP_DONE + 1f), C.main, Modifier.weight(1f), height = 8.dp)
             }
             AnimatedContent(
                 targetState = step,
@@ -114,7 +114,7 @@ fun Onboarding(
                         STEP_WELCOME -> {
                             Moss(Mood.HYPE, 230.dp, wave = true)
                             Spacer(Modifier.height(16.dp))
-                            T("Screenless", 34, C.green, FontWeight.Black)
+                            T("Screenless", 34, C.main, FontWeight.Black)
                             Spacer(Modifier.height(8.dp))
                             T("I'm Moss. Lock your phone and I'll win the valley back.", 16, C.sub, align = TextAlign.Center)
                         }
@@ -152,7 +152,7 @@ fun Onboarding(
                         else -> {
                             Moss(Mood.HYPE, 210.dp, hat = "flower", wave = true)
                             Spacer(Modifier.height(16.dp))
-                            T("First mission", 34, C.green, FontWeight.Black)
+                            T("First mission", 34, C.main, FontWeight.Black)
                             Spacer(Modifier.height(8.dp))
                             T("Lock your phone for 60 seconds and win your first card.", 16, C.ink, align = TextAlign.Center)
                             if (!usageOk) {
@@ -172,7 +172,7 @@ fun Onboarding(
                 asking -> "Allow usage access"
                 else -> "Continue"
             }
-            Chunky(
+            Solid(
                 label,
                 {
                     when {
@@ -202,7 +202,7 @@ fun Onboarding(
 @Composable
 private fun BigRow(icon: String, title: String, body: String) {
     Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-        Icon(icon, 48.dp)
+        Badge(icon, 56.dp)
         Column(Modifier.weight(1f)) {
             T(title, 18, C.ink, FontWeight.ExtraBold)
             T(body, 14, C.sub)
@@ -214,7 +214,7 @@ private fun BigRow(icon: String, title: String, body: String) {
 @Composable
 private fun AskRow(glyph: String, title: String, body: String, ok: Boolean, action: String?, onClick: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Box(Modifier.size(44.dp).background(if (ok) C.green else C.bgSoft, CircleShape), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(44.dp).background(if (ok) C.main else C.bgSoft, CircleShape), contentAlignment = Alignment.Center) {
             if (ok) Glyph("check", 24.dp, Color.White, width = 3f) else Glyph(glyph, 24.dp, C.sub)
         }
         Column(Modifier.weight(1f)) {

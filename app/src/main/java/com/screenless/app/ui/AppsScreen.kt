@@ -251,9 +251,9 @@ private fun AppDetail(r: AppRow, onAllow: () -> Unit, onBlock: () -> Unit, onCle
     Spacer(Modifier.height(16.dp))
     // One button: the opposite of what the app counts as right now.
     if (blocked) {
-        Chunky("Allow this app", onAllow, Modifier.fillMaxWidth(), C.green, C.greenDk)
+        Solid("Allow this app", onAllow, Modifier.fillMaxWidth())
     } else {
-        Chunky("Block this app", onBlock, Modifier.fillMaxWidth(), C.red, C.redDk)
+        Solid("Block this app", onBlock, Modifier.fillMaxWidth(), tone = Tone.DANGER)
     }
     if (r.pinned != null) Quiet("Go back to automatic", onClear, Modifier.fillMaxWidth())
 }

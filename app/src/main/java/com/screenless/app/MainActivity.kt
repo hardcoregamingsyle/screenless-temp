@@ -27,7 +27,6 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -43,7 +42,6 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -81,10 +79,10 @@ import com.screenless.app.track.ServiceStarter
 import com.screenless.app.track.Sync
 import com.screenless.app.track.UsageReader
 import com.screenless.app.track.Workers
+import com.screenless.app.ui.Glyph
 import com.screenless.app.ui.AndroidFeel
 import com.screenless.app.ui.AppsScreen
 import com.screenless.app.ui.AuthScreen
-import com.screenless.app.ui.Avatar
 import com.screenless.app.ui.Buzz
 import com.screenless.app.ui.C
 import com.screenless.app.ui.Corner
@@ -94,7 +92,6 @@ import com.screenless.app.ui.Feel
 import com.screenless.app.ui.HomePart
 import com.screenless.app.ui.HomecomingScreen
 import com.screenless.app.ui.HomeScreen
-import com.screenless.app.ui.Icon
 import com.screenless.app.ui.JournalScreen
 import com.screenless.app.ui.LaunchScreen
 import com.screenless.app.ui.LeagueScreen
@@ -444,13 +441,13 @@ private fun Root(shot: String?) {
         val ready = Rules.tierOf(s.forge.charge) >= 0
         if (wide) {
             Row(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
-                SideNav(tab, s.meta.avatar, ready, onTab)
+                SideNav(tab, ready, onTab)
                 screen(Modifier.weight(1f).fillMaxHeight())
             }
         } else {
             Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
                 screen(Modifier.weight(1f).fillMaxWidth())
-                BottomNav(tab, s.meta.avatar, ready, onTab)
+                BottomNav(tab, ready, onTab)
             }
         }
         if (authOpen) {
@@ -513,11 +510,11 @@ private fun Root(shot: String?) {
 }
 
 private val NAV = listOf(
-    Triple("Home", "navHome", 0),
-    Triple("Cards", "navCards", 1),
-    Triple("Apps", "shield", 2),
-    Triple("League", "trophy", 3),
-    Triple("You", "", 4),
+    Triple("Home", "tabHome", 0),
+    Triple("Cards", "tabCards", 1),
+    Triple("Apps", "tabApps", 2),
+    Triple("League", "tabLeague", 3),
+    Triple("You", "tabYou", 4),
 )
 
 private fun hourNow(): Float = LocalTime.now().let { it.hour + it.minute / 60f }
@@ -540,54 +537,43 @@ private fun openOverlaySettings(ctx: Context) {
 }
 
 @Composable
-private fun NavItem(label: String, icon: String, i: Int, on: Boolean, avatar: Int, ready: Boolean, modifier: Modifier, onSelect: (Int) -> Unit) {
-    val bg by animateColorAsState(if (on) C.greenTint else C.bg, label = "navbg")
-    val line by animateColorAsState(if (on) C.green else C.bg, label = "navline")
-    val pop by animateFloatAsState(if (on) 1.12f else 1f, spring(dampingRatio = 0.45f, stiffness = 500f), label = "pop")
-    val shape = RoundedCornerShape(Corner.tile)
-    Box(
-        modifier
-            .background(bg, shape)
-            .border(2.dp, line, shape)
-            .bouncy({ onSelect(i) }, pressedScale = 0.92f)
-            .padding(vertical = 6.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Box(Modifier.size(32.dp).graphicsLayer { scaleX = pop; scaleY = pop }, contentAlignment = Alignment.Center) {
-                if (icon.isEmpty()) Avatar(avatar, 30.dp) else Icon(icon, 30.dp)
-                if (i == 0 && ready) {
-                    Box(Modifier.align(Alignment.TopEnd).size(10.dp).background(C.red, CircleShape))
-                }
+private fun NavItem(label: String, icon: String, i: Int, on: Boolean, ready: Boolean, modifier: Modifier, onSelect: (Int) -> Unit) {
+    val ink by animateColorAsState(if (on) C.main else C.idle, label = "navink")
+    val pop by animateFloatAsState(if (on) 1.08f else 1f, spring(dampingRatio = 0.45f, stiffness = 500f), label = "pop")
+    Box(modifier.bouncy({ onSelect(i) }, pressedScale = 0.92f).padding(vertical = 6.dp), contentAlignment = Alignment.Center) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Box(Modifier.size(28.dp).graphicsLayer { scaleX = pop; scaleY = pop }, contentAlignment = Alignment.Center) {
+                Glyph(icon, 26.dp, ink, width = if (on) 2.4f else 1.8f)
+                if (i == 0 && ready) Box(Modifier.align(Alignment.TopEnd).size(8.dp).background(C.orange, CircleShape))
             }
-            T(label, 12, if (on) C.greenDk else C.faint, FontWeight.ExtraBold, maxLines = 1)
+            T(label, 12, ink, if (on) FontWeight.Black else FontWeight.SemiBold, maxLines = 1)
         }
     }
 }
 
 /** The same five tabs down the side, for wide screens. */
 @Composable
-private fun SideNav(selected: Int, avatar: Int, ready: Boolean, onSelect: (Int) -> Unit) {
+private fun SideNav(selected: Int, ready: Boolean, onSelect: (Int) -> Unit) {
     Row(Modifier.fillMaxHeight().background(C.bg)) {
         Column(
             Modifier.fillMaxHeight().width(92.dp).verticalScroll(rememberScrollState()).padding(horizontal = 8.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            for ((label, icon, i) in NAV) NavItem(label, icon, i, i == selected, avatar, ready, Modifier.fillMaxWidth(), onSelect)
+            for ((label, icon, i) in NAV) NavItem(label, icon, i, i == selected, ready, Modifier.fillMaxWidth(), onSelect)
         }
-        Box(Modifier.fillMaxHeight().width(2.dp).background(C.line))
+        Box(Modifier.fillMaxHeight().width(1.dp).background(C.line))
     }
 }
 
 @Composable
-private fun BottomNav(selected: Int, avatar: Int, ready: Boolean, onSelect: (Int) -> Unit) {
+private fun BottomNav(selected: Int, ready: Boolean, onSelect: (Int) -> Unit) {
     Column(Modifier.fillMaxWidth().background(C.bg)) {
-        Box(Modifier.fillMaxWidth().height(2.dp).background(C.line))
+        Box(Modifier.fillMaxWidth().height(1.dp).background(C.line))
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
             horizontalArrangement = Arrangement.SpaceAround,
         ) {
-            for ((label, icon, i) in NAV) NavItem(label, icon, i, i == selected, avatar, ready, Modifier.weight(1f).padding(horizontal = 3.dp), onSelect)
+            for ((label, icon, i) in NAV) NavItem(label, icon, i, i == selected, ready, Modifier.weight(1f), onSelect)
         }
     }
 }

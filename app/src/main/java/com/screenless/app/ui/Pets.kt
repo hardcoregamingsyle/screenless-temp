@@ -211,8 +211,7 @@ private fun PetTile(p: Pet, lockedTotalMin: Double, clock: State<Float>, onTap: 
     // Every name gets the room of two lines, so that the tiles in a row stand level.
     val nameRoom = with(LocalDensity.current) { 38.sp.toDp() }
     Card(
-        border = if (p.out) C.green else C.line,
-        edge = if (p.out) C.green else C.lineDk,
+        border = if (p.out) C.main else C.line,
         pad = 8.dp,
         radius = Corner.tile,
         onClick = {
@@ -261,7 +260,7 @@ private fun PetDetail(p: Pet, lockedTotalMin: Double, full: Boolean, clock: Stat
     if (p.out) {
         Quiet("Call it in", onToggle)
     } else {
-        Chunky("Send to the valley", onToggle, Modifier.fillMaxWidth())
+        Solid("Send to the valley", onToggle, Modifier.fillMaxWidth())
         if (full) T("Whoever has been out longest goes in for a nap.", 14, C.sub, modifier = Modifier.padding(top = 8.dp), align = TextAlign.Center)
     }
 }

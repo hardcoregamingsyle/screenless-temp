@@ -102,7 +102,7 @@ fun HomeScreen(
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
             TopBar(s, { sheet = HomeSheet.FLAME }, { sheet = HomeSheet.PACK })
-            Box(Modifier.fillMaxWidth().height(2.dp).background(if (scrolled) C.line else C.bg))
+            Box(Modifier.fillMaxWidth().height(1.dp).background(if (scrolled) C.line else C.bg))
             if (wide) {
                 // Side by side on a tablet: the valley stays put while the rest scrolls.
                 Row(Modifier.fillMaxSize()) {
@@ -141,7 +141,7 @@ internal fun SheetColumn(content: @Composable ColumnScope.() -> Unit) {
 private fun UsageCard(onOpenUsage: () -> Unit) {
     Card(
         Modifier.padding(horizontal = 20.dp, vertical = 8.dp).appear(0),
-        color = C.redTint, border = C.red, edge = C.redDk, onClick = onOpenUsage,
+        color = C.redTint, border = C.red, onClick = onOpenUsage,
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Icon("shieldWarn", 40.dp)
@@ -163,9 +163,9 @@ private fun TopBar(s: GameState, onFlame: () -> Unit, onCharge: () -> Unit) {
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        TopStat("flame", s.adv.flame.toString(), C.orange, grey = !lit, onClick = onFlame)
-        TopStat("gem", s.meta.gems.toString(), C.blueDk)
-        TopStat("bolt", Math.round(s.forge.charge).toString(), if (s.forge.charge < 0) C.red else C.goldDk, onClick = onCharge)
+        TopStat("flameMono", s.adv.flame.toString(), if (lit) C.orange else C.idle, onClick = onFlame)
+        TopStat("gemMono", s.meta.gems.toString(), C.main)
+        TopStat("boltMono", Math.round(s.forge.charge).toString(), if (s.forge.charge < 0) C.red else C.goldDk, onClick = onCharge)
     }
 }
 
@@ -211,14 +211,14 @@ private fun PackRow(s: GameState, onRip: () -> Unit, onInfo: () -> Unit, modifie
                     if (c < 0) C.red else if (tier < 0) C.green else tierColor(tier),
                     height = 8.dp,
                 )
-                if (tier >= 0) T("TAP TO OPEN", 14, tierDark(tier), FontWeight.ExtraBold, spacing = 0.6f)
+                if (tier >= 0) T("Tap to open", 14, tierDark(tier), FontWeight.ExtraBold)
             }
             InfoDot(onInfo)
         }
     }
     // Only a pack that can be opened stands up off the page.
     if (tier >= 0) {
-        Card(modifier, border = tierColor(tier), edge = tierColor(tier), pad = 12.dp, onClick = onRip) { row() }
+        Card(modifier, border = tierColor(tier), pad = 12.dp, onClick = onRip) { row() }
     } else {
         Box(modifier.fillMaxWidth()) { row() }
     }
@@ -319,17 +319,17 @@ private fun QuestList(s: GameState, onClaim: (QuestDef) -> Unit, onChest: () -> 
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Icon(icon, 32.dp, grey = claimed, alpha = if (claimed) 0.6f else 1f)
+                Badge(icon, faded = claimed)
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     T(q.title, 16, if (claimed) C.faint else C.ink, FontWeight.ExtraBold)
-                    Bar((prog / q.target).toFloat(), if (done) C.green else C.blue, height = 8.dp)
+                    Bar((prog / q.target).toFloat(), if (done) C.green else C.gold, height = 6.dp)
                 }
                 when {
                     claimed -> Glyph("check", 24.dp, C.green, width = 3f)
-                    done -> Chunky("+${q.reward}", { onClaim(q) }, color = C.blue, dark = C.blueDk, size = 14, icon = "gem", padV = 8.dp)
+                    done -> Solid("+${q.reward}", { onClaim(q) }, tone = Tone.SOFT, size = 14, glyph = "gemMono", padV = 8.dp)
                     else -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         T("+${q.reward}", 14, C.faint, FontWeight.Bold)
-                        Icon("gem", 16.dp, grey = true, alpha = 0.7f)
+                        Glyph("gemMono", 14.dp, C.idle, fill = true)
                     }
                 }
             }
@@ -337,7 +337,7 @@ private fun QuestList(s: GameState, onClaim: (QuestDef) -> Unit, onChest: () -> 
         if (qs.all { it.id in s.day.claimed }) {
             val opened = Quests.CHEST_ID in s.day.claimed
             ListRow("Quest chest", note = if (opened) "Opened. Come back tomorrow." else "All quests done.", icon = "chest") {
-                if (!opened) Chunky("+${Quests.CHEST_REWARD}", onChest, color = C.blue, dark = C.blueDk, size = 14, icon = "gem", padV = 8.dp)
+                if (!opened) Solid("+${Quests.CHEST_REWARD}", onChest, tone = Tone.SOFT, size = 14, glyph = "gemMono", padV = 8.dp)
             }
         }
     }

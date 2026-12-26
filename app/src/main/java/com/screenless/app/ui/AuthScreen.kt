@@ -261,7 +261,7 @@ fun AuthScreen(
         }
 
         Spacer(Modifier.height(16.dp))
-        Chunky(if (signUp) "Create account" else "Log in", { submit() }, Modifier.fillMaxWidth(), enabled = !busy)
+        Solid(if (signUp) "Create account" else "Log in", { submit() }, Modifier.fillMaxWidth(), enabled = !busy)
         Spacer(Modifier.height(8.dp))
         Quiet(if (signUp) "I have an account" else "Create an account", { signUp = !signUp; error = null })
         if (onGuest != null) Quiet("Continue as guest", onGuest, color = C.faint)

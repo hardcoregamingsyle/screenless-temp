@@ -115,7 +115,7 @@ fun RaidHero(
     }
 
     Column(modifier.fillMaxWidth()) {
-        Box(Modifier.clipToBounds()) {
+        Box(Modifier.padding(horizontal = 14.dp).clip(RoundedCornerShape(Corner.sheet))) {
             LivingValley(
                 Raid.restored(wins), hour, boss.id, if (hold > 0.02f) Mood.HYPE else Voice.mood(s, now), clock, fx,
                 Modifier.graphicsLayer {
@@ -221,8 +221,8 @@ fun RaidHero(
             // The button comes right after the choice, so it is on screen without scrolling even on a small phone.
             Spacer(Modifier.height(12.dp))
             HoldButton(
-                if (night && !first) "HOLD TO SAY GOODNIGHT" else "HOLD TO SEND MOSS",
-                "KEEP HOLDING...",
+                if (night && !first) "Hold to say goodnight" else "Hold to send Moss",
+                "Keep holding...",
                 onLaunch,
                 Modifier.fillMaxWidth(),
                 onProgress = {
@@ -275,7 +275,7 @@ private fun HeroEgg(s: GameState, clock: State<Float>, extra: Int, onOpen: (() -
     val left = Nest.left(s.nest)
     val share = Nest.share(s.nest)
     val more = ((s.nest.warm + extra) / Nest.need(s.nest.no)).toFloat().coerceIn(share, 1f)
-    val tint = power.main()
+    val tint = C.gold
     val soon = left == 0 || extra >= left
     Row(
         Modifier.fillMaxWidth().then(if (onOpen != null) Modifier.bouncy(onOpen, pressedScale = 0.98f) else Modifier).heightIn(min = 48.dp),
@@ -288,18 +288,17 @@ private fun HeroEgg(s: GameState, clock: State<Float>, extra: Int, onOpen: (() -
                 when {
                     left == 0 -> "The egg is about to hatch!"
                     extra >= left -> "This lock hatches the egg!"
-                    else -> "Egg hatches in $left locked min"
+                    else -> "Egg hatches in $left locked minutes"
                 },
                 14, if (soon) C.goldDk else C.ink, FontWeight.ExtraBold,
             )
             Spacer(Modifier.height(4.dp))
-            Box(Modifier.fillMaxWidth().height(8.dp).clip(CircleShape).background(C.line)) {
+            Box(Modifier.fillMaxWidth().height(6.dp).clip(CircleShape).background(C.line)) {
                 if (more > share) Box(Modifier.fillMaxHeight().fillMaxWidth(more).clip(CircleShape).background(tint.copy(alpha = 0.4f)))
                 if (share > 0f) Box(Modifier.fillMaxHeight().fillMaxWidth(share.coerceAtLeast(0.03f)).clip(CircleShape).background(tint))
             }
         }
         if (onOpen != null) {
-            T("${s.nest.pets.size} ${if (s.nest.pets.size == 1) "pet" else "pets"}", 14, C.sub, FontWeight.Bold)
             Glyph("chevR", 16.dp, C.faint)
         }
     }

@@ -137,10 +137,10 @@ fun StepIn(app: String, stake: String, paid: Boolean, onLeave: () -> Unit, onCar
             T(stake, 16, C.nightText, align = TextAlign.Center)
         }
         val buttons: @Composable () -> Unit = {
-            Chunky(if (paid) "Never mind  +${Rules.TURN_BACK_DAMAGE.toInt()} damage" else "Never mind", {
+            Solid(if (paid) "Never mind  +${Rules.TURN_BACK_DAMAGE.toInt()} damage" else "Never mind", {
                 Feel.win()
                 onLeave()
-            }, Modifier.fillMaxWidth(), size = 18, padV = 18.dp)
+            }, Modifier.fillMaxWidth(), tone = Tone.LIGHT, size = 18, padV = 18.dp)
             // Room is kept for it, so nothing jumps when it turns up.
             Box(Modifier.padding(top = 8.dp).height(48.dp), contentAlignment = Alignment.Center) {
                 if (ready) Quiet("Carry on", onCarryOn, color = C.nightText)

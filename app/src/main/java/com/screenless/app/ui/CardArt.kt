@@ -122,7 +122,7 @@ fun CardFace(
                         Box(
                             Modifier.align(Alignment.TopEnd).padding((w * 0.04f).dp)
                                 .background(C.gold, RoundedCornerShape(50)).padding(horizontal = 8.dp, vertical = 2.dp),
-                        ) { T("NEW", 12, C.ink, FontWeight.ExtraBold) }
+                        ) { T("New", 12, C.ink, FontWeight.ExtraBold) }
                     }
                 }
                 // name plate, kept clear of the shimmer so the name stays easy to read

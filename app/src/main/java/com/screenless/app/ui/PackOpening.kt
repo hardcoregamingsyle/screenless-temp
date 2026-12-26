@@ -432,7 +432,7 @@ private fun RevealStage(result: PackResult, fx: Fx, onFinish: () -> Unit) {
                     Row(Modifier.appear(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         // The card carries only its picture and name, so how rare it is gets said here.
                         T(if (r.run > 0 && pull.serial > 0) "${r.label} #${pull.serial} of ${r.run}" else r.label, 14, tint, FontWeight.ExtraBold)
-                        if (pull.isNew) Pill("NEW CARD", C.gold, C.ink)
+                        if (pull.isNew) Pill("New card", C.gold, C.ink)
                         else Pill("Duplicate  +${pull.shards} ${if (pull.shards == 1) "shard" else "shards"}", C.nightSoft, Color.White)
                     }
                 }
@@ -441,10 +441,11 @@ private fun RevealStage(result: PackResult, fx: Fx, onFinish: () -> Unit) {
                 if (flipped) T("\"${Cards.byId.getValue(pull.cardId).flavor}\"", 14, C.nightText, modifier = Modifier.appear(1), align = TextAlign.Center, maxLines = 2)
             }
             Spacer(Modifier.height(8.dp))
-            Chunky(
+            Solid(
                 if (!flipped) "Flip" else if (idx < result.pulls.lastIndex) "Next card" else "See them all",
                 { onTap() },
                 Modifier.fillMaxWidth().graphicsLayer { alpha = if (busy) 0f else 1f },
+                tone = Tone.LIGHT,
             )
         }
     }
@@ -485,6 +486,6 @@ private fun SummaryStage(result: PackResult, fx: Fx, onDone: () -> Unit) {
             }
         }
         Spacer(Modifier.height(8.dp))
-        Chunky("Collect", onDone, Modifier.fillMaxWidth())
+        Solid("Collect", onDone, Modifier.fillMaxWidth(), tone = Tone.LIGHT)
     }
 }

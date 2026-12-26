@@ -113,7 +113,7 @@ private object Sprout : Painter() {
     override val intrinsicSize = Size(64f, 64f)
     override fun DrawScope.onDraw() {
         scale(size.width / 64f, Offset.Zero) {
-            drawCircle(Color(0xFF58CC02), 31f, Offset(32f, 32f))
+            drawCircle(Color(0xFF1F5B43), 31f, Offset(32f, 32f))
             drawOval(Color.White, Offset(9f, 15f), Size(25f, 17f))
             drawOval(Color.White, Offset(30f, 10f), Size(25f, 17f))
             drawRect(Color.White, Offset(29.5f, 24f), Size(5f, 26f))

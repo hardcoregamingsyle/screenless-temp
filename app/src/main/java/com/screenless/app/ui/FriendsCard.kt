@@ -83,7 +83,7 @@ fun FriendsCard(s: GameState, onAdd: (String) -> Boolean, onRemove: (String) -> 
             if (i > 0) Rule()
             Column(
                 Modifier.fillMaxWidth()
-                    .background(if (r.you) C.greenTint else Color.Transparent, RoundedCornerShape(Corner.tile))
+                    .background(if (r.you) C.mainTint else Color.Transparent, RoundedCornerShape(Corner.tile))
                     .then(if (r.you) Modifier else Modifier.bouncy({ open = if (open == r.name) null else r.name }, pressedScale = 0.98f))
                     .padding(8.dp),
             ) {
@@ -115,7 +115,7 @@ fun FriendsCard(s: GameState, onAdd: (String) -> Boolean, onRemove: (String) -> 
             Field("What friends call you", nick, { nick = it }, ime = ImeAction.Done, onImeDone = { save() })
             T("Letters A to Z, the first ${Codes.NAME_MAX} are used.", 12, C.faint)
             Spacer(Modifier.height(8.dp))
-            Chunky("Save name", { save() }, Modifier.fillMaxWidth(), enabled = nick.isNotBlank())
+            Solid("Save name", { save() }, Modifier.fillMaxWidth(), enabled = nick.isNotBlank())
         } else {
             T("Your code", 16, C.ink, FontWeight.ExtraBold)
             Spacer(Modifier.height(8.dp))
@@ -123,7 +123,7 @@ fun FriendsCard(s: GameState, onAdd: (String) -> Boolean, onRemove: (String) -> 
             Spacer(Modifier.height(8.dp))
             T("It holds your name, picture, XP, flame and bosses beaten. Nothing else.", 14, C.sub)
             Spacer(Modifier.height(8.dp))
-            Chunky(
+            Solid(
                 "Send my code",
                 { share(ctx, "Beat this. ${s.league.weekXp.toInt()} XP off my phone this week and a ${s.adv.flame} day flame.\nMy Screenless code: $code") },
                 Modifier.fillMaxWidth(),
@@ -178,7 +178,7 @@ fun DeskCard(s: GameState, onRedeem: (String) -> Actions.DeskResult) {
         Spacer(Modifier.height(8.dp))
         Field("Laptop code", text, { text = it; note = null }, ime = ImeAction.Done, onImeDone = { go() })
         Spacer(Modifier.height(8.dp))
-        Chunky("Land the hits", { go() }, Modifier.fillMaxWidth(), enabled = text.isNotBlank())
+        Solid("Land the hits", { go() }, Modifier.fillMaxWidth(), enabled = text.isNotBlank())
         note?.let { (t, ok) -> T(t, 14, if (ok) C.greenDk else C.redDk, FontWeight.Bold) }
     }
 }

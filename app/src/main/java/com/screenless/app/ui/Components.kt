@@ -57,11 +57,11 @@ import kotlin.random.Random
 
 /** Icon plus number, like the counters in a game's top bar. */
 @Composable
-fun TopStat(icon: String, text: String, color: Color, modifier: Modifier = Modifier, grey: Boolean = false, onClick: (() -> Unit)? = null) {
+fun TopStat(glyph: String, text: String, color: Color, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null) {
     val m = if (onClick != null) modifier.bouncy(onClick) else modifier
     Row(m, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        Icon(icon, 28.dp, grey = grey)
-        T(text, 18, if (grey) C.faint else color, FontWeight.ExtraBold)
+        Glyph(glyph, 20.dp, color, width = 1.6f, fill = true)
+        T(text, 18, C.ink, FontWeight.ExtraBold)
     }
 }
 
@@ -115,7 +115,7 @@ fun ToastBanner(message: String?, onDone: () -> Unit, modifier: Modifier = Modif
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Box(Modifier.size(34.dp).background(C.green, CircleShape), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(34.dp).background(C.gold, CircleShape), contentAlignment = Alignment.Center) {
             Glyph("check", 20.dp, Color.White, width = 3f)
         }
         T(message, 14, Color.White, FontWeight.Bold, Modifier.weight(1f))

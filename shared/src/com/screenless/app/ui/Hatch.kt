@@ -213,7 +213,7 @@ fun HatchScreen(hatched: Nest.Hatched, inset: Modifier = Modifier, onDone: () ->
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             if (shown) {
-                Pill(card.rarity.label.uppercase(), tint, modifier = Modifier.appear(2))
+                Pill(card.rarity.label, tint, modifier = Modifier.appear(2))
                 Spacer(Modifier.height(8.dp))
                 if (hatched.isNew) {
                     T("${stageLine(0)}.", 16, C.nightText, modifier = Modifier.appear(3), align = TextAlign.Center)
@@ -225,7 +225,7 @@ fun HatchScreen(hatched: Nest.Hatched, inset: Modifier = Modifier, onDone: () ->
                     T("Every pet is already home.", 16, C.nightText, modifier = Modifier.appear(4), align = TextAlign.Center)
                 }
                 Spacer(Modifier.height(16.dp))
-                Chunky("Continue", onDone, Modifier.fillMaxWidth().appear(5))
+                Solid("Continue", onDone, Modifier.fillMaxWidth().appear(5), tone = Tone.LIGHT)
             } else if (crack < 3) {
                 T("Tap the egg", 22, C.gold, FontWeight.Black, Modifier.padding(bottom = 40.dp).graphicsLayer {
                     val s = 1f + 0.07f * sin(clock.value * 8f)
@@ -331,7 +331,7 @@ fun GrowScreen(grew: Nest.Grew, inset: Modifier = Modifier, onDone: () -> Unit) 
                     16, C.nightText, modifier = Modifier.appear(3), align = TextAlign.Center,
                 )
                 Spacer(Modifier.height(16.dp))
-                Chunky("Continue", onDone, Modifier.fillMaxWidth().appear(4))
+                Solid("Continue", onDone, Modifier.fillMaxWidth().appear(4), tone = Tone.LIGHT)
             }
         }
     }

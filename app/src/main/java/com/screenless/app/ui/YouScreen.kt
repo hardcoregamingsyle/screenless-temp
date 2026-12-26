@@ -67,7 +67,7 @@ private enum class YouSheet { AVATAR, HOW, TRICKS, SHOP }
 @Composable
 fun Toggle(on: Boolean, onChange: (Boolean) -> Unit) {
     val x by animateDpAsState(if (on) 22.dp else 0.dp, spring(dampingRatio = 0.6f, stiffness = 600f), label = "tx")
-    val bg by animateColorAsState(if (on) C.green else C.lockedDk, label = "tbg")
+    val bg by animateColorAsState(if (on) C.main else C.lockedDk, label = "tbg")
     Box(
         Modifier.width(52.dp).height(30.dp).background(bg, CircleShape).bouncy({ onChange(!on) }, pressedScale = 0.94f).padding(3.dp),
     ) {
@@ -95,7 +95,7 @@ fun YouScreen(s: GameState, hasUsage: Boolean, hasLocation: Boolean, notificatio
                 Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     T("Create your profile", 22, C.ink, FontWeight.ExtraBold)
                     T("Put your name on it. Accounts stay on this phone.", 14, C.sub)
-                    Chunky("Sign up or log in", a.openAuth, Modifier.fillMaxWidth())
+                    Solid("Sign up or log in", a.openAuth, Modifier.fillMaxWidth())
                 }
             }
 
@@ -201,7 +201,7 @@ private fun Header(s: GameState, onPick: () -> Unit) {
             ) { Glyph("pencil", 16.dp, Color.White, width = 2.2f) }
         }
         T(s.meta.account?.name ?: "Guest", 28, C.ink, FontWeight.ExtraBold, maxLines = 1)
-        Bar(((s.meta.xp % 2500.0) / 2500.0).toFloat(), C.blue, Modifier.width(240.dp), height = 12.dp)
+        Bar(((s.meta.xp % 2500.0) / 2500.0).toFloat(), C.gold, Modifier.width(240.dp))
         T("Level ${levelOf(s.meta.xp)} · ${(s.meta.xp % 2500.0).toInt()} / 2500 XP", 14, C.sub, FontWeight.Bold)
     }
 }
@@ -210,7 +210,7 @@ private fun Header(s: GameState, onPick: () -> Unit) {
 @Composable
 private fun BigStat(icon: String, value: String, label: String, modifier: Modifier) {
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Icon(icon, 32.dp)
+        Badge(icon)
         Column {
             T(value, 22, C.ink, FontWeight.ExtraBold)
             T(label, 14, C.sub)
@@ -274,9 +274,8 @@ private fun HatTile(s: GameState, hat: Actions.Hat, onClick: () -> Unit, modifie
     val on = s.meta.hat == hat.id
     Card(
         modifier,
-        color = if (on) C.greenTint else C.surface,
-        border = if (on) C.green else C.line,
-        edge = if (on) C.green else C.lineDk,
+        color = if (on) C.mainTint else C.surface,
+        border = if (on) C.main else C.line,
         pad = 8.dp,
         radius = Corner.tile,
         onClick = onClick,
@@ -336,7 +335,7 @@ private fun AvatarPicker(current: Int, onPick: (Int) -> Unit) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
             for (i in row) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Avatar(i, 64.dp, Modifier.bouncy({ onPick(i) }), ring = if (i == current) C.green else null)
+                    Avatar(i, 64.dp, Modifier.bouncy({ onPick(i) }), ring = if (i == current) C.main else null)
                     T(ArtData.AVATAR_NAMES[i], 12, if (i == current) C.greenDk else C.sub, FontWeight.Bold)
                 }
             }
@@ -391,7 +390,7 @@ private fun Tricks() {
 @Composable
 private fun RuleLine(icon: String, text: String) {
     Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Icon(icon, 24.dp)
+        Badge(icon, 32.dp)
         T(text, 14, C.sub, modifier = Modifier.weight(1f))
     }
 }

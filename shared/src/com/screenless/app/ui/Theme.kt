@@ -13,6 +13,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.screenless.app.data.Power
@@ -20,53 +21,95 @@ import com.screenless.app.data.Rarity
 import kotlin.math.roundToInt
 
 /**
- * Screenless palette. White screens, one green for the thing to do, and each other colour with one job:
- * gold is something earned, blue is gems, orange is the flame, red is a loss, purple is Epic.
+ * Everything that makes one look differ from another. The app draws with [C] and [Corner], which read from
+ * the look in use, so a new look is one more value of this and no change to any screen.
+ */
+class Look(
+    val bg: Color, val surface: Color, val bgSoft: Color, val line: Color, val lineDk: Color,
+    val ink: Color, val sub: Color, val faint: Color, val idle: Color,
+    val main: Color, val mainDk: Color, val onMain: Color, val mainTint: Color,
+    val green: Color, val greenDk: Color, val greenTint: Color,
+    val blue: Color, val blueDk: Color, val blueTint: Color,
+    val gold: Color, val goldDk: Color, val goldTint: Color,
+    val red: Color, val redDk: Color, val redTint: Color,
+    val purple: Color, val purpleDk: Color, val purpleTint: Color,
+    val orange: Color, val orangeTint: Color,
+    val night900: Color, val night: Color, val nightSoft: Color, val nightText: Color,
+    val locked: Color, val lockedDk: Color,
+    val tile: Dp, val button: Dp, val card: Dp, val sheet: Dp,
+)
+
+/** Warm paper, one deep green for the thing to do, amber for what is earned. */
+val Forest = Look(
+    bg = Color(0xFFFAF6EE), surface = Color(0xFFFFFCF6), bgSoft = Color(0xFFF0E9DA), line = Color(0xFFE8E0CD), lineDk = Color(0xFFDAD0B9),
+    ink = Color(0xFF22281F), sub = Color(0xFF5F6153), faint = Color(0xFF777565), idle = Color(0xFF8E8B7A),
+    main = Color(0xFF1F5B43), mainDk = Color(0xFF17452F), onMain = Color(0xFFFBF6EA), mainTint = Color(0xFFE2EADC),
+    green = Color(0xFF2F7D55), greenDk = Color(0xFF1F5B43), greenTint = Color(0xFFE2EADC),
+    blue = Color(0xFF2F7470), blueDk = Color(0xFF225957), blueTint = Color(0xFFDFEBE6),
+    gold = Color(0xFFD99A33), goldDk = Color(0xFF8F6212), goldTint = Color(0xFFF6EACB),
+    red = Color(0xFFB4472E), redDk = Color(0xFF963823), redTint = Color(0xFFF5E2D9),
+    purple = Color(0xFF76579A), purpleDk = Color(0xFF5B4180), purpleTint = Color(0xFFECE4EE),
+    orange = Color(0xFFC8642B), orangeTint = Color(0xFFF6E3D2),
+    night900 = Color(0xFF0F1D16), night = Color(0xFF183024), nightSoft = Color(0xFF27452F), nightText = Color(0xFFC3D1BF),
+    locked = Color(0xFFEAE4D5), lockedDk = Color(0xFFD6CDB8),
+    tile = 14.dp, button = 18.dp, card = 18.dp, sheet = 28.dp,
+)
+
+/**
+ * The colours, by job. [main] is the thing to press and the thing picked; green means it went well, gold is
+ * something earned, blue is gems, orange is the flame, red is a loss, purple is Epic.
  */
 object C {
-    val bg = Color(0xFFFFFFFF)
-    val bgSoft = Color(0xFFF4F6F8)
-    val surface = Color(0xFFFFFFFF)
-    val line = Color(0xFFE5E9EE)
-    val lineDk = Color(0xFFD3DAE1)
+    /** The look in use. Set once, before anything is drawn. */
+    var look: Look = Forest
 
-    val ink = Color(0xFF27333F)
-    val sub = Color(0xFF5E6B78)
-    val faint = Color(0xFF75828F)
-
-    val green = Color(0xFF2EC27A)
-    val greenDk = Color(0xFF1C9A5C)
-    val greenTint = Color(0xFFDDF6EA)
-    val blue = Color(0xFF3D9BFF)
-    val blueDk = Color(0xFF1F78DB)
-    val blueTint = Color(0xFFE1F0FF)
-    val gold = Color(0xFFFFC21F)
-    val goldDk = Color(0xFFE09B00)
-    val goldTint = Color(0xFFFFF3CC)
-    val red = Color(0xFFFF5A5F)
-    val redDk = Color(0xFFD73B42)
-    val redTint = Color(0xFFFFE3E4)
-    val purple = Color(0xFF8F6BFF)
-    val purpleDk = Color(0xFF6C47DE)
-    val purpleTint = Color(0xFFECE6FF)
-    val orange = Color(0xFFFF8A1F)
-    val orangeTint = Color(0xFFFFEBD6)
+    val bg get() = look.bg
+    val surface get() = look.surface
+    val bgSoft get() = look.bgSoft
+    val line get() = look.line
+    val lineDk get() = look.lineDk
+    val ink get() = look.ink
+    val sub get() = look.sub
+    val faint get() = look.faint
+    val idle get() = look.idle
+    val main get() = look.main
+    val mainDk get() = look.mainDk
+    val onMain get() = look.onMain
+    val mainTint get() = look.mainTint
+    val green get() = look.green
+    val greenDk get() = look.greenDk
+    val greenTint get() = look.greenTint
+    val blue get() = look.blue
+    val blueDk get() = look.blueDk
+    val blueTint get() = look.blueTint
+    val gold get() = look.gold
+    val goldDk get() = look.goldDk
+    val goldTint get() = look.goldTint
+    val red get() = look.red
+    val redDk get() = look.redDk
+    val redTint get() = look.redTint
+    val purple get() = look.purple
+    val purpleDk get() = look.purpleDk
+    val purpleTint get() = look.purpleTint
+    val orange get() = look.orange
+    val orangeTint get() = look.orangeTint
 
     /** The dark screens: the room behind a reveal, a panel on it, a tile on that, and quiet text. */
-    val night900 = Color(0xFF0E1230)
-    val night = Color(0xFF1B2144)
-    val nightSoft = Color(0xFF2A3166)
-    val nightText = Color(0xFFC2CAF0)
+    val night900 get() = look.night900
+    val night get() = look.night
+    val nightSoft get() = look.nightSoft
+    val nightText get() = look.nightText
 
-    val locked = Color(0xFFE5E9EE)
-    val lockedDk = Color(0xFFCBD2DA)
+    val locked get() = look.locked
+    val lockedDk get() = look.lockedDk
 }
 
-/** The only corner sizes: small things, cards and buttons, big panels. Bars and pills are fully round. */
+/** The only corner sizes: small things, buttons, cards, big panels. Bars and pills are fully round. */
 object Corner {
-    val tile = 12.dp
-    val card = 16.dp
-    val sheet = 24.dp
+    val tile get() = C.look.tile
+    val button get() = C.look.button
+    val card get() = C.look.card
+    val sheet get() = C.look.sheet
 }
 
 /**
@@ -141,8 +184,8 @@ fun tierTint(tier: Int): Color = when (tier) {
 fun ScreenlessTheme(content: @Composable () -> Unit) {
     MaterialTheme(
         colorScheme = lightColorScheme(
-            primary = C.green,
-            onPrimary = Color.White,
+            primary = C.main,
+            onPrimary = C.onMain,
             background = C.bg,
             surface = C.surface,
             onSurface = C.ink,

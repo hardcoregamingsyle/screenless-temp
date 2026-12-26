@@ -98,10 +98,11 @@ fun Icon(name: String, size: Dp, modifier: Modifier = Modifier, grey: Boolean = 
 
 /** A single-colour UI glyph (check, chevron, lock and so on). */
 @Composable
-fun Glyph(name: String, size: Dp, color: Color, modifier: Modifier = Modifier, width: Float = 2.2f) {
+fun Glyph(name: String, size: Dp, color: Color, modifier: Modifier = Modifier, width: Float = 2.2f, fill: Boolean = false) {
     val p = Art.glyph(name)
     Canvas(modifier.size(size)) {
         scale(this.size.width / 24f, Offset.Zero) {
+            if (fill) drawPath(p, color)
             drawPath(p, color, style = Stroke(width, cap = StrokeCap.Round, join = StrokeJoin.Round))
         }
     }

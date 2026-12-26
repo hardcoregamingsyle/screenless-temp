@@ -45,10 +45,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.screenless.app.engine.DeskText
+import com.screenless.app.ui.Tone
 import com.screenless.app.ui.Buzz
 import com.screenless.app.ui.C
 import com.screenless.app.ui.Choice
-import com.screenless.app.ui.Chunky
+import com.screenless.app.ui.Solid
 import com.screenless.app.ui.Corner
 import com.screenless.app.ui.CountText
 import com.screenless.app.ui.Feel
@@ -124,7 +125,7 @@ private fun Ready(
                 for (m in Desk.GOALS) Choice("$m min", m == s.pick, { onPick(m) }, Modifier.weight(1f))
             }
             Spacer(Modifier.height(12.dp))
-            HoldButton("HOLD TO START A BLOCK", "KEEP HOLDING...", onStart, Modifier.fillMaxWidth())
+            HoldButton("Hold to start a block", "Keep holding...", onStart, Modifier.fillMaxWidth())
         }
         Part { CodeSection(s) }
         Part {
@@ -224,7 +225,7 @@ private fun Running(s: DeskState, b: Block, onHide: () -> Unit, onStop: () -> Un
         T("Go do the thing. I'll be down in the corner.", 16, C.nightText, align = TextAlign.Center)
         if (b.offSec > 1.0) T("${(Desk.GRACE_SEC - b.offSec).toInt().coerceAtLeast(0)} seconds of distraction left in this block", 14, C.red, FontWeight.Bold, Modifier.padding(top = 8.dp), TextAlign.Center)
         Spacer(Modifier.height(24.dp))
-        Chunky("HIDE THIS", onHide, Modifier.widthIn(max = 420.dp).fillMaxWidth())
+        Solid("Hide this", onHide, Modifier.widthIn(max = 420.dp).fillMaxWidth(), tone = Tone.LIGHT)
         Spacer(Modifier.height(8.dp))
         Quiet(
             if (sure) "Tap again to stop and keep half (${(b.doneSec / 120).toInt()} min)" else "Stop early",
@@ -282,7 +283,7 @@ private fun Finished(st: Step, hour: Float, onDone: () -> Unit) {
                 T("Whole day so far: ${Desk.hits(s)} damage", 12, C.nightText)
             }
             Spacer(Modifier.height(24.dp))
-            Chunky("DONE", onDone, Modifier.widthIn(max = 520.dp).fillMaxWidth())
+            Solid("Done", onDone, Modifier.widthIn(max = 520.dp).fillMaxWidth(), tone = Tone.LIGHT)
         }
         FxLayer(fx)
     }
@@ -304,7 +305,7 @@ fun StepOut(name: String, canPutAway: Boolean, onBack: () -> Unit, onStay: () ->
             T("Did you mean to open $name?", 22, Color.White, FontWeight.ExtraBold, align = TextAlign.Center)
             T("You're in a block. A quick look is fine.", 14, C.nightText, align = TextAlign.Center)
             Spacer(Modifier.height(16.dp))
-            Chunky(if (canPutAway) "TAKE ME BACK" else "OK, I'LL CLOSE IT", onBack, Modifier.fillMaxWidth())
+            Solid(if (canPutAway) "Take me back" else "OK, I'll close it", onBack, Modifier.fillMaxWidth(), tone = Tone.LIGHT)
             Spacer(Modifier.height(8.dp))
             Quiet("End block, keep half", onStay, color = C.nightText)
         }

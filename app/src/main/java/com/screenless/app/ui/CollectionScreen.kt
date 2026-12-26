@@ -56,7 +56,7 @@ fun CollectionScreen(s: GameState, onCraft: (String) -> Unit) {
             Spacer(Modifier.height(8.dp))
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 T("Cards", 28, C.ink, FontWeight.ExtraBold, Modifier.weight(1f))
-                Icon("star", 24.dp)
+                Glyph("starMono", 20.dp, C.gold, fill = true)
                 T("${s.col.shards} shards", 16, C.goldDk, FontWeight.ExtraBold)
                 InfoDot({ rules = true })
             }
@@ -114,8 +114,8 @@ private fun PowerRow(chosen: Power, onPick: (Power) -> Unit) {
                     .aspectRatio(1f)
                     .bouncy({ onPick(p) })
                     .clip(CircleShape)
-                    .background(if (on) C.greenTint else Color.Transparent)
-                    .border(2.dp, if (on) C.green else C.line, CircleShape)
+                    .background(if (on) C.mainTint else Color.Transparent)
+                    .border(2.dp, if (on) C.main else C.line, CircleShape)
                     .semantics {
                         contentDescription = "${p.label} cards"
                         selected = on
@@ -181,9 +181,9 @@ private fun CardDetail(s: GameState, d: CardDef, onCraft: (String) -> Unit) {
         T("Not found yet. Open packs or craft it.", 16, C.sub, align = TextAlign.Center)
         Spacer(Modifier.height(16.dp))
         val can = s.col.shards >= d.rarity.craft
-        Chunky(
+        Solid(
             if (can) "Craft for ${d.rarity.craft} shards" else "Needs ${d.rarity.craft} shards",
-            { onCraft(d.id) }, Modifier.fillMaxWidth(), enabled = can, icon = "star",
+            { onCraft(d.id) }, Modifier.fillMaxWidth(), enabled = can,
         )
         if (!can) T("You have ${s.col.shards}.", 14, C.sub, modifier = Modifier.padding(top = 8.dp))
     }
