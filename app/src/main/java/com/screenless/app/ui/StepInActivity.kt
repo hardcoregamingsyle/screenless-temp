@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -133,8 +134,11 @@ fun StepIn(app: String, stake: String, paid: Boolean, onLeave: () -> Unit, onCar
         }
         val words: @Composable (Int) -> Unit = { size ->
             T("Did you mean to open $app?", size, Color.White, FontWeight.ExtraBold, align = TextAlign.Center)
-            Spacer(Modifier.height(8.dp))
-            T(stake, 16, C.nightText, align = TextAlign.Center)
+            Spacer(Modifier.height(16.dp))
+            // What is at stake, on a flat night panel of its own.
+            Box(Modifier.fillMaxWidth().background(C.night, RoundedCornerShape(Corner.card)).padding(16.dp), contentAlignment = Alignment.Center) {
+                T(stake, 16, C.nightText, align = TextAlign.Center)
+            }
         }
         val buttons: @Composable () -> Unit = {
             Solid(if (paid) "Never mind  +${Rules.TURN_BACK_DAMAGE.toInt()} damage" else "Never mind", {
@@ -158,7 +162,7 @@ fun StepIn(app: String, stake: String, paid: Boolean, onLeave: () -> Unit, onCar
                 }
             }
         } else {
-            Column(Modifier.widthIn(max = 480.dp).then(bars).padding(horizontal = 20.dp, vertical = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(Modifier.widthIn(max = 480.dp).then(bars).padding(horizontal = 16.dp, vertical = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                     moss(190.dp)
                     Spacer(Modifier.height(16.dp))

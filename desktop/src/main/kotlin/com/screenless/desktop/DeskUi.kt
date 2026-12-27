@@ -104,11 +104,11 @@ private fun Ready(
     val scope = rememberCoroutineScope()
     var rules by remember { mutableStateOf(false) }
     Column(
-        Modifier.fillMaxSize().background(C.bg).verticalScroll(rememberScrollState()).padding(20.dp),
+        Modifier.fillMaxSize().background(C.bg).verticalScroll(rememberScrollState()).padding(16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Column(Modifier.widthIn(max = 620.dp).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-            Box(Modifier.clip(RoundedCornerShape(Corner.sheet))) {
+            Box(Modifier.clip(RoundedCornerShape(Corner.card))) {
                 LivingValley(
                     s.blocks.coerceAtMost(8), hour, null, Mood.HAPPY, clock, fx, mossHop = hop.asState(), ghosts = false,
                     onMoss = {
@@ -187,8 +187,11 @@ private fun CodeSection(s: DeskState) {
     }
     Spacer(Modifier.height(8.dp))
     if (s.focusMin >= 1.0) {
-        SelectionContainer { T(Desk.code(s), 34, C.ink, FontWeight.Black, spacing = 2f) }
-        T("Type it on your phone under You. Worth ${Desk.hits(s)} damage.", 14, C.sub)
+        // Something to read and copy, not to press: a flat tint with no edge.
+        Column(Modifier.fillMaxWidth().background(C.bgSoft, RoundedCornerShape(Corner.card)).padding(16.dp)) {
+            SelectionContainer { T(Desk.code(s), 34, C.ink, FontWeight.Black, spacing = 2f) }
+            T("Type it on your phone under You. Worth ${Desk.hits(s)} damage.", 14, C.sub)
+        }
     } else {
         T("Finish some focus time to get one.", 14, C.sub)
     }
@@ -207,7 +210,7 @@ private fun Running(s: DeskState, b: Block, onHide: () -> Unit, onStop: () -> Un
     var sure by remember { mutableStateOf(false) }
     val left = (b.goalMin * 60 - b.doneSec).coerceAtLeast(0.0).toInt()
     Column(
-        Modifier.fillMaxSize().background(C.night900).verticalScroll(rememberScrollState()).padding(24.dp),
+        Modifier.fillMaxSize().background(C.night900).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
@@ -223,7 +226,10 @@ private fun Running(s: DeskState, b: Block, onHide: () -> Unit, onStop: () -> Un
         Spacer(Modifier.height(16.dp))
         T("${left / 60}:${(left % 60).toString().padStart(2, '0')}", 44, Color.White, FontWeight.Black)
         T("Go do the thing. I'll be down in the corner.", 16, C.nightText, align = TextAlign.Center)
-        if (b.offSec > 1.0) T("${(Desk.GRACE_SEC - b.offSec).toInt().coerceAtLeast(0)} seconds of distraction left in this block", 14, C.red, FontWeight.Bold, Modifier.padding(top = 8.dp), TextAlign.Center)
+        if (b.offSec > 1.0) T(
+            "${(Desk.GRACE_SEC - b.offSec).toInt().coerceAtLeast(0)} seconds of distraction left in this block", 14, C.redDk, FontWeight.Bold,
+            Modifier.padding(top = 8.dp).background(C.redTint, RoundedCornerShape(Corner.card)).padding(horizontal = 16.dp, vertical = 8.dp), TextAlign.Center,
+        )
         Spacer(Modifier.height(24.dp))
         Solid("Hide this", onHide, Modifier.widthIn(max = 420.dp).fillMaxWidth(), tone = Tone.LIGHT)
         Spacer(Modifier.height(8.dp))
@@ -262,12 +268,12 @@ private fun Finished(st: Step, hour: Float, onDone: () -> Unit) {
     }
     Box(Modifier.fillMaxSize().background(C.night900)) {
         Column(
-            fx.shaken(Modifier.fillMaxSize()).verticalScroll(rememberScrollState()).padding(20.dp),
+            fx.shaken(Modifier.fillMaxSize()).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 20.dp),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
         ) {
             T(if (won) "Block finished" else "Block over", 28, Color.White, FontWeight.ExtraBold)
             Spacer(Modifier.height(16.dp))
-            Box(Modifier.widthIn(max = 520.dp).clip(RoundedCornerShape(Corner.sheet))) {
+            Box(Modifier.widthIn(max = 520.dp).clip(RoundedCornerShape(Corner.card))) {
                 ValleyScene(s.blocks.coerceAtMost(8), hour, clock, bloom = bloom.asState())
             }
             Spacer(Modifier.height(16.dp))
@@ -275,7 +281,7 @@ private fun Finished(st: Step, hour: Float, onDone: () -> Unit) {
             T(if (won) "All of it counts." else "Half of it still counts. Go again when you're ready.", 16, C.nightText, align = TextAlign.Center)
             Spacer(Modifier.height(24.dp))
             Column(
-                Modifier.widthIn(max = 520.dp).fillMaxWidth().appear(8),
+                Modifier.widthIn(max = 520.dp).fillMaxWidth().appear(8).background(C.nightSoft, RoundedCornerShape(Corner.card)).padding(16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 T("Code for your phone", 14, C.nightText, FontWeight.Bold)
@@ -299,7 +305,7 @@ fun StepOut(name: String, canPutAway: Boolean, onBack: () -> Unit, onStay: () ->
         contentAlignment = Alignment.Center,
     ) {
         val tall = maxHeight
-        Column(Modifier.padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Moss(Mood.HAPPY, 120.dp, Modifier.offset(y = tall * up.value), wave = true)
             Spacer(Modifier.height(8.dp))
             T("Did you mean to open $name?", 22, Color.White, FontWeight.ExtraBold, align = TextAlign.Center)

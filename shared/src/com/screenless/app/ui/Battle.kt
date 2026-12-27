@@ -184,7 +184,6 @@ fun BattleScreen(
 
     val blow = battle.blows[at]
     val boss = Raid.boss(blow.wins)
-    val sky = skyAt(hour)
 
     LaunchedEffect(Unit) {
         for ((i, b) in battle.blows.withIndex()) {
@@ -297,7 +296,7 @@ fun BattleScreen(
                             fx.ring(56f, bossY, 80f, C.gold, 0.8f)
                             fx.burst(30, 56f, bossY, PARTY, Bit.STAR, speed = 150f, size = 2f, life = 1.2f)
                         }
-                        if (off < GREAT) fx.word(if (perfect) "PERFECT!" else "GREAT!", 50f, bossY - 32f, 12f, Color.White)
+                        if (off < GREAT) fx.word(if (perfect) "Perfect!" else "Great!", 50f, bossY - 32f, 12f, Color.White)
                     }
                     while (fx.busy && !skip) pause(16)
                 }
@@ -353,7 +352,8 @@ fun BattleScreen(
 
     Box(
         Modifier.fillMaxSize()
-            .background(Brush.verticalGradient(listOf(sky.top.darken(0.35f), sky.low.darken(0.18f), Color(0xFF3E9A5C), Color(0xFF2A7A46))))
+            // The fight's backdrop fills the screen; this is the room behind the reward.
+            .background(C.night900)
             .pointerInput(Unit) { detectTapGestures(onPress = { taps.trySend(Unit) }) },
         contentAlignment = Alignment.TopCenter,
     ) {
@@ -384,23 +384,28 @@ fun BattleScreen(
                         var bar by remember { mutableIntStateOf(0) }
                         val under = with(LocalDensity.current) { bar.toDp() }
                         SideEffect { gone.floatValue = ((under + 46.dp) / h).coerceIn(GONE_Y, BOSS_Y) }
-                        // Only who it is and how much is left of him.
-                        Column(Modifier.fillMaxWidth().onSizeChanged { bar = it.height }.padding(horizontal = 20.dp).padding(top = h * 0.045f), horizontalAlignment = Alignment.CenterHorizontally) {
-                            T(boss.name, 22, Color.White, FontWeight.ExtraBold, align = TextAlign.Center, maxLines = 1)
-                            Spacer(Modifier.height(8.dp))
-                            HpBar(blow.hp, hurt, height = 16.dp)
+                        // Only who it is and how much is left of him, on a clean white card over the valley.
+                        Column(
+                            Modifier.fillMaxWidth().onSizeChanged { bar = it.height }.padding(horizontal = 16.dp).padding(top = h * 0.03f)
+                                .background(Color.White, RoundedCornerShape(Corner.card))
+                                .padding(horizontal = 14.dp, vertical = 10.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            T(boss.name, 18, C.ink, FontWeight.Black, align = TextAlign.Center, maxLines = 1)
+                            Spacer(Modifier.height(6.dp))
+                            HpBar(blow.hp, hurt, height = 14.dp)
                         }
                         Box(
                             // Above the boss, whose feelers would otherwise cross the words.
-                            Modifier.zIndex(1f).fillMaxWidth().padding(horizontal = 20.dp).offset(y = under + 4.dp).graphicsLayer { alpha = intro.value },
+                            Modifier.zIndex(1f).fillMaxWidth().padding(horizontal = 16.dp).offset(y = under + 8.dp).graphicsLayer { alpha = intro.value },
                             contentAlignment = Alignment.TopCenter,
                         ) {
                             Column(
-                                Modifier.background(C.night900.copy(alpha = 0.92f), RoundedCornerShape(Corner.tile)).padding(horizontal = 12.dp, vertical = if (short) 4.dp else 8.dp),
+                                Modifier.background(Color.White, RoundedCornerShape(Corner.card)).padding(horizontal = 16.dp, vertical = if (short) 6.dp else 10.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally,
                             ) {
-                                T(headline, if (short) 14 else 16, Color.White, FontWeight.ExtraBold, align = TextAlign.Center)
-                                for (n in notes) T(n, if (short) 12 else 14, C.gold, FontWeight.Bold, align = TextAlign.Center)
+                                T(headline, if (short) 14 else 16, C.ink, FontWeight.ExtraBold, align = TextAlign.Center)
+                                for (n in notes) T(n, if (short) 12 else 14, C.goldDk, FontWeight.Bold, align = TextAlign.Center)
                             }
                         }
                         Box(
@@ -480,41 +485,44 @@ fun BattleScreen(
                         }
                         if (act == Act.STANDING) {
                             Column(
-                                Modifier.align(Alignment.BottomCenter).padding(12.dp).fillMaxWidth()
-                                    .background(C.night900.copy(alpha = 0.86f), RoundedCornerShape(Corner.sheet))
+                                Modifier.align(Alignment.BottomCenter).padding(horizontal = 16.dp, vertical = 12.dp).fillMaxWidth()
+                                    .background(Color.White, RoundedCornerShape(Corner.card))
                                     .padding(if (short) 12.dp else 16.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally,
                             ) {
                                 val left = blow.hp - blow.to
-                                T("$dealt damage", if (short) 22 else 34, Color.White, FontWeight.ExtraBold)
-                                T("${boss.name} has $left health left. ${locksLeft(left, battle.bonusPct)}", if (short) 12 else 14, C.nightText, align = TextAlign.Center)
+                                T("$dealt damage", if (short) 22 else 34, C.ink, FontWeight.Black)
+                                T("${boss.name} has $left health left. ${locksLeft(left, battle.bonusPct)}", if (short) 12 else 14, C.sub, align = TextAlign.Center)
                                 Spacer(Modifier.height(12.dp))
-                                Solid("Continue", { taps.trySend(Unit) }, Modifier.fillMaxWidth(), tone = Tone.LIGHT, padV = if (short) 8.dp else 14.dp)
+                                Solid("Continue", { taps.trySend(Unit) }, Modifier.fillMaxWidth(), padV = if (short) 8.dp else 14.dp)
                             }
                         } else {
                             // One line that says what to do, clear of the button in the corner.
-                            Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 56.dp)) {
+                            Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 58.dp)) {
                                 val near by remember { derivedStateOf { abs(ring.floatValue - 1f) < PERFECT } }
                                 if (act == Act.AIM && !loosed) {
-                                    T(if (near) "NOW!" else "Wait for the ring...", if (short) 22 else 28, if (near) C.gold else Color.White, FontWeight.Black)
+                                    T(
+                                        if (near) "Now!" else "Wait for the ring...", if (short) 22 else 28, C.ink, FontWeight.Black,
+                                        Modifier.background(if (near) C.gold else Color.White, CircleShape).padding(horizontal = 20.dp, vertical = 6.dp),
+                                    )
                                 } else if (act == Act.FIGHT && !threw && hurt < blow.to) {
-                                    T("Tap to throw!", 22, C.gold, FontWeight.Black, Modifier.graphicsLayer {
+                                    T("Tap to throw!", 22, C.mainInk, FontWeight.Black, Modifier.graphicsLayer {
                                         val s = 1f + 0.07f * sin(clock.value * 8f)
                                         scaleX = s
                                         scaleY = s
-                                    }.background(C.night900.copy(alpha = 0.6f), CircleShape).padding(horizontal = 16.dp, vertical = 4.dp))
+                                    }.background(Color.White, CircleShape).padding(horizontal = 20.dp, vertical = 6.dp))
                                 }
                             }
                         }
                         if ((act == Act.FIGHT || act == Act.AIM) && !skip) {
-                            Quiet(
+                            Solid(
                                 "Skip",
                                 {
                                     skip = true
                                     taps.trySend(Unit)
                                 },
-                                Modifier.align(Alignment.BottomEnd).padding(end = 8.dp, bottom = 4.dp),
-                                color = Color.White.copy(alpha = 0.85f),
+                                Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = 12.dp),
+                                tone = Tone.SOFT, size = 14, padV = 10.dp,
                             )
                         }
                         FxLayer(fx)
@@ -611,7 +619,7 @@ private fun Restored(
         // The picture gives up width on short screens, so the prize card under it is never cut off.
         val picture = maxHeight * 0.42f
         Column(
-            Modifier.widthIn(max = 520.dp).fillMaxSize().padding(horizontal = 20.dp, vertical = 12.dp),
+            Modifier.widthIn(max = 520.dp).fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Column(
@@ -621,19 +629,22 @@ private fun Restored(
             ) {
                 T(if (again) "${boss.name} is down again" else "${boss.pieceName} ${if (boss.pieceName.endsWith("s")) "are" else "is"} back", 28, Color.White, FontWeight.ExtraBold, align = TextAlign.Center)
                 Spacer(Modifier.height(16.dp))
-                Box(Modifier.widthIn(max = picture).clip(RoundedCornerShape(Corner.sheet))) {
+                Box(Modifier.widthIn(max = picture).clip(RoundedCornerShape(Corner.card))) {
                     ValleyScene(Raid.restored(blow.wins + 1), hour, clock, bloom = bloom)
                 }
                 Spacer(Modifier.height(12.dp))
                 Column(Modifier.appear(3), horizontalAlignment = Alignment.CenterHorizontally) {
                     T("You beat ${boss.name}.", 16, Color.White, FontWeight.ExtraBold, align = TextAlign.Center)
-                    T("Its trick: ${boss.trick.replaceFirstChar { it.lowercase() }}", 14, Color.White, align = TextAlign.Center)
+                    T("Its trick: ${boss.trick.replaceFirstChar { it.lowercase() }}", 14, C.nightText, align = TextAlign.Center)
                 }
                 if (trophy != null) {
                     Spacer(Modifier.height(16.dp))
                     Row(Modifier.appear(6), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                         card(trophy.card)
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Row(
+                            Modifier.background(C.nightSoft, RoundedCornerShape(Corner.card)).padding(horizontal = 16.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
                             T("+${trophy.gems}", 28, Color.White, FontWeight.Black)
                             Icon("gem", 30.dp)
                         }

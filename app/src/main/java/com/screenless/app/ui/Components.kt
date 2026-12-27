@@ -1,5 +1,7 @@
 package com.screenless.app.ui
 
+import androidx.compose.foundation.border
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.ui.platform.LocalDensity
@@ -59,13 +61,19 @@ import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.random.Random
 
-/** Icon plus number, like the counters in a game's top bar. */
+/** A counter as a white pill with its own colour picture, so it reads on the sky as well as on the page. */
 @Composable
-fun TopStat(glyph: String, text: String, color: Color, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null) {
+fun TopStat(icon: String, text: String, color: Color, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null) {
     val m = if (onClick != null) modifier.bouncy(onClick) else modifier
-    Row(m, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        Glyph(glyph, 20.dp, color, width = 1.6f, fill = true)
-        T(text, 18, C.ink, FontWeight.ExtraBold)
+    val shape = RoundedCornerShape(50)
+    Row(
+        m.padding(bottom = 2.dp).ledge(C.line, 2.dp, 24.dp).background(C.surface, shape).border(BorderStroke(2.dp, C.line), shape)
+            .padding(start = 10.dp, end = 14.dp, top = 5.dp, bottom = 5.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Icon(icon, 24.dp)
+        T(text, 17, color, FontWeight.Black)
     }
 }
 
@@ -87,11 +95,13 @@ fun SectionTitle(text: String, modifier: Modifier = Modifier) {
     T(text, 22, C.ink, FontWeight.ExtraBold, modifier.padding(top = 8.dp, bottom = 2.dp))
 }
 
-/** A little round icon button (back, close, settings). */
+/** A small white key holding one line glyph (back, close, show the password). */
 @Composable
 fun RoundGlyphButton(glyph: String, onClick: () -> Unit, modifier: Modifier = Modifier, tint: Color = C.sub) {
+    val shape = RoundedCornerShape(Corner.tile)
     Box(
-        modifier.size(40.dp).clip(CircleShape).background(C.bgSoft).bouncy(onClick),
+        modifier.size(40.dp).bouncy(onClick).padding(bottom = 2.dp).ledge(C.line, 2.dp, Corner.tile)
+            .background(C.surface, shape).border(BorderStroke(2.dp, C.line), shape),
         contentAlignment = Alignment.Center,
     ) { Glyph(glyph, 22.dp, tint) }
 }

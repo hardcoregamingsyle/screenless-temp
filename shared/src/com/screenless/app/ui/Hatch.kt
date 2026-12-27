@@ -206,7 +206,7 @@ fun HatchScreen(hatched: Nest.Hatched, inset: Modifier = Modifier, onDone: () ->
                 warm = 0.75f + crack * 0.08f, crack = crack, light = main.lighten(0.6f), lower = !open, split = { split.value },
             )
         }
-        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(top = h * 0.05f), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = h * 0.05f), horizontalAlignment = Alignment.CenterHorizontally) {
             if (!shown) {
                 T(if (crack == 0) "It's hatching!" else if (crack < 3) "Keep going!" else " ", 28, Color.White, FontWeight.ExtraBold, align = TextAlign.Center)
                 if (crack == 0) T("You kept it warm by leaving your phone alone.", 16, C.nightText, align = TextAlign.Center)
@@ -215,11 +215,13 @@ fun HatchScreen(hatched: Nest.Hatched, inset: Modifier = Modifier, onDone: () ->
             }
         }
         Column(
-            Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp),
+            Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 16.dp, vertical = 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             if (shown) {
-                Pill(card.rarity.label, tint, C.ink, Modifier.appear(2))
+                // White words on the blue and the purple, dark on the grey and the gold.
+                val words = if (card.rarity == Rarity.RARE || card.rarity == Rarity.EPIC) Color.White else C.ink
+                Pill(card.rarity.label, tint, words, Modifier.appear(2), 14)
                 Spacer(Modifier.height(8.dp))
                 if (hatched.isNew) {
                     T("${stageLine(0)}.", 16, C.nightText, modifier = Modifier.appear(3), align = TextAlign.Center)
@@ -320,7 +322,7 @@ fun GrowScreen(grew: Nest.Grew, inset: Modifier = Modifier, onDone: () -> Unit) 
             },
             squash = { -jump.value * 0.6f }, ghost = { ghost.value },
         )
-        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(top = h * 0.05f), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = h * 0.05f), horizontalAlignment = Alignment.CenterHorizontally) {
             if (!shown) {
                 T("${card.name} is changing...", 28, Color.White, FontWeight.ExtraBold, align = TextAlign.Center)
             } else {
@@ -329,7 +331,7 @@ fun GrowScreen(grew: Nest.Grew, inset: Modifier = Modifier, onDone: () -> Unit) 
         }
         if (shown) {
             Column(
-                Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp),
+                Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 16.dp, vertical = 16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 T(
@@ -357,7 +359,7 @@ fun EggRow(s: GameState, modifier: Modifier = Modifier, extra: Int = 0, onOpen: 
     val tint = power.main()
     Row(
         modifier.fillMaxWidth().then(if (onOpen != null) Modifier.bouncy(onOpen, pressedScale = 0.98f) else Modifier)
-            .background(C.nightSoft, RoundedCornerShape(Corner.tile)).padding(horizontal = 12.dp, vertical = 8.dp),
+            .background(C.nightSoft, RoundedCornerShape(Corner.card)).padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         EggArt(power, clock, Modifier.width(32.dp), warm = share)
@@ -371,7 +373,7 @@ fun EggRow(s: GameState, modifier: Modifier = Modifier, extra: Int = 0, onOpen: 
                 14, if (left == 0 || extra >= left) C.gold else Color.White, FontWeight.ExtraBold,
             )
             Spacer(Modifier.height(4.dp))
-            Box(Modifier.fillMaxWidth().height(8.dp).clip(CircleShape).background(C.night900)) {
+            Box(Modifier.fillMaxWidth().height(10.dp).clip(CircleShape).background(C.night900)) {
                 if (more > share) Box(Modifier.fillMaxHeight().fillMaxWidth(more).clip(CircleShape).background(tint.copy(alpha = 0.4f)))
                 if (share > 0f) Box(Modifier.fillMaxHeight().fillMaxWidth(share.coerceAtLeast(0.03f)).clip(CircleShape).background(tint))
             }

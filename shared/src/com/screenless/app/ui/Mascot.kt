@@ -129,6 +129,19 @@ fun Moss(
     }
 }
 
+/** Just Moss's head and sprout, for a small round spot such as a tab. */
+@Composable
+fun MossHead(size: Dp, modifier: Modifier = Modifier) {
+    val pal = ArtData.PALETTES.getValue("brown")
+    val res: (String) -> Color = remember { { c -> if (c.startsWith("#")) Art.hex(c) else (pal[c]?.let { Art.hex(it) } ?: Color.Magenta) } }
+    val parts = remember { listOf("head", "eyes.open.L", "eyes.open.R", "mouth.happy", "leaf.s1").map { Art.mascot(it) } }
+    Canvas(modifier.size(size)) {
+        scale(this.size.width / 210f, Offset.Zero) {
+            translate(-15f, 18f) { for (part in parts) drawLayers(part, res) }
+        }
+    }
+}
+
 /** Which sprout Moss is wearing for a given charge. */
 fun leafFor(charge: Double): String = when {
     charge < 0 -> "wilt"

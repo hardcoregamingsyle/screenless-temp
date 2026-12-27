@@ -100,7 +100,7 @@ internal fun Field(
     val focus = LocalFocusManager.current
     val line = when {
         invalid -> C.red
-        focused -> C.blue
+        focused -> C.main
         else -> C.line
     }
     Column(modifier) {
@@ -108,8 +108,8 @@ internal fun Field(
         Row(
             Modifier
                 .fillMaxWidth()
-                .background(if (focused) C.surface else C.bgSoft, RoundedCornerShape(Corner.tile))
-                .border(BorderStroke(2.dp, line), RoundedCornerShape(Corner.tile))
+                .background(if (focused) C.surface else C.bgSoft, RoundedCornerShape(Corner.button))
+                .border(BorderStroke(2.dp, line), RoundedCornerShape(Corner.button))
                 .padding(start = 16.dp, end = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -118,7 +118,7 @@ internal fun Field(
                 onValueChange = onChange,
                 singleLine = true,
                 textStyle = face(16, C.ink, FontWeight.Bold),
-                cursorBrush = SolidColor(C.blue),
+                cursorBrush = SolidColor(C.main),
                 visualTransformation = if (secret && !shown) PasswordVisualTransformation() else VisualTransformation.None,
                 keyboardOptions = KeyboardOptions(keyboardType = if (secret) KeyboardType.Password else keyboard, imeAction = ime),
                 keyboardActions = KeyboardActions(
@@ -200,7 +200,7 @@ fun AuthScreen(
     }
 
     Column(
-        Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
+        Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Row(Modifier.fillMaxWidth().height(52.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -263,8 +263,8 @@ fun AuthScreen(
         Spacer(Modifier.height(16.dp))
         Solid(if (signUp) "Create account" else "Log in", { submit() }, Modifier.fillMaxWidth(), enabled = !busy)
         Spacer(Modifier.height(8.dp))
-        Quiet(if (signUp) "I have an account" else "Create an account", { signUp = !signUp; error = null })
-        if (onGuest != null) Quiet("Continue as guest", onGuest, color = C.faint)
+        Quiet(if (signUp) "I have an account" else "Create an account", { signUp = !signUp; error = null }, color = C.mainInk)
+        if (onGuest != null) Quiet("Continue as guest", onGuest)
         T(
             "Email accounts stay on this phone. Your screen time is never uploaded.",
             12, C.faint, align = TextAlign.Center,

@@ -4,11 +4,14 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.rememberUpdatedState
@@ -19,11 +22,13 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
@@ -31,6 +36,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlin.math.PI
 import kotlin.math.cos
@@ -100,21 +106,34 @@ private fun Scene(
     wins: Int, hour: Float, clock: State<Float>, modifier: Modifier, boss: String?, fx: Fx?, bloom: State<Float>?, family: Family?, herd: Herd?,
     ghosts: Boolean,
     header: Boolean = false,
+    above: Dp = 0.dp,
+    nest: Boolean = true,
 ) {
-    Canvas(modifier.fillMaxWidth().aspectRatio(4f / 3f).clipToBounds()) {
+    val room = if (above > 0.dp) modifier.fillMaxSize() else modifier.fillMaxWidth().aspectRatio(4f / 3f)
+    Canvas(room.clipToBounds()) {
         val px = size.width / 400f
-        scale(px, Offset.Zero) {
-            val t = clock.value
-            valley(wins, hour, px, t, bloom?.value ?: 1f, ghosts, header)
-            if (boss != null) {
-                translate(BOSS_AT.x, BOSS_AT.y) {
-                    scale(BOSS_SCALE, Offset.Zero) {
-                        drawOval(Color.Black.copy(alpha = 0.16f), Offset(35f, 182f), Size(130f, 18f))
-                        drawBoss(boss, px * BOSS_SCALE, t, Offset(-0.9f + sin(t * 0.8f) * 0.2f, 0.6f), fx?.punch?.floatValue ?: 0f)
+        val down = above.toPx()
+        translate(0f, down) {
+            scale(px, Offset.Zero) {
+                val t = clock.value
+                valley(wins, hour, px, t, bloom?.value ?: 1f, ghosts, header, down / px)
+                if (boss != null) {
+                    translate(BOSS_AT.x, BOSS_AT.y) {
+                        scale(BOSS_SCALE, Offset.Zero) {
+                            drawOval(Color.Black.copy(alpha = 0.16f), Offset(35f, 182f), Size(130f, 18f))
+                            drawBoss(boss, px * BOSS_SCALE, t, Offset(-0.9f + sin(t * 0.8f) * 0.2f, 0.6f), fx?.punch?.floatValue ?: 0f)
+                        }
+                    }
+                }
+                if (family != null && herd != null) {
+                    if (nest) {
+                        family(family, herd, px, t, asleepAt(hour))
+                    } else {
+                        // Everyone but the egg: nothing is drawn on the patch of ground where its nest would be.
+                        clipRect(120f, 229f, 188f, 300f, ClipOp.Difference) { family(family, herd, px, t, asleepAt(hour)) }
                     }
                 }
             }
-            if (family != null && herd != null) family(family, herd, px, t, asleepAt(hour))
         }
     }
 }
@@ -136,7 +155,8 @@ internal fun Arena(wins: Int, hour: Float, clock: State<Float>, modifier: Modifi
         val sky = skyAt(hour)
         val w = size.width
         val h = size.height
-        drawRect(Brush.verticalGradient(listOf(sky.top, sky.low), 0f, h * (ARENA_HORIZON + 0.04f)))
+        // A touch deeper at the very top, so the phone's clock still shows on it.
+        drawRect(Brush.verticalGradient(listOf(sky.top.darken(0.2f), sky.low), 0f, h * (ARENA_HORIZON + 0.04f)))
         val z = maxOf(w / 400f, h * 0.62f / 300f)
         if (sky.dark > 0.2f) {
             for (s in STARS) {
@@ -159,32 +179,28 @@ internal fun Arena(wins: Int, hour: Float, clock: State<Float>, modifier: Modifi
             }
         }
         if (sky.dark > 0.02f) drawRect(Color(0xFF141A4A).copy(alpha = sky.dark * 0.42f))
-        // Dark at both ends, where the words are.
-        drawRect(Brush.verticalGradient(0f to Color(0xC8101436), 0.16f to Color(0x80101436), 0.32f to Color.Transparent, 0.74f to Color.Transparent, 1f to Color(0xB00B2A20)))
     }
 }
 
-private fun DrawScope.valley(wins: Int, hour: Float, px: Float, t: Float, bloom: Float, ghosts: Boolean, header: Boolean = false) {
+private fun DrawScope.valley(wins: Int, hour: Float, px: Float, t: Float, bloom: Float, ghosts: Boolean, header: Boolean = false, extra: Float = 0f) {
     val sky = skyAt(hour)
     val dark = sky.dark
-    drawRect(Brush.verticalGradient(listOf(sky.top, sky.low), 0f, 230f), Offset.Zero, Size(400f, 300f))
+    drawRect(Brush.verticalGradient(listOf(sky.top, sky.low), -extra, 230f), Offset(0f, -extra), Size(400f, 300f + extra))
     if (dark > 0.2f) {
         for (s in STARS) {
             val tw = 0.55f + 0.45f * sin(t * 1.6f + s[3])
-            drawCircle(Color.White.copy(alpha = (dark * tw).coerceIn(0f, 1f)), s[2], Offset(s[0], s[1]))
+            drawCircle(Color.White.copy(alpha = (dark * tw).coerceIn(0f, 1f)), s[2], Offset(s[0], s[1] / 130f * (130f + extra) - extra))
         }
     }
     // Sun by day, moon by night, both riding the same arc.
     val day = hour in 5.8f..19.2f
     val p = if (day) (hour - 5.8f) / 13.4f else ((hour + 24f - 19.2f) % 24f) / 10.6f
-    // Under a header the sun would show as a brown smudge, so it is left out and the rest rides lower.
+    // Under a header the sun and the clouds ride lower, clear of the card that hangs there.
     val drop = if (header) 44f else 0f
     val orb = Offset(30f + p * 340f, 118f + drop - sin(p.coerceIn(0f, 1f) * PI.toFloat()) * 88f)
     if (day) {
-        if (!header) {
-            drawCircle(Color(0x33FFF3B0), 30f + sin(t * 1.2f) * 1.5f, orb)
-            drawCircle(Color(0xFFFFE27A), 17f, orb)
-        }
+        drawCircle(Color(0x33FFF3B0), 30f + sin(t * 1.2f) * 1.5f, orb)
+        drawCircle(Color(0xFFFFE27A), 17f, orb)
     } else {
         drawCircle(Color(0x22FFFFFF), 25f, orb)
         drawCircle(Color(0xFFF4F1DC), 14f, orb)
@@ -197,7 +213,7 @@ private fun DrawScope.valley(wins: Int, hour: Float, px: Float, t: Float, bloom:
 
     pieces(wins, px, t, bloom, ghosts)
 
-    if (dark > 0.02f) drawRect(Color(0xFF141A4A).copy(alpha = dark * 0.4f), Offset(0f, 0f), Size(400f, 300f))
+    if (dark > 0.02f) drawRect(Color(0xFF141A4A).copy(alpha = dark * 0.4f), Offset(0f, -extra), Size(400f, 300f + extra))
 
     // Lights go on last, so the night does not dim them.
     if (wins > 3) fire(t, dark)
@@ -327,6 +343,8 @@ private fun DrawScope.lanterns(t: Float, dark: Float) {
  * The valley with Moss in it, the boss if one is standing there, and the egg and pets of [family]. All can be poked.
  * [onPet] and [onEgg] get the spot, in units where the width is 100, so sparks can come from there.
  * With [ghosts] off, what has not been won back is left out.
+ * [skyAbove] is more sky on top of the picture, for a screen that runs the valley up to its top edge.
+ * With [nest] off the egg is not sitting out. Sparks and spots are still measured from the picture, not the sky.
  */
 @Composable
 fun LivingValley(
@@ -347,6 +365,8 @@ fun LivingValley(
     onEgg: (Offset) -> Unit = {},
     ghosts: Boolean = true,
     header: Boolean = false,
+    skyAbove: Dp = 0.dp,
+    nest: Boolean = true,
 ) {
     val herd = remember { Herd() }
     val folks by rememberUpdatedState(family)
@@ -354,37 +374,40 @@ fun LivingValley(
     val tapEgg by rememberUpdatedState(onEgg)
     val tapMoss by rememberUpdatedState(onMoss)
     val tapBoss by rememberUpdatedState(onBoss)
-    BoxWithConstraints(modifier.fillMaxWidth().aspectRatio(4f / 3f).clipToBounds()) {
+    BoxWithConstraints(modifier.fillMaxWidth().clipToBounds()) {
         val w = maxWidth
-        Scene(
-            wins, hour, clock,
-            Modifier.pointerInput(boss, hour) {
-                detectTapGestures { at ->
-                    val x = at.x / size.width * 400f
-                    val y = at.y / size.height * 300f
-                    val who = folks?.let { herd.at(it, x, y, clock.value, asleepAt(hour)) } ?: -1
-                    if (who >= 0) herd.poke(who, clock.value)
-                    when {
-                        who == EGG -> tapEgg(herd.head(who) / 4f)
-                        who >= 0 -> tapPet(who, herd.head(who) / 4f)
-                        x < 140f && y > 140f -> tapMoss()
-                        boss != null && x in 220f..370f && y in 110f..250f -> tapBoss()
+        Box(Modifier.fillMaxWidth().height(w * 0.75f + skyAbove)) {
+            Scene(
+                wins, hour, clock,
+                Modifier.pointerInput(boss, hour, skyAbove, nest) {
+                    detectTapGestures { at ->
+                        val x = at.x / size.width * 400f
+                        val y = (at.y - skyAbove.toPx()) / size.width * 400f
+                        var who = folks?.let { herd.at(it, x, y, clock.value, asleepAt(hour)) } ?: -1
+                        if (who == EGG && !nest) who = -1
+                        if (who >= 0) herd.poke(who, clock.value)
+                        when {
+                            who == EGG -> tapEgg(herd.head(who) / 4f)
+                            who >= 0 -> tapPet(who, herd.head(who) / 4f)
+                            x < 140f && y > 140f -> tapMoss()
+                            boss != null && x in 220f..370f && y in 110f..250f -> tapBoss()
+                        }
                     }
-                }
-            },
-            boss, fx, null, family, herd, ghosts, header,
-        )
-        Moss(
-            mood, w * 0.3f,
-            Modifier.offset(x = 10.dp, y = w * 0.75f - w * 0.3f * (292f / 240f) - 2.dp).graphicsLayer {
-                val h = mossHop?.value ?: 0f
-                transformOrigin = TransformOrigin(0.5f, 0.92f)
-                translationY = -h.coerceAtLeast(0f) * 46f * density
-                scaleY = 1f + h * (if (h < 0f) 0.2f else 0.08f)
-                scaleX = 1f - h * (if (h < 0f) 0.13f else 0.05f)
-            },
-            hat = hat, leaf = leaf,
-        )
-        FxLayer(fx, Modifier.fillMaxSize())
+                },
+                boss, fx, null, family, herd, ghosts, header, skyAbove, nest,
+            )
+            Moss(
+                mood, w * 0.3f,
+                Modifier.offset(x = 10.dp, y = skyAbove + w * 0.75f - w * 0.3f * (292f / 240f) - 2.dp).graphicsLayer {
+                    val h = mossHop?.value ?: 0f
+                    transformOrigin = TransformOrigin(0.5f, 0.92f)
+                    translationY = -h.coerceAtLeast(0f) * 46f * density
+                    scaleY = 1f + h * (if (h < 0f) 0.2f else 0.08f)
+                    scaleX = 1f - h * (if (h < 0f) 0.13f else 0.05f)
+                },
+                hat = hat, leaf = leaf,
+            )
+            FxLayer(fx, Modifier.fillMaxSize().padding(top = skyAbove))
+        }
     }
 }

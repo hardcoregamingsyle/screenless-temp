@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -63,13 +64,10 @@ fun FlameRow(s: GameState, onOpen: () -> Unit, modifier: Modifier = Modifier) {
     val week = League.weekId(s.day.id)
     val stamped = a.flameDays.count { League.weekId(it) == week }
     val filled = (Rules.TRAIL_FREE + stamped).coerceAtMost(Rules.TRAIL_STAMPS)
-    Column(
-        modifier.fillMaxWidth().bouncy(onOpen, pressedScale = 0.98f),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
+    Card(modifier, onClick = onOpen) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Box(Modifier.size(40.dp).background(if (lit) C.orangeTint else C.bgSoft, CircleShape), contentAlignment = Alignment.Center) {
-                Glyph("flameMono", 22.dp, if (lit) C.orange else C.idle, fill = lit)
+            Box(Modifier.size(44.dp).background(if (lit) C.orangeTint else C.bgSoft, RoundedCornerShape(Corner.tile)), contentAlignment = Alignment.Center) {
+                Icon(if (lit) "flame" else "flameOff", 30.dp)
             }
             Column(Modifier.weight(1f)) {
                 T(if (lit) "Flame lit for today" else "Light today's flame", 16, C.ink, FontWeight.ExtraBold)
@@ -84,20 +82,20 @@ fun FlameRow(s: GameState, onOpen: () -> Unit, modifier: Modifier = Modifier) {
             }
             Glyph("chevR", 16.dp, C.faint)
         }
+        Spacer(Modifier.height(12.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             for (i in 0 until Rules.TRAIL_STAMPS) {
                 val on = i < filled
                 Box(
-                    Modifier.size(32.dp)
-                        .background(if (on) C.orange else C.surface, CircleShape)
-                        .border(2.dp, if (on) C.orange else C.line, CircleShape),
+                    Modifier.size(32.dp).background(if (on) C.orange else C.bgSoft, CircleShape),
                     contentAlignment = Alignment.Center,
                 ) {
                     if (on) Glyph("check", 16.dp, Color.White, width = 3f)
-                    else if (i == Rules.TRAIL_STAMPS - 1) Glyph("chestMono", 18.dp, C.goldDk)
+                    else if (i == Rules.TRAIL_STAMPS - 1) Icon("chest", 22.dp)
                 }
             }
         }
+        Spacer(Modifier.height(12.dp))
         T(
             if (a.trailWeek != 0L && a.trailWeek == week) "Card full. Your Epic was sent."
             else "Fill all ${Rules.TRAIL_STAMPS} this week for an Epic card.",
@@ -110,7 +108,10 @@ fun FlameRow(s: GameState, onOpen: () -> Unit, modifier: Modifier = Modifier) {
 @Composable
 fun FlameSettings(s: GameState, onSetGoal: (Int) -> Unit, onSetPlan: (String) -> Unit) {
     val a = s.adv
-    T("${a.flame} day flame", 22, C.ink, FontWeight.ExtraBold)
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Icon("flame", 32.dp)
+        T("${a.flame} day flame", 22, C.ink, FontWeight.ExtraBold)
+    }
     T("One lock this long lights the day.", 14, C.sub)
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         for (g in Rules.FLAME_GOALS) Choice("${g}m", g == a.goalMin, { onSetGoal(g) }, Modifier.weight(1f))
@@ -137,8 +138,12 @@ fun ComebackCard(cb: Comeback, night: Boolean, modifier: Modifier = Modifier) {
         if (cb.charge >= 1.0) "${cb.charge.roundToInt()} charge" else null,
         if (cb.streakHours >= 1) "your ${cb.streakHours}h streak" else null,
     ).joinToString(" and ")
-    Card(modifier, color = C.redTint, border = C.red) {
-        T("Comeback lock", 16, C.ink, FontWeight.ExtraBold)
+    // Only read, never pressed: a flat tint with no line round it.
+    Card(modifier, color = C.redTint, border = C.redTint) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Icon("shieldWarn", 24.dp)
+            T("Comeback lock", 16, C.ink, FontWeight.ExtraBold)
+        }
         T(
             if (night) "When you wake, lock for $left more minutes and get back $prize."
             else "Lock for $left more minutes before $until and get back $prize.",
@@ -158,30 +163,35 @@ fun TimeBack(s: GameState, modifier: Modifier = Modifier) {
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         T("Time you got back", 22, C.ink, FontWeight.ExtraBold)
         T("${fmtMin(s.adv.lockedTotalMin)} locked so far. This number never goes down.", 14, C.sub)
-        T("Phone time, day by day", 16, C.ink, FontWeight.ExtraBold, Modifier.padding(top = 8.dp))
-        Row(
-            Modifier.fillMaxWidth().height(120.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.Bottom,
+        Column(
+            Modifier.padding(top = 8.dp).fillMaxWidth().background(C.bgSoft, RoundedCornerShape(Corner.card)).padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            for ((id, on) in days) {
-                Column(
-                    Modifier.weight(1f).fillMaxHeight(),
-                    verticalArrangement = Arrangement.Bottom,
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    val today = id == s.day.id
-                    T(if (on < 59.5) "${on.roundToInt()}m" else String.format(Locale.getDefault(), "%.1fh", on / 60.0), 12, C.sub, FontWeight.Bold, maxLines = 1)
-                    Box(
-                        Modifier.fillMaxWidth()
-                            .height((68.0 * on / top).toFloat().coerceAtLeast(4f).dp)
-                            .background(if (on <= guess) C.green else C.red, RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp)),
-                    )
-                    T(if (today) "Today" else LocalDate.ofEpochDay(id).dayOfWeek.getDisplayName(TextStyle.NARROW, Locale.getDefault()), 12, if (today) C.ink else C.faint, FontWeight.Bold, maxLines = 1)
+            T("Phone time, day by day", 16, C.ink, FontWeight.ExtraBold)
+            Row(
+                Modifier.fillMaxWidth().height(120.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.Bottom,
+            ) {
+                for ((id, on) in days) {
+                    Column(
+                        Modifier.weight(1f).fillMaxHeight(),
+                        verticalArrangement = Arrangement.Bottom,
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        val today = id == s.day.id
+                        T(if (on < 59.5) "${on.roundToInt()}m" else String.format(Locale.getDefault(), "%.1fh", on / 60.0), 12, C.sub, FontWeight.Bold, maxLines = 1)
+                        Box(
+                            Modifier.fillMaxWidth()
+                                .height((68.0 * on / top).toFloat().coerceAtLeast(4f).dp)
+                                .background(if (on <= guess) C.green else C.lockedDk, RoundedCornerShape(7.dp)),
+                        )
+                        T(if (today) "Today" else LocalDate.ofEpochDay(id).dayOfWeek.getDisplayName(TextStyle.NARROW, Locale.getDefault()), 12, if (today) C.mainInk else C.sub, FontWeight.Bold, maxLines = 1)
+                    }
                 }
             }
+            T("Green is under your ${s.meta.baselineHours}h guess.", 14, C.sub)
         }
-        T("Green is under your ${s.meta.baselineHours}h guess.", 14, C.sub)
     }
 }
 
@@ -195,7 +205,7 @@ fun JournalScreen(s: GameState, onClose: () -> Unit) {
     val seen = Adventures.PLACES.count { it.id in a.journal }
     Column(
         Modifier.fillMaxSize().background(C.bg).pointerInput(Unit) { detectTapGestures { } }
-            .statusBarsPadding().navigationBarsPadding().padding(horizontal = 20.dp),
+            .statusBarsPadding().navigationBarsPadding().padding(horizontal = 16.dp),
     ) {
         Spacer(Modifier.height(8.dp))
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -220,8 +230,10 @@ fun JournalScreen(s: GameState, onClose: () -> Unit) {
                     T("and a ${(Adventures.CARD_CHANCE[band] * 100).roundToInt()}% chance of a card", 14, C.sub)
                 }
                 for (row in Adventures.PLACES.filter { it.band == band }.chunked(2)) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        for (p in row) PlaceTile(p, a.journal[p.id] ?: 0, Modifier.weight(1f))
+                    // The two in a row stand as tall as the longer story.
+                    Row(Modifier.height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        for (p in row) PlaceTile(p, a.journal[p.id] ?: 0, Modifier.weight(1f).fillMaxHeight())
+                        repeat(2 - row.size) { Spacer(Modifier.weight(1f)) }
                     }
                 }
             }
@@ -234,11 +246,11 @@ fun JournalScreen(s: GameState, onClose: () -> Unit) {
 @Composable
 private fun PlaceTile(p: Place, visits: Int, modifier: Modifier) {
     val found = visits > 0
-    val shape = RoundedCornerShape(Corner.tile)
+    val shape = RoundedCornerShape(Corner.card)
     Column(
         modifier
             .background(if (found) C.surface else C.bgSoft, shape)
-            .border(1.5.dp, if (found) C.line else C.bgSoft, shape)
+            .then(if (found) Modifier.border(2.dp, C.line, shape) else Modifier)
             .padding(12.dp)
             .heightIn(min = 124.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -248,7 +260,7 @@ private fun PlaceTile(p: Place, visits: Int, modifier: Modifier) {
                 PowerEmblem(p.power, 20.dp, tint = readable(p.power.deep()))
             }
         } else {
-            Glyph("lock", 24.dp, C.faint)
+            Box(Modifier.size(32.dp), contentAlignment = Alignment.Center) { Icon("lock", 28.dp) }
         }
         T(if (found) p.name else "???", 14, if (found) C.ink else C.faint, FontWeight.ExtraBold, maxLines = 1)
         T(if (found) p.story else "Not found yet", 12, if (found) C.sub else C.faint)

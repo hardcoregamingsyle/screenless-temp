@@ -98,7 +98,7 @@ fun PetsScreen(s: GameState, onToggle: (String) -> Unit, onClose: () -> Unit) {
 
     Box(Modifier.fillMaxSize().background(C.bg).pointerInput(Unit) { detectTapGestures { } }) {
         Column(
-            Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 20.dp),
+            Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Spacer(Modifier.height(8.dp))
@@ -125,9 +125,8 @@ fun PetsScreen(s: GameState, onToggle: (String) -> Unit, onClose: () -> Unit) {
                 }
                 // Everyone still to come is one line, with their shapes behind it.
                 if (missing.isNotEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {
-                    Column(Modifier.padding(top = 16.dp)) {
-                        Rule()
-                        ListRow("${missing.size} still to hatch", onClick = { rest = !rest }) {
+                    Card(Modifier.padding(top = 8.dp), pad = 0.dp, onClick = { rest = !rest }) {
+                        ListRow("${missing.size} still to hatch", Modifier.padding(horizontal = 16.dp)) {
                             Glyph(if (rest) "chevD" else "chevR", 24.dp, C.sub)
                         }
                     }
@@ -166,8 +165,9 @@ private fun NestRow(s: GameState, clock: State<Float>) {
     val power = Nest.power(s)
     val left = Nest.left(s.nest)
     val share = Nest.share(s.nest)
+    // Only read, never pressed: a flat tile with no edge. The bar is gold, the egg's colour everywhere.
     Row(
-        Modifier.fillMaxWidth().padding(vertical = 12.dp),
+        Modifier.fillMaxWidth().background(C.bgSoft, RoundedCornerShape(Corner.card)).padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
@@ -177,7 +177,7 @@ private fun NestRow(s: GameState, clock: State<Float>) {
                 if (left == 0) "It is about to hatch!" else "Hatches in $left locked ${if (left == 1) "minute" else "minutes"}",
                 16, C.ink, FontWeight.ExtraBold,
             )
-            Bar(share, power.main(), height = 8.dp)
+            Bar(share, C.gold, track = C.surface)
         }
     }
 }
@@ -188,7 +188,7 @@ private val SHADOW = ColorFilter.tint(C.faint, BlendMode.SrcIn)
 @Composable
 private fun Unknown(c: CardDef) {
     Column(
-        Modifier.fillMaxWidth().background(C.bgSoft, RoundedCornerShape(Corner.tile)).padding(8.dp),
+        Modifier.fillMaxWidth().background(C.bgSoft, RoundedCornerShape(Corner.card)).padding(8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Canvas(Modifier.size(56.dp)) {
@@ -202,7 +202,7 @@ private fun Unknown(c: CardDef) {
     }
 }
 
-/** A pet in the grid: its picture, its name and how far it has grown. A green frame means it is out. */
+/** A pet in the grid: its picture, its name and how far it has grown. Tinted and ringed in green means it is out. */
 @Composable
 private fun PetTile(p: Pet, lockedTotalMin: Double, clock: State<Float>, onTap: () -> Unit) {
     val card = Cards.byId[p.id] ?: return
@@ -211,9 +211,9 @@ private fun PetTile(p: Pet, lockedTotalMin: Double, clock: State<Float>, onTap: 
     // Every name gets the room of two lines, so that the tiles in a row stand level.
     val nameRoom = with(LocalDensity.current) { 38.sp.toDp() }
     Card(
+        color = if (p.out) C.mainTint else C.surface,
         border = if (p.out) C.main else C.line,
         pad = 8.dp,
-        radius = Corner.tile,
         onClick = {
             chirp(p.id)
             scope.launch { hop(jump) }
@@ -229,7 +229,7 @@ private fun PetTile(p: Pet, lockedTotalMin: Double, clock: State<Float>, onTap: 
             T(card.name, 14, C.ink, FontWeight.ExtraBold, align = TextAlign.Center, maxLines = 2)
         }
         Spacer(Modifier.height(4.dp))
-        Bar(growth(p, lockedTotalMin), if (p.shown < 2) C.blue else C.gold, height = 8.dp)
+        Bar(growth(p, lockedTotalMin), if (p.shown < 2) C.green else C.gold, height = 10.dp, track = if (p.out) C.surface else C.locked)
     }
 }
 
@@ -246,7 +246,7 @@ private fun PetDetail(p: Pet, lockedTotalMin: Double, full: Boolean, clock: Stat
         14, C.sub, FontWeight.Bold, align = TextAlign.Center,
     )
     Spacer(Modifier.height(16.dp))
-    Bar(growth(p, lockedTotalMin), if (p.shown < 2) C.blue else C.gold, height = 12.dp)
+    Bar(growth(p, lockedTotalMin), if (p.shown < 2) C.green else C.gold)
     Spacer(Modifier.height(8.dp))
     T(
         when {
@@ -258,7 +258,7 @@ private fun PetDetail(p: Pet, lockedTotalMin: Double, full: Boolean, clock: Stat
     )
     Spacer(Modifier.height(16.dp))
     if (p.out) {
-        Quiet("Call it in", onToggle)
+        Solid("Call it in", onToggle, Modifier.fillMaxWidth(), tone = Tone.SOFT)
     } else {
         Solid("Send to the valley", onToggle, Modifier.fillMaxWidth())
         if (full) T("Whoever has been out longest goes in for a nap.", 14, C.sub, modifier = Modifier.padding(top = 8.dp), align = TextAlign.Center)

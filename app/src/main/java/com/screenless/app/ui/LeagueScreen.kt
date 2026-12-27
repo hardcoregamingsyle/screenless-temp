@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -40,17 +39,14 @@ import kotlin.math.roundToInt
 
 private val TIER_COLORS get() = listOf(C.green.lighten(0.45f), C.green.lighten(0.2f), C.green, C.main, C.gold)
 
-/** A round badge for a league tier. */
+/** The leaf badge of a league, in that league's colour. */
 @Composable
 fun LeagueBadge(tier: Int, size: Dp, modifier: Modifier = Modifier) {
     val c = TIER_COLORS[tier.coerceIn(0, TIER_COLORS.size - 1)]
-    Box(
-        modifier.size(size).background(c, CircleShape).border(size / 14, c.darken(0.25f), CircleShape),
-        contentAlignment = Alignment.Center,
-    ) {
-        if (tier >= TIER_COLORS.size - 1) Icon("trophy", size * 0.62f)
-        else PowerEmblem(com.screenless.app.data.Power.FLORA, size * 0.56f, tint = Color.White)
-    }
+    Icon(
+        "leagueBadge", size, modifier,
+        slots = mapOf("#14A362" to c, "#4CCB8B" to c.lighten(0.3f), "#0D7E4A" to c.darken(0.25f), "#0A5F39" to c.darken(0.4f)),
+    )
 }
 
 private fun rivalAvatar(name: String): Int = Math.floorMod(name.hashCode(), 12)
@@ -76,13 +72,16 @@ fun LeagueScreen(s: GameState, onAddFriend: (String) -> Boolean, onRemoveFriend:
     val left = if (daysLeft >= 1) "$days ${if (days == 1) "day" else "days"} left" else "$hours ${if (hours == 1) "hour" else "hours"} left"
 
     Box(Modifier.fillMaxSize()) {
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
-            Spacer(Modifier.height(8.dp))
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
+            Spacer(Modifier.height(12.dp))
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 LeagueBadge(s.league.tier, 56.dp)
                 Column(Modifier.weight(1f)) {
-                    T("${tier.name} League", 28, C.ink, FontWeight.ExtraBold)
-                    T(left, 14, C.sub, FontWeight.Bold)
+                    T("${tier.name} League", 22, C.ink, FontWeight.Black)
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Glyph("clock", 16.dp, C.sub)
+                        T(left, 14, C.sub, FontWeight.Bold)
+                    }
                 }
                 InfoDot({ rules = true })
             }
@@ -100,9 +99,9 @@ fun LeagueScreen(s: GameState, onAddFriend: (String) -> Boolean, onRemoveFriend:
                 Spacer(Modifier.height(8.dp))
                 rows.forEachIndexed { i, r ->
                     val place = i + 1
-                    if (place == League.SIZE - League.DEMOTE + 1) ZoneLine("Drop zone", up = false, line = C.red, ink = C.redDk)
+                    if (place == League.SIZE - League.DEMOTE + 1) ZoneLine("Drop zone", up = false, line = C.redLine, ink = C.redDk)
                     Standing(place, if (r.you) "${r.name} (you)" else r.name, if (r.you) s.meta.avatar else rivalAvatar(r.name), r.xp.roundToInt(), r.you)
-                    if (place == League.PROMOTE) ZoneLine("Promotion zone", up = true, line = C.green, ink = C.greenDk)
+                    if (place == League.PROMOTE) ZoneLine("Promotion zone", up = true, line = C.mainLine, ink = C.mainInk)
                 }
             }
             Spacer(Modifier.height(24.dp))
@@ -121,22 +120,38 @@ fun LeagueScreen(s: GameState, onAddFriend: (String) -> Boolean, onRemoveFriend:
     }
 }
 
-/** One line of the league: place, picture, name and XP. Your own is filled in green. */
+/** The number of a place on a board. With [medal], the first three wear one. */
+@Composable
+internal fun PlaceMark(place: Int, medal: Boolean, ink: Color) {
+    Box(Modifier.size(30.dp), contentAlignment = Alignment.Center) {
+        if (medal && place in 1..3) {
+            Icon("rank$place", 30.dp)
+            T("$place", 14, MEDAL_INK[place - 1], FontWeight.Black)
+        } else {
+            T("$place", 16, ink, FontWeight.ExtraBold, align = TextAlign.Center)
+        }
+    }
+}
+
+private val MEDAL_INK = listOf(Color(0xFF5C3F04), Color(0xFF2E404D), Color(0xFF59300F))
+
+/** One line of the league: place, picture, name and XP. Your own is tinted and ringed. */
 @Composable
 private fun Standing(place: Int, name: String, avatar: Int, xp: Int, you: Boolean) {
+    val shape = RoundedCornerShape(Corner.card)
     Row(
         Modifier
             .fillMaxWidth()
-            .background(if (you) C.mainTint else Color.Transparent, RoundedCornerShape(Corner.tile))
+            .then(if (you) Modifier.background(C.mainTint, shape).border(2.dp, C.main, shape) else Modifier)
             .heightIn(min = 52.dp)
-            .padding(horizontal = 8.dp, vertical = 8.dp),
+            .padding(horizontal = 10.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        T("$place", 16, if (place <= 3) C.goldDk else C.sub, FontWeight.ExtraBold, Modifier.width(24.dp), TextAlign.Center)
-        Avatar(avatar, 36.dp)
+        PlaceMark(place, true, if (you) C.mainInk else C.sub)
+        Avatar(avatar, 40.dp)
         T(name, 16, C.ink, if (you) FontWeight.ExtraBold else FontWeight.Bold, Modifier.weight(1f), maxLines = 1)
-        T("$xp XP", 14, if (you) C.greenDk else C.sub, FontWeight.Bold)
+        T("$xp XP", 14, if (you) C.mainInk else C.sub, FontWeight.Bold)
     }
 }
 
@@ -148,9 +163,9 @@ private fun ZoneLine(text: String, up: Boolean, line: Color, ink: Color) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Box(Modifier.weight(1f).height(2.dp).background(line))
+        Box(Modifier.weight(1f).height(2.dp).background(line, RoundedCornerShape(50)))
         Glyph("chevD", 16.dp, ink, Modifier.graphicsLayer { rotationZ = if (up) 180f else 0f }, width = 3f)
         T(text, 12, ink, FontWeight.ExtraBold)
-        Box(Modifier.weight(1f).height(2.dp).background(line))
+        Box(Modifier.weight(1f).height(2.dp).background(line, RoundedCornerShape(50)))
     }
 }

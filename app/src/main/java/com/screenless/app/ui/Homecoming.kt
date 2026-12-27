@@ -1,6 +1,5 @@
 package com.screenless.app.ui
 
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.activity.compose.BackHandler
@@ -9,8 +8,8 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -45,12 +44,21 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.screenless.app.data.Cards
 import com.screenless.app.data.GameState
@@ -59,6 +67,7 @@ import com.screenless.app.data.Rarity
 import com.screenless.app.engine.Actions
 import com.screenless.app.engine.Loot
 import com.screenless.app.engine.Pull
+import com.screenless.app.engine.Raid
 import com.screenless.app.engine.Rules
 import kotlinx.coroutines.launch
 import kotlin.math.sin
@@ -301,7 +310,7 @@ private fun Spill(lid: State<Float>) {
 
 private fun rarityOf(p: Pull): Int = Cards.byId.getValue(p.cardId).rarity.ordinal
 
-/** One picture, what came home in three numbers, and the best cards. The stories are a tap away. */
+/** Moss in the valley, what came home in three numbers, and the best cards. The stories are a tap away. */
 @Composable
 private fun BagStage(s: GameState, h: Actions.Homecoming, onSendOut: () -> Unit, onStay: () -> Unit) {
     val fx = remember { Fx(41) }
@@ -326,84 +335,219 @@ private fun BagStage(s: GameState, h: Actions.Homecoming, onSendOut: () -> Unit,
             if (l.gems > 0) Feel.play("gem", rate = 1f + i * 0.06f, volume = 0.6f)
             pause(110)
         }
-        // Coming home with something is the moment the whole lock was for.
-        if (h.loot.isNotEmpty()) fx.burst(24, 50f, fx.height * 0.28f, listOf(C.gold, C.green, C.blue), Bit.PAPER, speed = 90f, size = 1.6f, life = 1.4f, up = 36f)
+        // Coming home with something is the moment the whole lock was for. Leaves and petals, not sparks.
+        if (h.loot.isNotEmpty()) {
+            fx.burst(14, 50f, fx.height * 0.24f, HOME_LEAVES, Bit.LEAF, speed = 90f, size = 2f, life = 1.4f, up = 36f)
+            fx.burst(12, 50f, fx.height * 0.24f, HOME_PETALS, Bit.LEAF, speed = 90f, size = 1.6f, life = 1.4f, up = 36f)
+        }
         if (best >= 0) {
             rarityFeel(best)
             if (best >= Rarity.EPIC.ordinal) {
-                fx.burst(20 + best * 6, 50f, fx.height * 0.6f, listOf(C.gold, C.green, C.blue), Bit.STAR, speed = 110f, size = 1.7f, life = 1.3f, up = 30f)
+                fx.burst(20 + best * 6, 50f, fx.height * 0.3f, HOME_LEAVES + HOME_PETALS, Bit.LEAF, speed = 110f, size = 2f, life = 1.3f, up = 30f)
             }
         }
     }
-    Box(Modifier.fillMaxSize().background(C.bg).pointerInput(Unit) { detectTapGestures { } }, contentAlignment = Alignment.TopCenter) {
-        Column(
-            Modifier.widthIn(max = 520.dp).fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 20.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
+    BoxWithConstraints(Modifier.fillMaxSize().background(C.bg).pointerInput(Unit) { detectTapGestures { } }) {
+        val full = maxHeight
+        // On a short phone the gaps draw in, and the scene above gives way before anything else does.
+        val gap = if (full < 700.dp) 10.dp else 16.dp
+        Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+            Welcome(s, Modifier.weight(1f).fillMaxWidth())
             Column(
-                Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
+                Modifier.widthIn(max = 520.dp).fillMaxWidth().heightIn(max = (full - 150.dp).coerceAtLeast(240.dp))
+                    .navigationBarsPadding().padding(horizontal = 16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center,
             ) {
-                // On a short phone everything draws in, so the prize cards are not left behind the button.
-                val short = LocalConfiguration.current.screenHeightDp < 720
-                val gap = if (short) 10.dp else 24.dp
-                Moss(Mood.HYPE, if (cards.isEmpty()) (if (short) 136.dp else 180.dp) else if (short) 72.dp else 120.dp, hat = s.meta.hat, wave = true)
-                Spacer(Modifier.height(if (short) 4.dp else 16.dp))
-                T("Moss is back", 28, C.ink, FontWeight.ExtraBold)
-                if (h.minutes > 0) T("Locked ${fmtMin(h.minutes.toDouble())}", 16, C.sub)
-                if (h.loot.isNotEmpty()) {
-                    Spacer(Modifier.height(gap))
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        RewardTile("gem", if (counted) gems else 0, "Gems", Modifier.weight(1f).appear(1, 160L))
-                        RewardTile("star", if (counted) shards else 0, "Shards", Modifier.weight(1f).appear(2, 160L))
-                        if (lit) FlameTile(s.adv.flame, Modifier.weight(1f).appear(3, 160L))
-                    }
-                }
-                if (cards.isNotEmpty()) {
-                    Spacer(Modifier.height(gap))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        for ((i, pull) in cards.withIndex()) {
-                            Box(Modifier.width(if (short && cards.size > 2) 76.dp else if (short) 80.dp else if (cards.size > 2) 96.dp else 112.dp).appear(i + 4, 160L)) {
-                                CardFace(Cards.byId.getValue(pull.cardId), Modifier.fillMaxWidth(), finish = pull.finish, serial = pull.serial, isNew = pull.isNew)
-                            }
+                // Scrolls only if large text leaves no other way; the buttons below always stay in view.
+                Column(
+                    Modifier.weight(1f, fill = false).fillMaxWidth().verticalScroll(rememberScrollState()),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    T("Moss is back", 28, C.ink, FontWeight.Black, align = TextAlign.Center)
+                    if (h.minutes > 0) T("Locked ${fmtMin(h.minutes.toDouble())}", 16, C.sub, FontWeight.Bold)
+                    if (h.loot.isNotEmpty()) {
+                        Spacer(Modifier.height(gap))
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            RewardTile("gem", if (counted) gems else 0, "Gems", C.blueTint, C.blueDk, Modifier.weight(1f).appear(1, 160L))
+                            RewardTile("star", if (counted) shards else 0, "Shards", C.goldTint, C.goldDk, Modifier.weight(1f).appear(2, 160L))
+                            if (lit) FlameTile(s.adv.flame, Modifier.weight(1f).appear(3, 160L))
                         }
                     }
+                    if (cards.isNotEmpty()) {
+                        Spacer(Modifier.height(gap))
+                        FoundCards(cards, { stories = true }, Modifier.appear(4, 160L))
+                    }
                 }
-                if (h.loot.isNotEmpty()) {
-                    Spacer(Modifier.height(8.dp))
-                    Solid("See his postcards", { stories = true }, tone = Tone.SOFT, size = 16, padV = 8.dp)
-                    Spacer(Modifier.height(if (short) 0.dp else 16.dp))
+                Spacer(Modifier.height(gap))
+                Solid("Send Moss back out", onSendOut, Modifier.fillMaxWidth())
+                Spacer(Modifier.height(8.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (h.loot.isNotEmpty()) {
+                        Solid("His postcards", { stories = true }, Modifier.weight(1f), tone = Tone.SOFT, size = 16, padV = 12.dp)
+                    }
+                    Solid("Stay a bit", onStay, Modifier.weight(1f), tone = Tone.SOFT, size = 16, padV = 12.dp)
                 }
+                Spacer(Modifier.height(8.dp))
             }
-            Spacer(Modifier.height(8.dp))
-            Solid("Send Moss back out", onSendOut, Modifier.fillMaxWidth())
-            Quiet("Stay a bit", onStay)
-            Spacer(Modifier.height(8.dp))
         }
         FxLayer(fx)
         BottomSheet(stories, { stories = false }) { Postcards(h.loot) }
     }
 }
 
-/** A prize tile: the thing, how many, and its name underneath. */
+private val HOME_LEAVES = listOf(Color(0xFF35D28A), Color(0xFF8EE07A))
+private val HOME_PETALS = listOf(Color(0xFFFF6FB0), Color(0xFFFF9EC4), Color(0xFFFFD23F))
+
+/** The valley by day with Moss big on its front hill, and the rounded top of the white sheet over its foot. */
 @Composable
-private fun PrizeTile(label: String, modifier: Modifier, content: @Composable ColumnScope.() -> Unit) {
-    val shape = RoundedCornerShape(Corner.card)
+private fun Welcome(s: GameState, modifier: Modifier) {
+    BoxWithConstraints(modifier) {
+        // Moss is as big as the room allows, so he is the first to shrink on a short phone.
+        val tall = (maxHeight * 0.74f).coerceAtMost(240.dp)
+        DayValley(Raid.restored(s.raid.wins), Modifier.matchParentSize())
+        Moss(Mood.HYPE, tall * (240f / 292f), Modifier.align(Alignment.BottomCenter).padding(bottom = 14.dp), hat = s.meta.hat, wave = true)
+        Box(
+            Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(Corner.card)
+                .background(C.bg, RoundedCornerShape(topStart = Corner.card, topEnd = Corner.card)),
+        )
+    }
+}
+
+/**
+ * The valley by day with nothing written over it, filling whatever room it is given: sky, mountains, hills and
+ * what has been won back on them. The land stretches to the width; the things standing on it keep their shape.
+ */
+@Composable
+internal fun DayValley(wins: Int, modifier: Modifier = Modifier) {
+    Canvas(modifier.clipToBounds()) {
+        val w = size.width
+        val h = size.height
+        drawRect(Brush.verticalGradient(listOf(Color(0xFF6EC3FF), Color(0xFFE4F6FF)), 0f, h))
+        puff(w * 0.16f, h * 0.24f, density)
+        puff(w * 0.8f, h * 0.36f, density * 0.7f)
+        val sx = w / 400f
+        // About 200 units of the drawing are wanted in view, without squashing the hills out of shape.
+        val sy = (h / 200f).coerceIn(sx * 0.55f, sx)
+        translate(0f, h - 262f * sy) {
+            scale(sx, sy, Offset.Zero) { land("mountains", sx) }
+            if (wins > 4) upright(368f, sx, sy) { land("lighthouse", sy) }
+            scale(sx, sy, Offset.Zero) { land("hillsBack", sx) }
+            if (wins > 7) upright(297f, sx, sy) { land("elder", sy) }
+            if (wins > 1) {
+                upright(82f, sx, sy) {
+                    land("windmill", sy)
+                    translate(82f, 116f) { rotate(12f, Offset.Zero) { land("sails", sy) } }
+                }
+            }
+            scale(sx, sy, Offset.Zero) {
+                land("hillsFront", sx)
+                if (wins > 0) land("river", sx)
+            }
+            if (wins > 2) upright(100f, sx, sy) { land("orchard", sy) }
+            if (wins > 3) upright(330f, sx, sy) { land("camp", sy) }
+        }
+    }
+}
+
+private fun DrawScope.land(key: String, px: Float) {
+    stamp(key, Art.valley(key), HEX, px)
+}
+
+/** Draws at one scale both ways, with the point [x] across the drawing kept where the stretched land has it. */
+private fun DrawScope.upright(x: Float, sx: Float, sy: Float, block: DrawScope.() -> Unit) {
+    translate(x * (sx - sy), 0f) { scale(sy, Offset.Zero) { block() } }
+}
+
+private fun DrawScope.puff(x: Float, y: Float, s: Float) {
+    val c = Color.White.copy(alpha = 0.85f)
+    drawOval(c, Offset(x - 26f * s, y - 6f * s), Size(52f * s, 14f * s))
+    drawCircle(c, 11f * s, Offset(x - 7f * s, y - 6f * s))
+    drawCircle(c, 8.5f * s, Offset(x + 9f * s, y - 4f * s))
+}
+
+private fun rarityInk(r: Rarity): Color = when (r) {
+    Rarity.COMMON -> C.sub
+    Rarity.RARE -> C.blueDk
+    Rarity.EPIC -> C.purpleDk
+    Rarity.MYTHIC -> C.goldDk
+}
+
+/** What he found, as one key: a tap reads where each came from. */
+@Composable
+private fun FoundCards(cards: List<Pull>, onOpen: () -> Unit, modifier: Modifier) {
+    Card(modifier, pad = 10.dp, onClick = onOpen) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (cards.size == 1) {
+                val pull = cards[0]
+                val def = Cards.byId.getValue(pull.cardId)
+                CardThumb(pull, 52.dp)
+                Column(Modifier.weight(1f).padding(start = 4.dp)) {
+                    T(def.name, 16, C.ink, FontWeight.ExtraBold, maxLines = 1)
+                    T(
+                        if (pull.isNew) "New ${def.rarity.label.lowercase()} card" else "Again, so +${pull.shards} shards",
+                        14, if (pull.isNew) rarityInk(def.rarity) else C.sub, FontWeight.Bold,
+                    )
+                }
+            } else {
+                for ((i, pull) in cards.withIndex()) {
+                    val def = Cards.byId.getValue(pull.cardId)
+                    Column(Modifier.weight(1f).appear(i + 4, 160L), horizontalAlignment = Alignment.CenterHorizontally) {
+                        CardThumb(pull, 48.dp)
+                        T(def.name, 12, C.ink, FontWeight.ExtraBold, align = TextAlign.Center, maxLines = 2)
+                        T(
+                            if (pull.isNew) "New ${def.rarity.label.lowercase()}" else "+${pull.shards} shards",
+                            12, if (pull.isNew) rarityInk(def.rarity) else C.sub, FontWeight.Bold, align = TextAlign.Center, maxLines = 1,
+                        )
+                    }
+                }
+            }
+            Glyph("chevR", 16.dp, C.faint)
+        }
+    }
+}
+
+/** The card's picture in a frame of its rarity. Foil and Holo keep their light. */
+@Composable
+private fun CardThumb(pull: Pull, size: Dp) {
+    val def = Cards.byId.getValue(pull.cardId)
+    val pc = def.power.main()
+    val inner = RoundedCornerShape(Corner.tile - 3.dp)
+    Box(
+        Modifier.size(size)
+            .background(Brush.linearGradient(C.look.frames[def.rarity.ordinal]), RoundedCornerShape(Corner.tile))
+            .padding(3.dp)
+            .background(Brush.verticalGradient(listOf(pc.lighten(0.84f), pc.lighten(0.56f))), inner),
+        contentAlignment = Alignment.Center,
+    ) {
+        CreatureArt(def.id, Modifier.size(size - 10.dp))
+        if (pull.finish > 0) {
+            val light = if (pull.finish == 2) {
+                listOf(Color(0x33FF6EC7), Color(0x33FFE66E), Color(0x336EC8FF), Color(0x33B66EFF))
+            } else {
+                listOf(Color.Transparent, Color.White.copy(alpha = 0.45f), Color.Transparent)
+            }
+            Box(Modifier.matchParentSize().background(Brush.linearGradient(light), inner))
+        }
+    }
+}
+
+/** A prize tile: the thing, how many, and its name underneath, on a flat tint of its own colour. */
+@Composable
+private fun PrizeTile(label: String, tint: Color, ink: Color, modifier: Modifier, content: @Composable ColumnScope.() -> Unit) {
     Column(
-        modifier.background(C.surface, shape).border(1.5.dp, C.line, shape).padding(vertical = 14.dp),
+        modifier.background(tint, RoundedCornerShape(Corner.card)).padding(vertical = 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         content()
-        T(label, 12, C.sub, FontWeight.Bold, maxLines = 1)
+        T(label, 12, ink, FontWeight.ExtraBold, maxLines = 1)
     }
 }
 
 @Composable
-private fun RewardTile(icon: String, value: Int, label: String, modifier: Modifier) {
-    PrizeTile(label, modifier) {
-        Icon(icon, 32.dp)
-        CountText(value, 28, C.ink, weight = FontWeight.Black)
+private fun RewardTile(icon: String, value: Int, label: String, tint: Color, ink: Color, modifier: Modifier) {
+    PrizeTile(label, tint, ink, modifier) {
+        Icon(icon, 34.dp)
+        CountText(value, 22, ink, weight = FontWeight.Black)
     }
 }
 
@@ -413,6 +557,7 @@ private fun FlameTile(days: Int, modifier: Modifier) {
     val clock = rememberClock()
     val fx = remember { Fx(51) }
     val grow = remember { Animatable(0f) }
+    val ink = C.orange.darken(0.35f)
     LaunchedEffect(Unit) {
         pause(1100)
         Feel.play("flame")
@@ -421,17 +566,17 @@ private fun FlameTile(days: Int, modifier: Modifier) {
         grow.animateTo(1f, spring(dampingRatio = 0.35f, stiffness = 260f))
     }
     Box(modifier) {
-        PrizeTile("Day flame", Modifier.fillMaxWidth()) {
-            Box(Modifier.size(32.dp), contentAlignment = Alignment.Center) {
-                Icon("flame", 32.dp, grey = true, alpha = 1f - grow.value.coerceIn(0f, 1f))
-                Icon("flame", 32.dp, Modifier.graphicsLayer {
+        PrizeTile("Day flame", C.orangeTint, ink, Modifier.fillMaxWidth()) {
+            Box(Modifier.size(34.dp), contentAlignment = Alignment.Center) {
+                Icon("flame", 34.dp, grey = true, alpha = 1f - grow.value.coerceIn(0f, 1f))
+                Icon("flame", 34.dp, Modifier.graphicsLayer {
                     transformOrigin = TransformOrigin(0.5f, 0.95f)
                     val f = sin(clock.value * 9f) * 0.05f + sin(clock.value * 5.3f) * 0.04f
                     scaleX = grow.value * (1f - f * 0.6f)
                     scaleY = grow.value * (1f + f)
                 })
             }
-            T("$days", 28, C.ink, FontWeight.Black)
+            T("$days", 22, ink, FontWeight.Black)
         }
         FxLayer(fx, Modifier.matchParentSize())
     }

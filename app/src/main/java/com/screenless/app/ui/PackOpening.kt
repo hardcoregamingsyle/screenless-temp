@@ -142,7 +142,7 @@ private fun TearStage(tier: Int, fx: Fx, onOpen: () -> Unit) {
     }
 
     Column(
-        Modifier.fillMaxSize().onGloballyPositioned { places[0] = it }.statusBarsPadding().navigationBarsPadding().padding(horizontal = 20.dp, vertical = 16.dp),
+        Modifier.fillMaxSize().onGloballyPositioned { places[0] = it }.statusBarsPadding().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Spacer(Modifier.height(16.dp))
@@ -288,7 +288,7 @@ private fun FlipCard(
         } else {
             Box(Modifier.graphicsLayer { rotationY = 180f }) {
                 CardFace(def, Modifier.fillMaxWidth(), finish = finish, serial = serial, tilt = tilt)
-                Canvas(Modifier.matchParentSize().clip(RoundedCornerShape(23.dp))) {
+                Canvas(Modifier.matchParentSize().padding(bottom = 2.dp).clip(RoundedCornerShape(23.dp))) {
                     val p = shine.value
                     if (p > 0f && p < 1f) {
                         val x = size.width * (-0.6f + p * 2.4f)
@@ -408,12 +408,12 @@ private fun RevealStage(result: PackResult, fx: Fx, onFinish: () -> Unit) {
         if (big && (flipped || trembling)) Rays(light, clock, y = 0.45f) { power }
         Box(Modifier.fillMaxSize().background(dim))
         Column(
-            Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 20.dp, vertical = 16.dp),
+            Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 for (i in result.pulls.indices) {
-                    Box(Modifier.size(if (i == idx) 24.dp else 8.dp, 8.dp).background(if (i <= idx) Color.White else Color.White.copy(alpha = 0.25f), CircleShape))
+                    Box(Modifier.size(if (i == idx) 24.dp else 8.dp, 8.dp).background(if (i <= idx) Color.White else C.nightSoft, CircleShape))
                 }
             }
             Box(Modifier.weight(1f).fillMaxWidth().padding(vertical = 16.dp), contentAlignment = Alignment.Center) {
@@ -467,12 +467,16 @@ private fun SummaryStage(result: PackResult, fx: Fx, onDone: () -> Unit) {
         }
     }
     Column(
-        Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 20.dp, vertical = 16.dp),
+        Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Spacer(Modifier.height(16.dp))
         T("Pack opened", 28, Color.White, FontWeight.ExtraBold)
-        T("$newCount new" + if (shards > 0) "  ·  +$shards shards" else "", 16, C.nightText)
+        Spacer(Modifier.height(8.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            NightChip("navCards", "$newCount new")
+            if (shards > 0) NightChip("star", "+$shards shards")
+        }
         Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.Center) {
             result.pulls.withIndex().chunked(3).forEach { row ->
                 Row(Modifier.fillMaxWidth()) {
@@ -487,5 +491,18 @@ private fun SummaryStage(result: PackResult, fx: Fx, onDone: () -> Unit) {
         }
         Spacer(Modifier.height(8.dp))
         Solid("Collect", onDone, Modifier.fillMaxWidth(), tone = Tone.LIGHT)
+    }
+}
+
+/** A count on a dark screen: its colour picture and the words, on a flat night tile. */
+@Composable
+private fun NightChip(icon: String, text: String) {
+    Row(
+        Modifier.background(C.night, RoundedCornerShape(50)).padding(start = 10.dp, end = 14.dp, top = 6.dp, bottom = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Icon(icon, 22.dp)
+        T(text, 16, Color.White, FontWeight.ExtraBold)
     }
 }

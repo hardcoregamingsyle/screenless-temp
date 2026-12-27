@@ -16,7 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -25,8 +25,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -50,14 +48,21 @@ fun CollectionScreen(s: GameState, onCraft: (String) -> Unit) {
 
     Box(Modifier.fillMaxSize()) {
         Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Spacer(Modifier.height(8.dp))
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 T("Cards", 28, C.ink, FontWeight.ExtraBold, Modifier.weight(1f))
-                Glyph("starMono", 20.dp, C.gold, fill = true)
-                T("${s.col.shards} shards", 16, C.goldDk, FontWeight.ExtraBold)
+                // Only read, never pressed: a flat tint with no edge.
+                Row(
+                    Modifier.background(C.goldTint, RoundedCornerShape(50)).padding(start = 10.dp, end = 14.dp, top = 6.dp, bottom = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Icon("star", 22.dp)
+                    T("${s.col.shards} shards", 16, C.goldDk, FontWeight.ExtraBold, maxLines = 1)
+                }
                 InfoDot({ rules = true })
             }
             Spacer(Modifier.height(16.dp))
@@ -102,20 +107,23 @@ fun CollectionScreen(s: GameState, onCraft: (String) -> Unit) {
     }
 }
 
-/** The seven powers in one row. The picked one is green, like everything picked. */
+/** The seven powers in one row of keys. The picked one is tinted and ringed in green, like everything picked. */
 @Composable
 private fun PowerRow(chosen: Power, onPick: (Power) -> Unit) {
-    Row(Modifier.widthIn(max = 420.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+    val shape = RoundedCornerShape(Corner.tile)
+    Row(Modifier.widthIn(max = 420.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
         for (p in Power.entries) {
             val on = p == chosen
+            val line = if (on) C.main else C.line
             Box(
                 Modifier
                     .weight(1f)
                     .aspectRatio(1f)
                     .bouncy({ onPick(p) })
-                    .clip(CircleShape)
-                    .background(if (on) C.mainTint else Color.Transparent)
-                    .border(2.dp, if (on) C.main else C.line, CircleShape)
+                    .padding(bottom = 2.dp)
+                    .ledge(line, 2.dp, Corner.tile)
+                    .background(if (on) C.mainTint else C.surface, shape)
+                    .border(2.dp, line, shape)
                     .semantics {
                         contentDescription = "${p.label} cards"
                         selected = on
@@ -130,15 +138,15 @@ private fun PowerRow(chosen: Power, onPick: (Power) -> Unit) {
 @Composable
 private fun PerkBar(s: GameState, p: Power) {
     val n = Cards.ofPower(p).count { (s.col.cards[it.id]?.count ?: 0) > 0 }
-    Column(Modifier.fillMaxWidth()) {
+    Column(Modifier.fillMaxWidth().background(C.bgSoft, RoundedCornerShape(Corner.card)).padding(14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             T("${p.label}: ${p.perkName} perk", 16, C.ink, FontWeight.ExtraBold, Modifier.weight(1f))
             T("$n of 9", 14, C.sub, FontWeight.Bold)
         }
         T(p.perkText, 14, C.sub)
-        Spacer(Modifier.height(8.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            for (step in 0..2) Bar(((n - step * 3) / 3f).coerceIn(0f, 1f), C.gold, Modifier.weight(1f), height = 8.dp)
+        Spacer(Modifier.height(10.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            for (step in 0..2) Bar(((n - step * 3) / 3f).coerceIn(0f, 1f), C.gold, Modifier.weight(1f), height = 12.dp, track = C.surface)
         }
     }
 }
@@ -167,7 +175,7 @@ private fun CardDetail(s: GameState, d: CardDef, onCraft: (String) -> Unit) {
     if (have) {
         T("\"${d.flavor}\"", 16, C.ink, align = TextAlign.Center)
         Spacer(Modifier.height(16.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(32.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Stat(d.might, "Might")
             Stat(d.calm, "Calm")
         }
@@ -191,7 +199,10 @@ private fun CardDetail(s: GameState, d: CardDef, onCraft: (String) -> Unit) {
 
 @Composable
 private fun Stat(value: Int, label: String) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(
+        Modifier.width(112.dp).background(C.bgSoft, RoundedCornerShape(Corner.card)).padding(vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
         T("$value", 22, C.ink, FontWeight.ExtraBold)
         T(label, 12, C.sub, FontWeight.Bold)
     }

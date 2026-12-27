@@ -52,7 +52,7 @@ private val ALL_RULES = listOf(
     Triple("trophy", "Every locked minute is a hit", "Eight bosses, one for each trick apps use to keep you looking. Beat one and a piece of the valley comes back."),
     Triple("lock", "Lock it, get charge", "Phone locked: +1 charge every minute. 45 charge makes a Basic pack, and every +30 upgrades it up to Mythic."),
     Triple("chest", "Moss goes exploring", "The longer it stays locked, the better the crate he drags home. Wood, silver, gold, crystal."),
-    Triple("star", "On but calm is half speed", "Home screen, lock screen or an allowed app: +0.5 a minute. Staring at Screenless earns nothing."),
+    Triple("bolt", "On but calm is half speed", "Home screen, lock screen or an allowed app: +0.5 a minute. Staring at Screenless earns nothing."),
     Triple("shieldWarn", "Scrolling burns it", "A distracting app costs -2 a minute. Stay in one for 15 seconds and your charge and tiers wipe out."),
     Triple("moon", "Sleep Shield", "From 10 PM until your first pick-up after 4 AM, sleeping earns nothing and using your phone costs charge."),
     Triple("flame", "Hourly streaks", "Every hour without a slip grows your streak and your XP multiplier."),
@@ -89,12 +89,12 @@ fun Onboarding(
                 return@Column
             }
             Row(
-                Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp),
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 if (step > 0 && step < STEP_DONE) RoundGlyphButton("back", { step -= 1 })
-                Bar((step + 1f) / (STEP_DONE + 1f), C.main, Modifier.weight(1f), height = 8.dp)
+                Bar((step + 1f) / (STEP_DONE + 1f), C.main, Modifier.weight(1f))
             }
             AnimatedContent(
                 targetState = step,
@@ -106,7 +106,7 @@ fun Onboarding(
                 label = "step",
             ) { st ->
                 Column(
-                    Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
+                    Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center,
                 ) {
@@ -125,7 +125,7 @@ fun Onboarding(
                             BigRow("chest", "Moss brings loot home", "The longer the lock, the better the crate.")
                             BigRow("shieldWarn", "Scrolling burns it", "A distracting app costs you charge.")
                             Spacer(Modifier.height(16.dp))
-                            Quiet("All the rules", { allRules = true })
+                            Quiet("All the rules", { allRules = true }, color = C.mainInk)
                         }
                         STEP_BASELINE -> {
                             Moss(Mood.HAPPY, 130.dp)
@@ -135,7 +135,7 @@ fun Onboarding(
                             T("No judgement. It shows the time you win back.", 14, C.sub, align = TextAlign.Center)
                             Spacer(Modifier.height(24.dp))
                             for ((h, label) in listOf(2 to "1 to 2 hours a day", 4 to "3 to 4 hours a day", 6 to "5 to 6 hours a day", 8 to "7+ hours (ouch)")) {
-                                Choice(label, baseline == h, { baseline = h }, Modifier.fillMaxWidth().padding(vertical = 4.dp))
+                                Choice(label, baseline == h, { baseline = h }, Modifier.fillMaxWidth().padding(vertical = 4.dp).heightIn(min = 54.dp))
                             }
                         }
                         STEP_PERMS -> {
@@ -143,11 +143,11 @@ fun Onboarding(
                             Spacer(Modifier.height(8.dp))
                             T("Everything stays on your phone. Nothing is uploaded.", 14, C.sub, align = TextAlign.Center)
                             Spacer(Modifier.height(24.dp))
-                            AskRow("phone", "Usage Access", "Required. Shows which app is open and when the screen is on.", usageOk, null, onOpenUsage)
+                            AskRow("navApps", "Usage Access", "Required. Shows which app is open and when the screen is on.", usageOk, null, onOpenUsage)
                             Rule()
-                            AskRow("bell", "Notifications", "Recommended. Warns before a slip. Never buzzes to call you back.", notifOk, "Allow", onAskNotif)
+                            AskRow("shieldWarn", "Notifications", "Recommended. Warns before a slip. Never buzzes to call you back.", notifOk, "Allow", onAskNotif)
                             Rule()
-                            AskRow("info", "Rough location", "Optional. Checks your timezone so the Sleep Shield can't be dodged.", locOk, "Allow", onAskLoc)
+                            AskRow("moon", "Rough location", "Optional. Checks your timezone so the Sleep Shield can't be dodged.", locOk, "Allow", onAskLoc)
                         }
                         else -> {
                             Moss(Mood.HYPE, 210.dp, hat = "flower", wave = true)
@@ -181,7 +181,7 @@ fun Onboarding(
                         else -> step += 1
                     }
                 },
-                Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(top = 8.dp),
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 8.dp),
             )
             Spacer(Modifier.height(12.dp))
         }
@@ -212,15 +212,15 @@ private fun BigRow(icon: String, title: String, body: String) {
 
 /** A permission: what it is for, and a tick once it is given. [action] is null when the main button asks instead. */
 @Composable
-private fun AskRow(glyph: String, title: String, body: String, ok: Boolean, action: String?, onClick: () -> Unit) {
+private fun AskRow(icon: String, title: String, body: String, ok: Boolean, action: String?, onClick: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Box(Modifier.size(44.dp).background(if (ok) C.main else C.bgSoft, CircleShape), contentAlignment = Alignment.Center) {
-            if (ok) Glyph("check", 24.dp, Color.White, width = 3f) else Glyph(glyph, 24.dp, C.sub)
+            if (ok) Glyph("check", 24.dp, Color.White, width = 3f) else Icon(icon, 28.dp)
         }
         Column(Modifier.weight(1f)) {
             T(title, 16, C.ink, FontWeight.ExtraBold)
             T(body, 14, C.sub)
         }
-        if (!ok && action != null) Quiet(action, onClick, color = C.blueDk)
+        if (!ok && action != null) Solid(action, onClick, tone = Tone.SOFT, size = 14, padV = 10.dp)
     }
 }

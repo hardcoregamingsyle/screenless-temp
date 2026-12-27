@@ -75,11 +75,11 @@ if [ "$PART" = main ]; then
   shot journal 6
   shot pets 6; adb shell input swipe 360 1050 360 250 500; sleep 2; snap pets_more
   shot cards 6
-  tap 198 1215 2; snap cards_sheet
+  tap 198 1300 2; snap cards_sheet
   shot apps 14
   tap 540 1170 2; snap apps_sheet
   shot league 6
-  tap 788 400 2; snap friends
+  tap 788 346 2; snap friends
   shot you 6
   tap 540 298 2; snap you_avatars
   shot you 5 you_top

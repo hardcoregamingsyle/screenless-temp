@@ -41,8 +41,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
@@ -107,16 +107,22 @@ enum class Tone {
     LIGHT,
 }
 
-private fun toneFace(t: Tone): Color = when (t) { Tone.MAIN -> C.main; Tone.SOFT -> C.bgSoft; Tone.DANGER -> C.redTint; Tone.LIGHT -> C.onMain }
-private fun toneInk(t: Tone): Color = when (t) { Tone.MAIN -> C.onMain; Tone.SOFT -> C.main; Tone.DANGER -> C.redDk; Tone.LIGHT -> C.main }
-
-/** The soft shadow under the main button, in its own colour, so it sits on the page and not on a grey smear. */
-private fun Modifier.lift(height: Dp, shape: Shape, color: Color): Modifier =
-    shadow(height, shape, clip = false, ambientColor = color.copy(alpha = 0.6f), spotColor = color)
+private fun toneFace(t: Tone): Color = when (t) { Tone.MAIN -> C.main; Tone.SOFT -> C.surface; Tone.DANGER -> C.redTint; Tone.LIGHT -> Color.White }
+private fun toneInk(t: Tone): Color = when (t) { Tone.MAIN -> C.onMain; Tone.SOFT -> C.mainInk; Tone.DANGER -> C.redDk; Tone.LIGHT -> C.mainInk }
+private fun toneEdge(t: Tone): Color = when (t) { Tone.MAIN -> C.mainDk; Tone.SOFT -> C.line; Tone.DANGER -> C.redLine; Tone.LIGHT -> C.nightText }
+private fun toneDepth(t: Tone): Dp = if (t == Tone.SOFT) 2.dp else 4.dp
 
 /**
- * A full button: flat, rounded, words as they are written. It gives a little under the finger.
- * [glyph] is a one-colour picture drawn before the words.
+ * The solid edge under something that can be pressed: its own darker shade, no blur. Put it after a bottom
+ * padding of [depth], so that the edge has room, and before the face's background.
+ */
+fun Modifier.ledge(color: Color, depth: Dp, radius: Dp): Modifier = drawBehind {
+    drawRoundRect(color, Offset(0f, depth.toPx()), size, CornerRadius(radius.toPx()))
+}
+
+/**
+ * A full button: a flat face on a solid edge, words as they are written. Pressed, the face goes down onto
+ * the edge. [glyph] is a one-colour picture drawn before the words.
  */
 @Composable
 fun Solid(
@@ -132,17 +138,19 @@ fun Solid(
     val src = remember { MutableInteractionSource() }
     val pressed by src.collectIsPressedAsState()
     LaunchedEffect(pressed) { if (pressed && enabled) Feel.tap() }
-    val down = pressed && enabled
-    val scale by animateFloatAsState(if (down) 0.97f else 1f, spring(dampingRatio = 0.5f, stiffness = 700f), label = "give")
-    val rise by animateDpAsState(if (!enabled || tone != Tone.MAIN) 0.dp else if (down) 2.dp else 8.dp, label = "rise")
+    val depth = toneDepth(tone)
+    val sinking by animateDpAsState(if (pressed && enabled) depth else 0.dp, tween(70), label = "sink")
+    val sink = sinking.coerceIn(0.dp, depth)
     val shape = RoundedCornerShape(Corner.button)
     val face = if (enabled) toneFace(tone) else C.locked
     val ink = if (enabled) toneInk(tone) else C.faint
+    val edge = if (enabled) toneEdge(tone) else C.lockedDk
     Box(
         modifier
-            .graphicsLayer { scaleX = scale; scaleY = scale }
-            .lift(rise, shape, C.main)
+            .padding(top = sink, bottom = depth - sink)
+            .ledge(edge, depth - sink, Corner.button)
             .background(face, shape)
+            .then(if (tone == Tone.SOFT && enabled) Modifier.border(BorderStroke(2.dp, edge), shape) else Modifier)
             .clip(shape)
             .clickable(interactionSource = src, indication = null, enabled = enabled, role = Role.Button, onClick = onClick)
             .padding(horizontal = 20.dp, vertical = padV),
@@ -203,10 +211,11 @@ fun HoldButton(
     Box(
         modifier
             .graphicsLayer {
-                val s = 1f + p.value * 0.03f
-                scaleX = s; scaleY = s - p.value * 0.05f
+                val s = 1f + p.value * 0.02f
+                scaleX = s; scaleY = s - p.value * 0.03f
             }
-            .lift(if (down) 2.dp else 8.dp, shape, C.main)
+            .padding(top = if (down) 4.dp else 0.dp, bottom = if (down) 0.dp else 4.dp)
+            .ledge(C.mainDk, if (down) 0.dp else 4.dp, Corner.button)
             .clip(shape)
             .background(C.main)
             .drawBehind { drawRect(fill, size = Size(size.width * p.value, size.height)) }
@@ -231,8 +240,8 @@ fun HoldButton(
 }
 
 /**
- * A panel: a hairline round a warm white. Give it [onClick] and it is lifted a little off the page, so that
- * nothing looks pressable unless it is. Tints are laid over the paper, never see-through.
+ * A panel with a clear 2dp line round it. Give it [onClick] and it stands on an edge like every other thing
+ * you can press, so that nothing looks pressable unless it is. Tints are laid over the paper, never see-through.
  */
 @Composable
 fun Card(
@@ -247,8 +256,9 @@ fun Card(
     val shape = RoundedCornerShape(radius)
     val face = color.compositeOver(C.bg)
     val line = border.compositeOver(face)
-    val press = if (onClick == null) modifier else modifier.bouncy(onClick, pressedScale = 0.98f).lift(3.dp, shape, C.lineDk)
-    Column(press.fillMaxWidth().background(face, shape).border(BorderStroke(1.5.dp, line), shape).padding(pad), content = content)
+    val press = if (onClick == null) modifier else modifier.bouncy(onClick, pressedScale = 0.98f)
+    val edged = if (onClick == null) Modifier else Modifier.padding(bottom = 2.dp).ledge(line, 2.dp, radius)
+    Column(press.fillMaxWidth().then(edged).background(face, shape).border(BorderStroke(2.dp, line), shape).padding(pad), content = content)
 }
 
 /** A quiet second choice: words only, with room around them to hit. */
@@ -260,16 +270,19 @@ fun Quiet(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, colo
 }
 
 /**
- * One of a few to pick from. The picked one is filled with the main colour, the same everywhere. With
- * [toggle] it is one of many switches that can all be on, so "on" is a tint and a tick, not a solid block.
+ * One of a few to pick from, the same everywhere: a white key on an edge, and the picked one tinted and ringed
+ * in the main colour, never a dark block. With [toggle] it is one of many switches that can all be on, and
+ * each that is on carries a tick.
  */
 @Composable
 fun Choice(text: String, on: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, icon: String? = null, toggle: Boolean = false) {
-    val shape = RoundedCornerShape(Corner.tile)
-    val face by animateColorAsState(if (!on) C.bgSoft else if (toggle) C.mainTint else C.main, label = "face")
-    val ink by animateColorAsState(if (!on) C.sub else if (toggle) C.main else C.onMain, label = "ink")
+    val shape = RoundedCornerShape(Corner.button)
+    val face by animateColorAsState(if (on) C.mainTint else C.surface, label = "face")
+    val line by animateColorAsState(if (on) C.main else C.line, label = "line")
+    val ink by animateColorAsState(if (on) C.mainInk else C.sub, label = "ink")
     Row(
-        modifier.bouncy(onClick).background(face, shape).heightIn(min = 44.dp).padding(horizontal = 14.dp, vertical = 10.dp),
+        modifier.bouncy(onClick).padding(bottom = 2.dp).ledge(line, 2.dp, Corner.button).background(face, shape)
+            .border(BorderStroke(2.dp, line), shape).heightIn(min = 46.dp).padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
     ) {
@@ -304,46 +317,52 @@ fun ListRow(
     }
 }
 
-/** The line drawing that stands for each small picture in the app's own furniture. */
-private val MONO = mapOf(
-    "star" to "starMono", "chest" to "chestMono", "trophy" to "tabLeague", "lock" to "lock", "shield" to "tabApps",
-    "flame" to "flameMono", "moon" to "moonMono", "shieldWarn" to "warnMono", "gem" to "gemMono", "bolt" to "boltMono",
-    "pack" to "tabCards", "navCards" to "tabCards", "map" to "mapMono",
-)
-
-/** A small picture in a soft round. Pictures with no line drawing are shown as they are. */
+/** A small colour picture in a soft rounded square. */
 @Composable
 fun Badge(icon: String, size: Dp = 40.dp, faded: Boolean = false) {
-    val mono = MONO[icon]
-    Box(Modifier.size(size).background(C.bgSoft, CircleShape), contentAlignment = Alignment.Center) {
-        if (mono != null) Glyph(mono, size * 0.55f, if (faded) C.idle else C.main, width = 1.9f)
-        else Icon(icon, size * 0.7f, grey = faded)
+    Box(Modifier.size(size).background(C.bgSoft, RoundedCornerShape(Corner.tile)), contentAlignment = Alignment.Center) {
+        if (Art.icon(icon).isNotEmpty()) Icon(icon, size * 0.68f, grey = faded, alpha = if (faded) 0.6f else 1f)
+        else Glyph("mapMono", size * 0.55f, if (faded) C.idle else C.main, width = 2.2f)
     }
 }
 
-/** The hairline between list lines. */
+/** The line between list lines. */
 @Composable
 fun Rule(modifier: Modifier = Modifier) {
-    Box(modifier.fillMaxWidth().height(1.dp).background(C.line))
+    Box(modifier.fillMaxWidth().height(2.dp).background(C.bgSoft))
 }
 
-/** A small "?" that opens the rules, so that screens do not have to carry them. */
+/** A small "?" key that opens the rules, so that screens do not have to carry them. */
 @Composable
 fun InfoDot(onClick: () -> Unit, modifier: Modifier = Modifier, color: Color = C.faint) {
+    val shape = RoundedCornerShape(Corner.tile)
+    val paper = color == C.faint
     Box(modifier.size(44.dp).bouncy(onClick).semantics { contentDescription = "How this works" }, contentAlignment = Alignment.CenterEnd) {
-        Box(Modifier.size(24.dp).border(BorderStroke(1.5.dp, color), CircleShape), contentAlignment = Alignment.Center) {
-            T("?", 14, color, FontWeight.ExtraBold)
+        val key = if (paper) {
+            Modifier.padding(bottom = 2.dp).ledge(C.line, 2.dp, Corner.tile).background(C.surface, shape).border(BorderStroke(2.dp, C.line), shape)
+        } else {
+            Modifier.border(BorderStroke(2.dp, color), shape)
+        }
+        Box(key.size(30.dp), contentAlignment = Alignment.Center) {
+            T("?", 15, color, FontWeight.Black)
         }
     }
 }
 
-/** A progress bar: a flat fill in a flat track. */
+/** A progress bar: a thick round fill with a stripe of light along it. */
 @Composable
-fun Bar(progress: Float, color: Color, modifier: Modifier = Modifier, height: Dp = 10.dp, track: Color = C.line) {
+fun Bar(progress: Float, color: Color, modifier: Modifier = Modifier, height: Dp = 14.dp, track: Color = C.locked) {
     val p by animateFloatAsState(progress.coerceIn(0f, 1f), tween(700, easing = FastOutSlowInEasing), label = "bar")
     Box(modifier.fillMaxWidth().height(height).clip(CircleShape).background(track)) {
         if (p > 0.001f) {
-            Box(Modifier.fillMaxHeight().fillMaxWidth(p.coerceAtLeast(height.value / 400f + 0.02f)).clip(CircleShape).background(color))
+            Box(Modifier.fillMaxHeight().fillMaxWidth(p.coerceAtLeast(height.value / 400f + 0.02f)).clip(CircleShape).background(color)) {
+                if (height >= 10.dp) {
+                    Box(
+                        Modifier.padding(start = height / 2, end = height / 2, top = height * 0.2f).fillMaxWidth().height(height * 0.22f)
+                            .background(Color.White.copy(alpha = 0.38f), CircleShape),
+                    )
+                }
+            }
         }
     }
 }

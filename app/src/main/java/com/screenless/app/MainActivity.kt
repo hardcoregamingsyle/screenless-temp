@@ -1,5 +1,11 @@
 package com.screenless.app
 
+import com.screenless.app.ui.MossHead
+import com.screenless.app.ui.Icon
+import com.screenless.app.ui.Avatar
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.border
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import android.Manifest
@@ -233,10 +239,14 @@ private fun Root(shot: String?) {
     LaunchedEffect(launching) { if (!launching) dim(ctx, false) }
     // The clock and battery turn white over the dark scenes.
     val dark = launching || pack != null || (found != null && !atEnd)
-    DisposableEffect(dark) {
+    // Home's sky runs up under them on a phone, so they also turn white over a night sky there.
+    var darkSky by remember { mutableStateOf(false) }
+    val covering = journalOpen || petsOpen || authOpen || found != null
+    val whiteClock = dark || (darkSky && tab == 0 && !covering)
+    DisposableEffect(whiteClock, dark) {
         (ctx as? Activity)?.window?.let { w ->
             WindowCompat.getInsetsController(w, w.decorView).apply {
-                isAppearanceLightStatusBars = !dark
+                isAppearanceLightStatusBars = !whiteClock
                 isAppearanceLightNavigationBars = !dark
             }
         }
@@ -402,6 +412,8 @@ private fun Root(shot: String?) {
                         onSetGoal = { m -> Store.update { Actions.setGoal(it, m) } },
                         onSetPlan = { p -> Store.update { Actions.setPlan(it, p) } },
                         onOpenPets = { petsOpen = true },
+                        underStatus = !wide,
+                        onSky = { darkSky = it },
                     )
                     1 -> CollectionScreen(s) { id ->
                         if (Store.tryUpdate { Actions.craft(it, id) }) rarityFeel(Rarity.EPIC.ordinal) else Feel.nope()
@@ -420,7 +432,7 @@ private fun Root(shot: String?) {
                     )
                     else -> YouScreen(s, usageOk, locOk, notifOk, overlayOk, youActions)
                 } }
-                Box(Modifier.align(Alignment.TopCenter).padding(top = 8.dp)) {
+                Box(Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 8.dp)) {
                     // Numbered, so the same words twice in a row are still two messages.
                     key(toastNo) {
                         ToastBanner(
@@ -443,16 +455,17 @@ private fun Root(shot: String?) {
         if (wide) {
             Row(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
                 Box {
-                    SideNav(tab, ready, onTab)
+                    SideNav(tab, ready, s.meta.avatar, onTab)
                     SheetShade(Modifier.matchParentSize())
                 }
                 screen(Modifier.weight(1f).fillMaxHeight())
             }
         } else {
-            Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
+            // Home's picture goes to the very top of the phone. Every other tab keeps clear of the clock.
+            Column(Modifier.fillMaxSize().then(if (tab == 0) Modifier else Modifier.statusBarsPadding()).navigationBarsPadding()) {
                 screen(Modifier.weight(1f).fillMaxWidth())
                 Box {
-                    BottomNav(tab, ready, onTab)
+                    BottomNav(tab, ready, s.meta.avatar, onTab)
                     SheetShade(Modifier.matchParentSize())
                 }
             }
@@ -517,11 +530,11 @@ private fun Root(shot: String?) {
 }
 
 private val NAV = listOf(
-    Triple("Home", "tabHome", 0),
-    Triple("Cards", "tabCards", 1),
-    Triple("Apps", "tabApps", 2),
-    Triple("League", "tabLeague", 3),
-    Triple("You", "tabYou", 4),
+    Triple("Home", "navHome", 0),
+    Triple("Cards", "navCards", 1),
+    Triple("Apps", "navApps", 2),
+    Triple("League", "navLeague", 3),
+    Triple("You", "navYou", 4),
 )
 
 private fun hourNow(): Float = LocalTime.now().let { it.hour + it.minute / 60f }
@@ -544,43 +557,54 @@ private fun openOverlaySettings(ctx: Context) {
 }
 
 @Composable
-private fun NavItem(label: String, icon: String, i: Int, on: Boolean, ready: Boolean, modifier: Modifier, onSelect: (Int) -> Unit) {
-    val ink by animateColorAsState(if (on) C.main else C.idle, label = "navink")
+private fun NavItem(label: String, icon: String, i: Int, on: Boolean, ready: Boolean, avatar: Int, modifier: Modifier, onSelect: (Int) -> Unit) {
+    val ink by animateColorAsState(if (on) C.mainInk else C.sub, label = "navink")
     val pop by animateFloatAsState(if (on) 1.08f else 1f, spring(dampingRatio = 0.45f, stiffness = 500f), label = "pop")
-    Box(modifier.bouncy({ onSelect(i) }, pressedScale = 0.92f).padding(vertical = 6.dp), contentAlignment = Alignment.Center) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Box(Modifier.size(28.dp).graphicsLayer { scaleX = pop; scaleY = pop }, contentAlignment = Alignment.Center) {
-                Glyph(icon, 26.dp, ink, width = if (on) 2.4f else 1.8f)
-                if (i == 0 && ready) Box(Modifier.align(Alignment.TopEnd).size(8.dp).background(C.orange, CircleShape))
+    val shape = RoundedCornerShape(Corner.tile)
+    Box(modifier.bouncy({ onSelect(i) }, pressedScale = 0.92f).padding(vertical = 2.dp), contentAlignment = Alignment.Center) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Box(
+                Modifier.size(52.dp, 36.dp)
+                    .then(if (on) Modifier.background(C.mainTint, shape).border(BorderStroke(2.dp, C.mainLine), shape) else Modifier),
+                contentAlignment = Alignment.Center,
+            ) {
+                Box(Modifier.size(30.dp).graphicsLayer { scaleX = pop; scaleY = pop }, contentAlignment = Alignment.Center) {
+                    when (i) {
+                        0 -> MossHead(30.dp)
+                        4 -> Avatar(avatar, 28.dp)
+                        else -> Icon(icon, 28.dp)
+                    }
+                    if (i == 0 && ready) Box(Modifier.align(Alignment.TopEnd).size(9.dp).background(C.red, CircleShape))
+                }
             }
-            T(label, 12, ink, if (on) FontWeight.Black else FontWeight.SemiBold, maxLines = 1)
+            T(label, 12, ink, if (on) FontWeight.Black else FontWeight.ExtraBold, maxLines = 1)
         }
     }
 }
 
 /** The same five tabs down the side, for wide screens. */
 @Composable
-private fun SideNav(selected: Int, ready: Boolean, onSelect: (Int) -> Unit) {
+private fun SideNav(selected: Int, ready: Boolean, avatar: Int, onSelect: (Int) -> Unit) {
     Row(Modifier.fillMaxHeight().background(C.bg)) {
         Column(
             Modifier.fillMaxHeight().width(92.dp).verticalScroll(rememberScrollState()).padding(horizontal = 8.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            for ((label, icon, i) in NAV) NavItem(label, icon, i, i == selected, ready, Modifier.fillMaxWidth(), onSelect)
+            for ((label, icon, i) in NAV) NavItem(label, icon, i, i == selected, ready, avatar, Modifier.fillMaxWidth(), onSelect)
         }
-        Box(Modifier.fillMaxHeight().width(1.dp).background(C.line))
+        Box(Modifier.fillMaxHeight().width(2.dp).background(C.line))
     }
 }
 
 @Composable
-private fun BottomNav(selected: Int, ready: Boolean, onSelect: (Int) -> Unit) {
+private fun BottomNav(selected: Int, ready: Boolean, avatar: Int, onSelect: (Int) -> Unit) {
     Column(Modifier.fillMaxWidth().background(C.bg)) {
-        Box(Modifier.fillMaxWidth().height(1.dp).background(C.line))
+        Box(Modifier.fillMaxWidth().height(2.dp).background(C.line))
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
             horizontalArrangement = Arrangement.SpaceAround,
         ) {
-            for ((label, icon, i) in NAV) NavItem(label, icon, i, i == selected, ready, Modifier.weight(1f), onSelect)
+            for ((label, icon, i) in NAV) NavItem(label, icon, i, i == selected, ready, avatar, Modifier.weight(1f), onSelect)
         }
     }
 }

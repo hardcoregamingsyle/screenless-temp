@@ -21,7 +21,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -80,21 +79,24 @@ fun FriendsCard(s: GameState, onAdd: (String) -> Boolean, onRemove: (String) -> 
         T("Real people. Swap codes to compare.", 14, C.sub)
         Spacer(Modifier.height(8.dp))
         for ((i, r) in rows.withIndex()) {
-            if (i > 0) { if (r.you || rows[i - 1].you) Spacer(Modifier.height(1.dp)) else Rule() }
-            Column(
-                Modifier.fillMaxWidth()
-                    .background(if (r.you) C.mainTint else Color.Transparent, RoundedCornerShape(Corner.tile))
-                    .then(if (r.you) Modifier else Modifier.bouncy({ open = if (open == r.name) null else r.name }, pressedScale = 0.98f))
-                    .padding(8.dp),
+            if (i > 0) Spacer(Modifier.height(8.dp))
+            // A friend's line is a key that opens "remove"; your own is only tinted and ringed.
+            val toggle: (() -> Unit)? = if (r.you) null else ({ open = if (open == r.name) null else r.name })
+            Card(
+                color = if (r.you) C.mainTint else C.surface,
+                border = if (r.you) C.main else C.line,
+                pad = 8.dp,
+                onClick = toggle,
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    T("${i + 1}", 16, if (i == 0) C.goldDk else C.sub, FontWeight.ExtraBold, Modifier.width(24.dp), TextAlign.Center)
-                    Avatar(r.avatar, 36.dp)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    // An old code does not count this week, so it wins no medal.
+                    PlaceMark(i + 1, r.fresh, if (r.you) C.mainInk else C.sub)
+                    Avatar(r.avatar, 40.dp)
                     Column(Modifier.weight(1f)) {
                         T(if (r.you && r.name != "You") "${r.name} (you)" else r.name, 16, C.ink, FontWeight.ExtraBold, maxLines = 1)
                         T("${r.flame} day flame · ${Raid.restored(r.wins)}/${Raid.BOSSES.size} of the valley", 12, C.sub, maxLines = 1)
                     }
-                    T(if (r.fresh) "${r.xp} XP" else "old code", 14, C.sub, FontWeight.Bold)
+                    T(if (r.fresh) "${r.xp} XP" else "old code", 14, if (r.you) C.mainInk else C.sub, FontWeight.Bold)
                 }
                 AnimatedVisibility(open == r.name && !r.you) {
                     Quiet("Remove from my board", { open = null; onRemove(r.name) }, color = C.redDk)
@@ -128,7 +130,7 @@ fun FriendsCard(s: GameState, onAdd: (String) -> Boolean, onRemove: (String) -> 
                 { share(ctx, "Beat this. ${s.league.weekXp.toInt()} XP off my phone this week and a ${s.adv.flame} day flame.\nMy Screenless code: $code") },
                 Modifier.fillMaxWidth(),
             )
-            Quiet("Change my name", { nick = myName; naming = true }, Modifier.fillMaxWidth(), color = C.main)
+            Quiet("Change my name", { nick = myName; naming = true }, Modifier.fillMaxWidth(), color = C.mainInk)
         }
         Spacer(Modifier.height(24.dp))
         Field("Friend's code", text, { text = it; note = null }, ime = ImeAction.Done, onImeDone = { add() })
@@ -140,7 +142,7 @@ fun FriendsCard(s: GameState, onAdd: (String) -> Boolean, onRemove: (String) -> 
 
 @Composable
 fun CodeBox(code: String, modifier: Modifier = Modifier) {
-    Box(modifier.fillMaxWidth().background(C.bgSoft, RoundedCornerShape(Corner.tile)).padding(vertical = 12.dp), contentAlignment = Alignment.Center) {
+    Box(modifier.fillMaxWidth().background(C.bgSoft, RoundedCornerShape(Corner.card)).padding(vertical = 14.dp), contentAlignment = Alignment.Center) {
         T(code, 18, C.ink, FontWeight.ExtraBold, spacing = 1.4f, align = TextAlign.Center)
     }
 }
@@ -179,7 +181,7 @@ fun DeskCard(s: GameState, onRedeem: (String) -> Actions.DeskResult) {
         Spacer(Modifier.height(8.dp))
         Field("Laptop code", text, { text = it; note = null }, ime = ImeAction.Done, onImeDone = { go() })
         Spacer(Modifier.height(8.dp))
-        Solid("Land the hits", { go() }, Modifier.fillMaxWidth(), enabled = text.isNotBlank())
+        Solid("Land the hits", { go() }, Modifier.fillMaxWidth(), tone = Tone.SOFT, enabled = text.isNotBlank())
         note?.let { (t, ok) -> T(t, 14, if (ok) C.greenDk else C.redDk, FontWeight.Bold) }
     }
 }

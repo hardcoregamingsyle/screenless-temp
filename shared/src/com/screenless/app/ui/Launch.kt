@@ -120,7 +120,7 @@ fun LaunchScreen(hour: Float, line: String, sub: String, hat: String, onArmed: (
             val w = size.width
             val h = size.height
             fun up(low: Color, space: Color, night: Color) = lerp(lerp(low, space, high), night, d)
-            drawRect(Brush.verticalGradient(listOf(up(sky.top, C.night900, Color(0xFF060C08)), up(sky.low, C.nightSoft, C.night900))))
+            drawRect(Brush.verticalGradient(listOf(up(sky.top, C.night900, C.night900.darken(0.55f)), up(sky.low, C.nightSoft, C.night900))))
             for (s in DUST) {
                 val a = maxOf(high * 0.9f, sky.dark * 0.5f) * (0.35f + 0.45f * sin(t * 1.3f + s[3]).coerceAtLeast(0f)) * (1f - d * 0.35f)
                 // The far stars drift down a little, so the climb still reads up here.
@@ -204,7 +204,7 @@ fun LaunchScreen(hour: Float, line: String, sub: String, hat: String, onArmed: (
             FxLayer(fx)
         }
         Column(
-            Modifier.fillMaxSize().padding(horizontal = 20.dp).padding(top = 32.dp).graphicsLayer { alpha = dark.value },
+            Modifier.fillMaxSize().padding(horizontal = 16.dp).padding(top = 32.dp).graphicsLayer { alpha = dark.value },
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {

@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -142,12 +141,12 @@ fun AppsScreen(
     }
 
     Box(Modifier.fillMaxSize()) {
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
             val p = progress
             Spacer(Modifier.height(8.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 T("Apps", 28, C.ink, FontWeight.ExtraBold, Modifier.weight(1f))
-                if (p == null) Quiet("Check again", { AutoScan.run(ctx, true) }, color = C.main)
+                if (p == null) Quiet("Check again", { AutoScan.run(ctx, true) }, color = C.mainInk)
                 InfoDot({ rules = true })
             }
             if (p == null) {
@@ -155,7 +154,7 @@ fun AppsScreen(
             } else {
                 T("Checking your apps… ${p.first} of ${p.second}", 14, C.ink, FontWeight.ExtraBold)
                 Spacer(Modifier.height(8.dp))
-                Bar(if (p.second == 0) 0f else p.first.toFloat() / p.second, C.green, height = 8.dp)
+                Bar(if (p.second == 0) 0f else p.first.toFloat() / p.second, C.green)
             }
             Spacer(Modifier.height(16.dp))
             // Scrolls sideways when large letters or big counts make the three too wide.
@@ -164,10 +163,9 @@ fun AppsScreen(
                     Choice(n, filter == i, { filter = i })
                 }
             }
-            Spacer(Modifier.height(8.dp))
-            list.forEachIndexed { i, r ->
-                if (i > 0) Rule()
-                AppRowView(r) { shown = r; open = true }
+            Spacer(Modifier.height(12.dp))
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                for (r in list) AppRowView(r) { shown = r; open = true }
             }
             if (list.isEmpty() && rows.isNotEmpty()) {
                 T(if (filter == 2) "Nothing is blocked." else "Nothing is allowed.", 16, C.sub, modifier = Modifier.padding(vertical = 24.dp))
@@ -193,20 +191,22 @@ fun AppsScreen(
     }
 }
 
-/** One app. Only the blocked ones are marked. */
+/** One app, as a white row that can be tapped. Only the blocked ones are marked. */
 @Composable
 private fun AppRowView(r: AppRow, onClick: () -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().bouncy(onClick, pressedScale = 0.98f).heightIn(min = 64.dp).padding(vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        AppIcon(r.pkg, r.label, 40.dp)
-        Column(Modifier.weight(1f)) {
-            T(r.label, 16, C.ink, FontWeight.ExtraBold, maxLines = 1)
-            T(r.kind.label + if (r.pinned != null) "  ·  set by you" else "", 14, C.sub, maxLines = 1)
+    Card(pad = 12.dp, onClick = onClick) {
+        Row(
+            Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            AppIcon(r.pkg, r.label, 40.dp)
+            Column(Modifier.weight(1f)) {
+                T(r.label, 16, C.ink, FontWeight.ExtraBold, maxLines = 1)
+                T(r.kind.label + if (r.pinned != null) "  ·  set by you" else "", 14, C.sub, maxLines = 1)
+            }
+            if (r.effective == Side.BLOCK) Pill("Blocked", C.redTint, C.redDk)
         }
-        if (r.effective == Side.BLOCK) Pill("Blocked", C.redTint, C.redDk)
     }
 }
 
@@ -232,18 +232,18 @@ private fun AppDetail(r: AppRow, onAllow: () -> Unit, onBlock: () -> Unit, onCle
     // Nothing is shown until the reasons are read, so the block does not flash up and vanish.
     if (checks.isNotEmpty() && !(checks.size == 1 && checks[0].title.startsWith("Recognised"))) {
         Spacer(Modifier.height(16.dp))
-        Rule()
-        Spacer(Modifier.height(12.dp))
-        T("Why", 16, C.ink, FontWeight.ExtraBold, Modifier.fillMaxWidth())
-        Spacer(Modifier.height(4.dp))
-        for (c in checks.take(5)) {
-            Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
-                Box(
-                    Modifier.padding(top = 4.dp).size(8.dp).background(if (c.delta > 0) C.green else if (c.delta < 0) C.red else C.faint, CircleShape),
-                )
-                Column {
-                    T(c.title, 14, C.ink, FontWeight.Bold)
-                    T(c.detail, 12, C.sub)
+        Column(Modifier.fillMaxWidth().background(C.bgSoft, RoundedCornerShape(Corner.card)).padding(14.dp)) {
+            T("Why", 16, C.ink, FontWeight.ExtraBold, Modifier.fillMaxWidth())
+            Spacer(Modifier.height(4.dp))
+            for (c in checks.take(5)) {
+                Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
+                    Box(
+                        Modifier.padding(top = 4.dp).size(8.dp).background(if (c.delta > 0) C.green else if (c.delta < 0) C.red else C.faint, CircleShape),
+                    )
+                    Column {
+                        T(c.title, 14, C.ink, FontWeight.Bold)
+                        T(c.detail, 12, C.sub)
+                    }
                 }
             }
         }

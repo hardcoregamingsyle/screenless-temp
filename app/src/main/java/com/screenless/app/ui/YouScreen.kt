@@ -12,16 +12,20 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -30,7 +34,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -39,6 +45,7 @@ import com.screenless.app.data.Cards
 import com.screenless.app.data.GameState
 import com.screenless.app.engine.Actions
 import com.screenless.app.engine.Nest
+import com.screenless.app.engine.Raid
 import com.screenless.app.engine.Rules
 import kotlin.math.max
 
@@ -68,8 +75,10 @@ private enum class YouSheet { AVATAR, HOW, TRICKS, SHOP }
 fun Toggle(on: Boolean, onChange: (Boolean) -> Unit) {
     val x by animateDpAsState(if (on) 22.dp else 0.dp, spring(dampingRatio = 0.6f, stiffness = 600f), label = "tx")
     val bg by animateColorAsState(if (on) C.main else C.lockedDk, label = "tbg")
+    val edge by animateColorAsState(if (on) C.mainDk else C.idle, label = "tedge")
     Box(
-        Modifier.width(52.dp).height(30.dp).background(bg, CircleShape).bouncy({ onChange(!on) }, pressedScale = 0.94f).padding(3.dp),
+        Modifier.width(52.dp).height(32.dp).bouncy({ onChange(!on) }, pressedScale = 0.94f)
+            .padding(bottom = 2.dp).ledge(edge, 2.dp, 15.dp).background(bg, CircleShape).padding(3.dp),
     ) {
         Box(Modifier.offset(x = x).size(24.dp).background(Color.White, CircleShape))
     }
@@ -85,100 +94,104 @@ fun YouScreen(s: GameState, hasUsage: Boolean, hasLocation: Boolean, notificatio
     val close = { sheet = null }
 
     Box(Modifier.fillMaxSize()) {
-        Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(32.dp),
-        ) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+            // The strip of valley runs edge to edge; everything under it keeps the side margin.
             Header(s) { sheet = YouSheet.AVATAR }
 
-            if (acct == null) {
-                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    T("Create your profile", 22, C.ink, FontWeight.ExtraBold)
-                    T("Put your name on it. Accounts stay on this phone.", 14, C.sub)
-                    Solid("Sign up or log in", a.openAuth, Modifier.fillMaxWidth())
+            Column(
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 16.dp, bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(24.dp),
+            ) {
+                if (acct == null) {
+                    Panel {
+                        T("Create your profile", 22, C.ink, FontWeight.ExtraBold)
+                        T("Put your name on it. Accounts stay on this phone.", 14, C.sub)
+                        Solid("Sign up or log in", a.openAuth, Modifier.fillMaxWidth())
+                    }
                 }
-            }
 
-            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    BigStat("flame", "${s.adv.bestFlame} days", "longest flame", Modifier.weight(1f))
-                    BigStat("navCards", "$owned/${Cards.all.size}", "cards found", Modifier.weight(1f))
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        BigStat("flame", "${s.adv.bestFlame} days", "Longest flame", Modifier.weight(1f))
+                        BigStat("navCards", "$owned/${Cards.all.size}", "Cards found", Modifier.weight(1f))
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        BigStat("packGem", s.forge.totalPacks.toString(), "Packs opened", Modifier.weight(1f))
+                        BigStat("shieldWarn", s.meta.totalSlips.toString(), "Slips so far", Modifier.weight(1f))
+                    }
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    BigStat("pack", s.forge.totalPacks.toString(), "packs opened", Modifier.weight(1f))
-                    BigStat("shieldWarn", s.meta.totalSlips.toString(), "slips so far", Modifier.weight(1f))
-                }
-            }
 
-            Today(s)
-            TimeBack(s)
-            CleanStreak(s)
+                Today(s)
+                TimeBack(s)
+                CleanStreak(s)
 
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                T("Moss's wardrobe", 22, C.ink, FontWeight.ExtraBold)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    for (hat in Actions.HATS) HatTile(s, hat, { a.hat(hat.id) }, Modifier.weight(1f))
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    T("Moss's wardrobe", 22, C.ink, FontWeight.ExtraBold)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        for (hat in Actions.HATS) HatTile(s, hat, { a.hat(hat.id) }, Modifier.weight(1f))
+                    }
                 }
-            }
 
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    T("Shop", 22, C.ink, FontWeight.ExtraBold, Modifier.weight(1f))
-                    InfoDot({ sheet = YouSheet.SHOP })
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Icon("shop", 32.dp)
+                        T("Shop", 22, C.ink, FontWeight.ExtraBold, Modifier.weight(1f))
+                        Icon("gem", 20.dp)
+                        T("${s.meta.gems}", 16, C.blueDk, FontWeight.Black)
+                        InfoDot({ sheet = YouSheet.SHOP })
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        ShopTile("snow", "Streak Freeze", "Saves a streak once", Actions.FREEZE_PRICE, s.meta.streakFreezes, Actions.MAX_FREEZES, s.meta.gems, a.buyFreeze, Modifier.weight(1f))
+                        ShopTile("shield", "Charge Guard", "Covers one slip", Actions.GUARD_PRICE, s.meta.guards, Actions.MAX_GUARDS, s.meta.gems, a.buyGuard, Modifier.weight(1f))
+                    }
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    ShopTile("snow", "Streak Freeze", "Saves a streak once", Actions.FREEZE_PRICE, s.meta.streakFreezes, Actions.MAX_FREEZES, s.meta.gems, a.buyFreeze, Modifier.weight(1f))
-                    ShopTile("shield", "Charge Guard", "Covers one slip", Actions.GUARD_PRICE, s.meta.guards, Actions.MAX_GUARDS, s.meta.gems, a.buyGuard, Modifier.weight(1f))
-                }
-            }
 
-            Column {
-                ListRow("How it works", note = "Charging, bosses, odds and sleep", onClick = { sheet = YouSheet.HOW }) { Glyph("chevR", 16.dp, C.faint) }
-                Rule()
-                ListRow("The tricks this app uses on you", onClick = { sheet = YouSheet.TRICKS }) { Glyph("chevR", 16.dp, C.faint) }
-                Rule()
-                ListRow("Laptop code", onClick = { laptop = !laptop }) { Glyph(if (laptop) "chevD" else "chevR", 16.dp, C.faint) }
-                AnimatedVisibility(laptop, enter = expandVertically(), exit = shrinkVertically()) {
-                    Box(Modifier.padding(bottom = 8.dp)) { DeskCard(s, a.redeem) }
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    LinkKey("bolt", "How it works", "Charging, bosses, odds and sleep", "chevR") { sheet = YouSheet.HOW }
+                    LinkKey("chest", "The tricks this app uses on you", null, "chevR") { sheet = YouSheet.TRICKS }
+                    LinkKey("lock", "Laptop code", null, if (laptop) "chevD" else "chevR") { laptop = !laptop }
+                    AnimatedVisibility(laptop, enter = expandVertically(), exit = shrinkVertically()) {
+                        Box(Modifier.padding(bottom = 8.dp)) { DeskCard(s, a.redeem) }
+                    }
                 }
-            }
 
-            Column {
-                T("Settings", 22, C.ink, FontWeight.ExtraBold)
-                ListRow("Sound", note = "Follows your ringer. On silent, nothing plays.") { Toggle(s.meta.soundOn, a.setSound) }
-                Rule()
-                ListRow("Vibration", note = "Taps, hits and card reveals you can feel.") { Toggle(s.meta.buzzOn, a.setBuzz) }
-                Rule()
-                ListRow("Less motion", note = "No shaking or flashing, smaller bursts.") { Toggle(s.meta.calmOn, a.setCalm) }
-                Rule()
-                ListRow("Moss steps in", note = "Asks when a scroll app opens. Needs Android's \"display over other apps\" permission.") {
-                    Toggle(s.meta.stepInOn && stepInOk, a.setStepIn)
+                Column {
+                    T("Settings", 22, C.ink, FontWeight.ExtraBold)
+                    ListRow("Sound", note = "Follows your ringer. On silent, nothing plays.") { Toggle(s.meta.soundOn, a.setSound) }
+                    Rule()
+                    ListRow("Vibration", note = "Taps, hits and card reveals you can feel.") { Toggle(s.meta.buzzOn, a.setBuzz) }
+                    Rule()
+                    ListRow("Less motion", note = "No shaking or flashing, smaller bursts.") { Toggle(s.meta.calmOn, a.setCalm) }
+                    Rule()
+                    ListRow("Moss steps in", note = "Asks when a scroll app opens. Needs Android's \"display over other apps\" permission.") {
+                        Toggle(s.meta.stepInOn && stepInOk, a.setStepIn)
+                    }
+                    Rule()
+                    ListRow("Alerts", note = "Slips, comebacks and a heads-up before the Sleep Shield.") { Toggle(s.meta.notifyOn, a.setNotify) }
                 }
-                Rule()
-                ListRow("Alerts", note = "Slips, comebacks and a heads-up before the Sleep Shield.") { Toggle(s.meta.notifyOn, a.setNotify) }
-            }
 
-            Column {
-                T("Permissions", 22, C.ink, FontWeight.ExtraBold)
-                PermRow("Usage Access", "Needed to see which app is open.", hasUsage, "Turn on", a.openUsage)
-                Rule()
-                PermRow("Notifications", "Slips, comebacks and the live status.", notificationsOk, "Allow", a.askNotifications)
-                Rule()
-                PermRow("Approximate location", "Only used to check your timezone.", hasLocation, "Allow", a.askLocation)
-                Rule()
-                ListRow("Keep Screenless awake", note = "Some phones close apps to save battery. Turn off battery limits for Screenless.") {
-                    Quiet("Open", a.openBattery, color = C.greenDk)
+                Column {
+                    T("Permissions", 22, C.ink, FontWeight.ExtraBold)
+                    PermRow("Usage Access", "Needed to see which app is open.", hasUsage, "Turn on", a.openUsage)
+                    Rule()
+                    PermRow("Notifications", "Slips, comebacks and the live status.", notificationsOk, "Allow", a.askNotifications)
+                    Rule()
+                    PermRow("Approximate location", "Only used to check your timezone.", hasLocation, "Allow", a.askLocation)
+                    Rule()
+                    ListRow("Keep Screenless awake", note = "Some phones close apps to save battery. Turn off battery limits for Screenless.") {
+                        Solid("Open", a.openBattery, tone = Tone.SOFT, size = 14, padV = 8.dp)
+                    }
                 }
-            }
 
-            if (BuildConfig.DEBUG) TestLab(a)
+                if (BuildConfig.DEBUG) TestLab(a)
 
-            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (acct != null) {
-                    T("Signed in with ${if (acct.provider == "google") "Google" else "email"}: ${acct.email}", 14, C.sub, align = TextAlign.Center)
-                    Quiet("Sign out", a.signOut)
+                Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (acct != null) {
+                        T("Signed in with ${if (acct.provider == "google") "Google" else "email"}: ${acct.email}", 14, C.sub, align = TextAlign.Center)
+                        Quiet("Sign out", a.signOut)
+                    }
+                    T("Screenless 0.4 · Everything runs on your phone. Nothing about your screen time leaves it.", 12, C.faint, align = TextAlign.Center, modifier = Modifier.fillMaxWidth())
                 }
-                T("Screenless 0.4 · Everything runs on your phone. Nothing about your screen time leaves it.", 12, C.faint, align = TextAlign.Center, modifier = Modifier.fillMaxWidth())
             }
         }
 
@@ -190,30 +203,65 @@ fun YouScreen(s: GameState, hasUsage: Boolean, hasLocation: Boolean, notificatio
     BackHandler(enabled = sheet != null) { close() }
 }
 
+/** A strip of the valley with your character standing over its edge, your name, and the way to the next level. */
 @Composable
 private fun Header(s: GameState, onPick: () -> Unit) {
-    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Box(Modifier.bouncy(onPick)) {
-            Avatar(s.meta.avatar, 96.dp, ring = C.line)
-            Box(
-                Modifier.align(Alignment.BottomEnd).size(28.dp).background(C.main, CircleShape).border(2.dp, Color.White, CircleShape),
-                contentAlignment = Alignment.Center,
-            ) { Glyph("pencil", 16.dp, Color.White, width = 2.2f) }
+    val xp = s.meta.xp % 2500.0
+    val key = RoundedCornerShape(Corner.tile)
+    // A wider screen gets a taller strip, or only the foot of the hills would fit in it.
+    val strip = if (LocalConfiguration.current.screenWidthDp >= 700) 164.dp else 116.dp
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(Modifier.fillMaxWidth().height(strip + 48.dp)) {
+            DayValley(
+                Raid.restored(s.raid.wins),
+                Modifier.fillMaxWidth().height(strip).clip(RoundedCornerShape(bottomStart = Corner.card, bottomEnd = Corner.card)),
+            )
+            Box(Modifier.align(Alignment.BottomCenter).bouncy(onPick)) {
+                Box(Modifier.size(104.dp).background(Color.White, CircleShape), contentAlignment = Alignment.Center) {
+                    Avatar(s.meta.avatar, 96.dp)
+                }
+                Box(
+                    Modifier.align(Alignment.BottomEnd).padding(bottom = 2.dp).ledge(C.line, 2.dp, Corner.tile).size(32.dp)
+                        .background(C.surface, key).border(2.dp, C.line, key),
+                    contentAlignment = Alignment.Center,
+                ) { Glyph("pencil", 16.dp, C.ink, width = 2.2f) }
+            }
         }
-        T(s.meta.account?.name ?: "Guest", 28, C.ink, FontWeight.ExtraBold, maxLines = 1)
-        Bar(((s.meta.xp % 2500.0) / 2500.0).toFloat(), C.gold, Modifier.width(240.dp))
-        T("Level ${levelOf(s.meta.xp)} · ${(s.meta.xp % 2500.0).toInt()} / 2500 XP", 14, C.sub, FontWeight.Bold)
+        Spacer(Modifier.height(8.dp))
+        T(s.meta.account?.name ?: "Guest", 28, C.ink, FontWeight.ExtraBold, Modifier.padding(horizontal = 16.dp), maxLines = 1)
+        Spacer(Modifier.height(12.dp))
+        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                T("Level ${levelOf(s.meta.xp)}", 16, C.ink, FontWeight.ExtraBold, Modifier.weight(1f))
+                T("${xp.toInt()} / 2500 XP", 14, C.sub, FontWeight.Bold)
+            }
+            Bar((xp / 2500.0).toFloat(), C.gold, height = 16.dp)
+        }
     }
 }
 
-/** A picture and a number, with no box around them. */
+/** A block that is only read: a flat tint with no line round it. */
+@Composable
+private fun Panel(content: @Composable ColumnScope.() -> Unit) {
+    Column(
+        Modifier.fillMaxWidth().background(C.bgSoft, RoundedCornerShape(Corner.card)).padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        content = content,
+    )
+}
+
+/** A picture and a number on a flat tile. */
 @Composable
 private fun BigStat(icon: String, value: String, label: String, modifier: Modifier) {
-    Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Badge(icon)
+    Row(
+        modifier.background(C.bgSoft, RoundedCornerShape(Corner.card)).heightIn(min = 72.dp).padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Icon(icon, 34.dp)
         Column {
-            T(value, 22, C.ink, FontWeight.ExtraBold)
-            T(label, 14, C.sub)
+            T(value, 22, C.ink, FontWeight.Black, maxLines = 1)
+            T(label, 12, C.sub, FontWeight.Bold, maxLines = 1)
         }
     }
 }
@@ -221,15 +269,17 @@ private fun BigStat(icon: String, value: String, label: String, modifier: Modifi
 @Composable
 private fun Today(s: GameState) {
     val d = s.day
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         T("Today", 22, C.ink, FontWeight.ExtraBold)
-        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            Figure(fmtMin(d.charged), "charged", C.ink, Modifier.weight(1f))
-            Figure(fmtMin(d.screenOn), "phone on", C.ink, Modifier.weight(1f))
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            Figure(fmtMin(d.distract), "scrolling", if (d.distract > 0) C.red else C.ink, Modifier.weight(1f))
-            Figure(d.slips.toString(), "slips", if (d.slips > 0) C.red else C.ink, Modifier.weight(1f))
+        Panel {
+            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                Figure(fmtMin(d.charged), "charged", C.ink, Modifier.weight(1f))
+                Figure(fmtMin(d.screenOn), "phone on", C.ink, Modifier.weight(1f))
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                Figure(fmtMin(d.distract), "scrolling", if (d.distract > 0) C.red else C.ink, Modifier.weight(1f))
+                Figure(d.slips.toString(), "slips", if (d.slips > 0) C.red else C.ink, Modifier.weight(1f))
+            }
         }
     }
 }
@@ -251,7 +301,7 @@ private fun CleanStreak(s: GameState) {
     val h = hf.toInt()
     val next = Rules.MILESTONES.firstOrNull { it > h } ?: (h + 24)
     val prev = Rules.MILESTONES.lastOrNull { it <= h } ?: 0
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Panel {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             // A shield, not a flame: the flame is the daily one.
             Icon("shield", 40.dp, grey = h == 0)
@@ -276,12 +326,11 @@ private fun HatTile(s: GameState, hat: Actions.Hat, onClick: () -> Unit, modifie
         modifier,
         color = if (on) C.mainTint else C.surface,
         border = if (on) C.main else C.line,
-        pad = 8.dp,
-        radius = Corner.tile,
+        pad = 6.dp,
         onClick = onClick,
     ) {
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Moss(Mood.HAPPY, 48.dp, hat = hat.id, leaf = leafFor(s.forge.charge), animated = false)
+            Moss(Mood.HAPPY, 56.dp, hat = hat.id, leaf = leafFor(s.forge.charge), animated = false)
             T(hat.name, 14, C.ink, FontWeight.ExtraBold, maxLines = 1)
             Row(Modifier.height(24.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 when {
@@ -302,7 +351,7 @@ private fun HatTile(s: GameState, hat: Actions.Hat, onClick: () -> Unit, modifie
 private fun ShopTile(icon: String, title: String, text: String, price: Int, have: Int, max: Int, gems: Int, onBuy: () -> Unit, modifier: Modifier) {
     val full = have >= max
     val can = gems >= price && !full
-    Card(modifier, pad = 12.dp, radius = Corner.tile, onClick = if (can) onBuy else null) {
+    Card(modifier, pad = 12.dp, onClick = if (can) onBuy else null) {
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Icon(icon, 48.dp)
             T(title, 16, C.ink, FontWeight.ExtraBold, align = TextAlign.Center)
@@ -323,7 +372,15 @@ private fun ShopTile(icon: String, title: String, text: String, price: Int, have
 @Composable
 private fun PermRow(title: String, note: String, ok: Boolean, action: String, onClick: () -> Unit) {
     ListRow(title, note = note) {
-        if (ok) Glyph("check", 24.dp, C.green, width = 3f) else Quiet(action, onClick, color = C.greenDk)
+        if (ok) Glyph("check", 24.dp, C.green, width = 3f) else Solid(action, onClick, tone = Tone.SOFT, size = 14, padV = 8.dp)
+    }
+}
+
+/** One way further in: a white key with its picture, what it opens, and which way it goes. */
+@Composable
+private fun LinkKey(icon: String, title: String, note: String?, chevron: String, onClick: () -> Unit) {
+    Card(pad = 0.dp, onClick = onClick) {
+        ListRow(title, Modifier.padding(horizontal = 12.dp), note = note, icon = icon) { Glyph(chevron, 16.dp, C.faint) }
     }
 }
 
@@ -334,9 +391,11 @@ private fun AvatarPicker(current: Int, onPick: (Int) -> Unit) {
     for (row in (0 until ArtData.AVATARS.size).chunked(4)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
             for (i in row) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Avatar(i, 64.dp, Modifier.bouncy({ onPick(i) }), ring = if (i == current) C.main else null)
-                    T(ArtData.AVATAR_NAMES[i], 12, if (i == current) C.greenDk else C.sub, FontWeight.Bold)
+                val shape = RoundedCornerShape(Corner.card)
+                val picked = if (i == current) Modifier.background(C.mainTint, shape).border(2.dp, C.main, shape) else Modifier
+                Column(Modifier.bouncy({ onPick(i) }).then(picked).padding(6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Avatar(i, 60.dp)
+                    T(ArtData.AVATAR_NAMES[i], 12, if (i == current) C.mainInk else C.sub, FontWeight.Bold)
                 }
             }
         }

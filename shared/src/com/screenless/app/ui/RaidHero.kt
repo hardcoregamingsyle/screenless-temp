@@ -13,17 +13,16 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -38,17 +37,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.screenless.app.data.Cards
 import com.screenless.app.data.GameState
@@ -68,9 +64,15 @@ fun previewDamage(s: GameState, minutes: Int): Int =
     (Raid.damage(minutes) * (1 + Raid.CALL_BONUS) * (1 + Raid.bonus(Raid.crew(s.col.cards)))).roundToInt()
 
 /**
- * The top of Home: the valley edge to edge, whoever is standing in it, and under it the button that sends Moss off.
+ * The top of Home: the valley, whoever is standing in it, and under it the button that sends Moss off.
  * Everything here points at one thing, which is putting the phone down.
  * [onNest] opens the pet book.
+ * [over] is room at the top of the picture for what floats over it: the status bar and the counters.
+ * [sky] is how much sky there is above the valley, for the boss card and the words to stand in.
+ * With [bleed] the picture runs edge to edge, as at the top of a phone; without, it has a margin and round corners.
+ * [below] goes on everything under the picture, and [notice] is said there before anything else.
+ * [pack] is the other half of the row the egg is in; without it the egg has the row to itself.
+ * [footnote] is one line under that row.
  */
 @Composable
 fun RaidHero(
@@ -81,6 +83,13 @@ fun RaidHero(
     onLaunch: () -> Unit,
     modifier: Modifier = Modifier,
     onNest: (() -> Unit)? = null,
+    over: Dp = 0.dp,
+    sky: Dp = 40.dp,
+    bleed: Boolean = true,
+    below: Modifier = Modifier,
+    notice: (@Composable () -> Unit)? = null,
+    pack: (@Composable (Modifier) -> Unit)? = null,
+    footnote: String? = null,
 ) {
     val clock = rememberClock()
     val fx = remember { Fx(13) }
@@ -99,8 +108,6 @@ fun RaidHero(
     var pokes by remember { mutableIntStateOf(0) }
     var hold by remember { mutableFloatStateOf(0f) }
     val pulled = remember { floatArrayOf(0f) }
-    // How far down the health bar reaches. It grows with the size of the letters.
-    var bar by remember { mutableIntStateOf(0) }
     val family = remember(s.nest, s.meta.createdAt) {
         // The ones let out most recently are the ones shown.
         val shown = s.nest.pets.filter { it.out }.sortedByDescending { it.turn }.take(HOME_PETS).map { it.id }.toSet()
@@ -115,7 +122,9 @@ fun RaidHero(
     }
 
     Column(modifier.fillMaxWidth()) {
-        Box(Modifier.padding(horizontal = 14.dp).clip(RoundedCornerShape(Corner.sheet))) {
+        val frame = if (bleed) Modifier.clip(RoundedCornerShape(bottomStart = Corner.card, bottomEnd = Corner.card))
+        else Modifier.padding(horizontal = 16.dp).clip(RoundedCornerShape(Corner.card))
+        Box(frame) {
             LivingValley(
                 Raid.restored(wins), hour, boss.id, if (hold > 0.02f) Mood.HYPE else Voice.mood(s, now), clock, fx,
                 Modifier.graphicsLayer {
@@ -149,41 +158,35 @@ fun RaidHero(
                         fx.word(Cards.byId.getValue(pet.id).name, at.x.coerceIn(20f, 78f), at.y - 3f, 4.6f, Color.White)
                     }
                 },
-                onEgg = { at ->
-                    pokes++
-                    Feel.play("pop", rate = 1.3f + (pokes % 3) * 0.1f, volume = 0.6f)
-                    Feel.buzz(Buzz.SOFT)
-                    fx.burst(6, at.x, at.y, listOf(family.egg.main().lighten(0.4f), Color.White), Bit.STAR, speed = 24f, size = 1f, life = 0.6f, up = 16f)
-                    said = EGG_LINES[pokes % EGG_LINES.size] to false
-                },
-                // Only what has been won back: grey shapes behind the health bar looked like a fault.
+                // Only what has been won back: grey shapes in the sky looked like a fault.
                 ghosts = false,
                 header = true,
+                skyAbove = sky,
+                // The egg has its own tile below.
+                nest = false,
             )
-            // A dark band behind the name keeps it readable at noon and at midnight.
-            Box(Modifier.matchParentSize().background(Brush.verticalGradient(0f to C.night900.copy(alpha = 0.82f), 0.17f to C.night900.copy(alpha = 0.6f), 0.34f to Color.Transparent)))
-            BossHud(
+            BossCard(
                 boss.name, hp, s.raid.hurt.toFloat(),
-                Modifier.onSizeChanged { bar = it.height }.padding(start = 20.dp, end = 20.dp, top = 12.dp),
+                Modifier.padding(start = 16.dp, end = 16.dp, top = over + 8.dp),
                 waiting = (s.raid.queued + if (call > 0 && !night) previewDamage(s, call) else 0).toFloat(),
             )
             BoxWithConstraints(Modifier.matchParentSize()) {
-                val w = maxWidth
-                val under = with(LocalDensity.current) { bar.toDp() } + 4.dp
-                val h = maxHeight
+                // The valley's own height, under the extra sky.
+                val art = maxWidth * 0.75f
                 val bossTalks = said?.second == true
                 AnimatedContent(
                     said ?: (home to false),
-                    // Moss's words stand just over his head and grow upward, so they never leave a stub of windmill poking out.
-                    (if (bossTalks) Modifier.align(Alignment.TopEnd).offset(x = (-12).dp, y = maxOf(w * 0.17f, under))
-                    else Modifier.align(Alignment.BottomStart).padding(start = 12.dp, bottom = h * 0.455f)).widthIn(max = w * 0.6f),
-                    contentAlignment = if (bossTalks) Alignment.TopEnd else Alignment.BottomStart,
+                    // The words stand just over whoever says them, and grow upward into the sky.
+                    (if (bossTalks) Modifier.align(Alignment.BottomEnd).padding(end = 12.dp, bottom = art * 0.57f)
+                    else Modifier.align(Alignment.BottomStart).padding(start = 12.dp, bottom = art * 0.455f)).widthIn(max = maxWidth * 0.6f),
+                    contentAlignment = if (bossTalks) Alignment.BottomEnd else Alignment.BottomStart,
                     transitionSpec = { (fadeIn(tween(140)) + scaleIn(spring(dampingRatio = 0.55f, stiffness = 500f), 0.85f)) togetherWith fadeOut(tween(90)) },
                     label = "said",
                 ) { (text, fromBoss) -> Speech(text, fromBoss) }
             }
         }
-        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(top = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(below.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            notice?.invoke()
             when {
                 first -> HeroLine("Lock 60 seconds to beat ${boss.name}.")
                 night -> HeroLine(
@@ -205,7 +208,7 @@ fun RaidHero(
                             )
                         }
                     }
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(6.dp))
                     // What the picked lock is worth.
                     val hits = if (call > 0) previewDamage(s, call) else 0
                     HeroLine(
@@ -214,12 +217,11 @@ fun RaidHero(
                             s.raid.hurt + s.raid.queued + hits >= hp -> "Make it and ${boss.name} goes down."
                             else -> "$hits damage. Missing it costs nothing."
                         },
-                        14, C.sub,
                     )
                 }
             }
             // The button comes right after the choice, so it is on screen without scrolling even on a small phone.
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(8.dp))
             HoldButton(
                 if (night && !first) "Hold to say goodnight" else "Hold to send Moss",
                 "Keep holding...",
@@ -237,12 +239,21 @@ fun RaidHero(
                     if (it == 0f) scope.launch { hop.animateTo(0f, spring(dampingRatio = 0.4f, stiffness = 400f)) }
                 },
             )
-            Spacer(Modifier.height(8.dp))
-            HeroEgg(s, clock, extra = if (night) 0 else call, onOpen = onNest)
+            Spacer(Modifier.height(12.dp))
+            // Side by side and the same height, whichever has more to say.
+            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                HeroEgg(s, clock, extra = if (night) 0 else call, onOpen = onNest, modifier = Modifier.weight(1f).fillMaxHeight())
+                pack?.invoke(Modifier.weight(1f).fillMaxHeight())
+            }
+            if (footnote != null) {
+                Spacer(Modifier.height(8.dp))
+                HeroLine(footnote)
+            }
         }
     }
 }
 
+/** What Moss says when poked. Some of it is about the egg he is looking after. */
 private val MOSS_LINES = listOf(
     "Hey, that tickles.",
     "I do my best work when you're not looking.",
@@ -250,56 +261,72 @@ private val MOSS_LINES = listOf(
     "Poke me later. Lock me in now.",
     "I'm fast. For a sloth.",
     "Every minute you're gone, I land a hit.",
+    "The egg moved. Did you see that?",
+    "The egg only gets warm while your phone is locked.",
+    "I'm guarding the egg. You go outside.",
+    "Shh. The egg can hear notifications.",
 )
 
-private val EGG_LINES = listOf(
-    "It moved. Did you see that?",
-    "It only gets warm while your phone is locked.",
-    "I'm guarding it. You go outside.",
-    "Shh. It can hear notifications.",
-)
-
-/** The one line between the choice and the button. */
+/** A line of explanation under the choice or the tiles. */
 @Composable
-private fun HeroLine(text: String, size: Int = 14, color: Color = C.sub) {
-    T(text, size, color, FontWeight.Bold, Modifier.fillMaxWidth(), TextAlign.Center)
+private fun HeroLine(text: String) {
+    T(text, 14, C.sub, FontWeight.Bold, Modifier.fillMaxWidth(), TextAlign.Center)
+}
+
+/** Half of the row under the button: a picture, a name, one line and a bar, on a card that presses. */
+@Composable
+internal fun HomeTile(
+    title: String,
+    line: String,
+    lineColor: Color,
+    modifier: Modifier = Modifier,
+    onClick: (() -> Unit)? = null,
+    art: @Composable () -> Unit,
+    bar: @Composable () -> Unit,
+) {
+    Card(modifier, pad = 0.dp, onClick = onClick) {
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 78.dp).padding(horizontal = 8.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Box(Modifier.width(38.dp), contentAlignment = Alignment.Center) { art() }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                T(title, 16, C.ink, FontWeight.ExtraBold)
+                T(line, 14, lineColor, FontWeight.ExtraBold)
+                Spacer(Modifier.height(2.dp))
+                bar()
+            }
+        }
+    }
 }
 
 /**
- * The egg in the nest on one slim line; a tap opens the pet book. [extra] is what the picked lock would add, and
- * shows as a paler stretch.
+ * The egg in the nest; a tap opens the pet book. [extra] is what the picked lock would add, and shows as a paler
+ * stretch of the bar.
  */
 @Composable
-private fun HeroEgg(s: GameState, clock: State<Float>, extra: Int, onOpen: (() -> Unit)?) {
+private fun HeroEgg(s: GameState, clock: State<Float>, extra: Int, onOpen: (() -> Unit)?, modifier: Modifier) {
     val power = Nest.power(s)
     val left = Nest.left(s.nest)
     val share = Nest.share(s.nest)
     val more = ((s.nest.warm + extra) / Nest.need(s.nest.no)).toFloat().coerceIn(share, 1f).let { if (it > 0.93f) 1f else it }
-    val tint = C.gold
     val soon = left == 0 || extra >= left
-    Row(
-        Modifier.fillMaxWidth().then(if (onOpen != null) Modifier.bouncy(onOpen, pressedScale = 0.98f) else Modifier).heightIn(min = 48.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    HomeTile(
+        "Egg",
+        when {
+            left == 0 -> "About to hatch!"
+            extra >= left -> "This lock hatches it!"
+            else -> "$left locked min"
+        },
+        if (soon) C.goldDk else C.sub,
+        modifier,
+        onOpen,
+        art = { EggArt(power, clock, Modifier.width(36.dp), warm = share) },
     ) {
-        EggArt(power, clock, Modifier.width(32.dp), warm = share)
-        Column(Modifier.weight(1f)) {
-            T(
-                when {
-                    left == 0 -> "The egg is about to hatch!"
-                    extra >= left -> "This lock hatches the egg!"
-                    else -> "Egg hatches in $left locked minutes"
-                },
-                14, if (soon) C.goldDk else C.ink, FontWeight.ExtraBold,
-            )
-            Spacer(Modifier.height(4.dp))
-            Box(Modifier.fillMaxWidth().height(6.dp).clip(CircleShape).background(C.line)) {
-                if (more > share) Box(Modifier.fillMaxHeight().fillMaxWidth(more).clip(CircleShape).background(tint.copy(alpha = 0.4f)))
-                if (share > 0f) Box(Modifier.fillMaxHeight().fillMaxWidth(share.coerceAtLeast(0.03f)).clip(CircleShape).background(tint))
-            }
-        }
-        if (onOpen != null) {
-            Glyph("chevR", 16.dp, C.faint)
+        Box {
+            Bar(if (more > share) more else 0f, C.gold.copy(alpha = 0.4f), height = 10.dp)
+            Bar(share, C.gold, height = 10.dp, track = Color.Transparent)
         }
     }
 }

@@ -23,6 +23,7 @@ import androidx.compose.ui.window.application
 import androidx.compose.ui.window.isTraySupported
 import androidx.compose.ui.window.rememberTrayState
 import androidx.compose.ui.window.rememberWindowState
+import com.screenless.app.ui.C
 import com.screenless.app.ui.Feel
 import com.screenless.app.ui.Face
 import com.screenless.app.ui.ScreenlessTheme
@@ -113,7 +114,7 @@ private object Sprout : Painter() {
     override val intrinsicSize = Size(64f, 64f)
     override fun DrawScope.onDraw() {
         scale(size.width / 64f, Offset.Zero) {
-            drawCircle(Color(0xFF1F5B43), 31f, Offset(32f, 32f))
+            drawCircle(C.main, 31f, Offset(32f, 32f))
             drawOval(Color.White, Offset(9f, 15f), Size(25f, 17f))
             drawOval(Color.White, Offset(30f, 10f), Size(25f, 17f))
             drawRect(Color.White, Offset(29.5f, 24f), Size(5f, 26f))

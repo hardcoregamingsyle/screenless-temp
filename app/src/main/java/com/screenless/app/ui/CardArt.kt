@@ -45,7 +45,11 @@ import com.screenless.app.data.CardDef
 import com.screenless.app.data.Power
 import com.screenless.app.data.Rarity
 
-private fun frameBrush(r: Rarity): Brush = Brush.linearGradient(C.look.frames[r.ordinal])
+/** A card's frame: one flat colour that says how rare it is. */
+private fun frameColor(r: Rarity): Color = C.look.frames[r.ordinal][1]
+
+/** How far a card stands off the page, like every other thing that can be pressed. */
+private val CARD_EDGE = 2.dp
 
 /** Phone tilt, -1..1 on each axis, smoothed. Makes foil and holo cards shimmer as you move. */
 @Composable
@@ -91,7 +95,8 @@ fun CardFace(
         val lines = if (w < 170f) 2 else 1
         val letters = onLadder((w * 0.08f).toInt())
         val plate = with(LocalDensity.current) { (letters * 1.32f * lines).sp.toDp() } + 8.dp
-        Box(Modifier.fillMaxSize().clip(RoundedCornerShape(corner)).background(frameBrush(def.rarity))) {
+        val frame = frameColor(def.rarity)
+        Box(Modifier.fillMaxSize().padding(bottom = CARD_EDGE).ledge(frame.darken(0.24f), CARD_EDGE, corner).clip(RoundedCornerShape(corner)).background(frame)) {
             Column(
                 Modifier
                     .fillMaxSize()
@@ -104,7 +109,7 @@ fun CardFace(
                     Modifier
                         .fillMaxWidth()
                         .weight(1f)
-                        .background(Brush.verticalGradient(listOf(pc.lighten(0.84f), pc.lighten(0.56f)))),
+                        .background(pc.lighten(0.74f)),
                     contentAlignment = Alignment.Center,
                 ) {
                     CreatureArt(def.id, Modifier.fillMaxWidth().aspectRatio(1f).padding((w * 0.04f).dp))
@@ -163,7 +168,7 @@ fun CardBack(modifier: Modifier = Modifier, glow: Color? = null) {
         val w = maxWidth.value
         val corner = (w * 0.085f).dp
         Box(
-            Modifier.fillMaxSize().clip(RoundedCornerShape(corner)).background(C.nightSoft),
+            Modifier.fillMaxSize().padding(bottom = CARD_EDGE).ledge(C.night, CARD_EDGE, corner).clip(RoundedCornerShape(corner)).background(C.nightSoft),
             contentAlignment = Alignment.Center,
         ) {
             Canvas(Modifier.fillMaxSize()) {
@@ -191,8 +196,9 @@ fun CardLocked(def: CardDef, modifier: Modifier = Modifier, craftable: Boolean =
     BoxWithConstraints(modifier.aspectRatio(0.72f)) {
         val w = maxWidth.value
         val corner = (w * 0.085f).dp
+        // Flat grey until it is found. It can still be tapped, so it stands on the same edge as the others.
         Box(
-            Modifier.fillMaxSize().clip(RoundedCornerShape(corner)).background(C.bgSoft),
+            Modifier.fillMaxSize().padding(bottom = CARD_EDGE).ledge(C.line, CARD_EDGE, corner).clip(RoundedCornerShape(corner)).background(C.bgSoft),
             contentAlignment = Alignment.Center,
         ) {
             Canvas(Modifier.fillMaxWidth().aspectRatio(1f).padding((w * 0.1f).dp)) {

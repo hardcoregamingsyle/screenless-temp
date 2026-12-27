@@ -37,46 +37,39 @@ class Look(
     val night900: Color, val night: Color, val nightSoft: Color, val nightText: Color,
     val locked: Color, val lockedDk: Color,
     val tile: Dp, val button: Dp, val card: Dp, val sheet: Dp,
+    /** Words in the main colour on a light ground, the edge round a picked thing, and the edge of a danger key. */
+    val mainInk: Color, val mainLine: Color, val redLine: Color,
     /** The drawn icons that change colour with the look: icon name, then its drawn colour to the one to use. */
     val recolor: Map<String, Map<String, Color>>,
     /** Common, Rare, Epic, Mythic: the colour that names each, and the two or three of its card frame. */
     val rarity: List<Color>, val frames: List<List<Color>>,
 )
 
-private fun swap(vararg to: Pair<String, Long>): Map<String, Color> = to.associate { it.first to Color(it.second) }
-
-/** Warm paper, one deep green for the thing to do, amber for what is earned. */
+/**
+ * White paper, one vivid leaf green for the thing to do, and a few clear colours taken as far as the drawings
+ * go, each with one job. Whatever can be pressed stands on a solid edge of its own darker shade.
+ */
 val Forest = Look(
-    bg = Color(0xFFFAF6EE), surface = Color(0xFFFFFCF6), bgSoft = Color(0xFFF0E9DA), line = Color(0xFFE8E0CD), lineDk = Color(0xFFDAD0B9),
-    ink = Color(0xFF22281F), sub = Color(0xFF5F6153), faint = Color(0xFF777565), idle = Color(0xFF8E8B7A),
-    main = Color(0xFF1F5B43), mainDk = Color(0xFF17452F), onMain = Color(0xFFFBF6EA), mainTint = Color(0xFFE2EADC),
-    green = Color(0xFF2F7D55), greenDk = Color(0xFF1F5B43), greenTint = Color(0xFFE2EADC),
-    blue = Color(0xFF2F7470), blueDk = Color(0xFF225957), blueTint = Color(0xFFDFEBE6),
-    gold = Color(0xFFD99A33), goldDk = Color(0xFF8F6212), goldTint = Color(0xFFF6EACB),
-    red = Color(0xFFB4472E), redDk = Color(0xFF963823), redTint = Color(0xFFF5E2D9),
-    purple = Color(0xFF76579A), purpleDk = Color(0xFF5B4180), purpleTint = Color(0xFFECE4EE),
-    orange = Color(0xFFC8642B), orangeTint = Color(0xFFF6E3D2),
-    night900 = Color(0xFF0F1D16), night = Color(0xFF183024), nightSoft = Color(0xFF27452F), nightText = Color(0xFFC3D1BF),
-    locked = Color(0xFFEAE4D5), lockedDk = Color(0xFFD6CDB8),
-    tile = 14.dp, button = 18.dp, card = 18.dp, sheet = 28.dp,
-    recolor = mapOf(
-        "gem" to swap(
-            "#2AA9EB" to 0xFF2F8A63, "#8BE3FF" to 0xFF9AD1B3, "#5CCBFA" to 0xFF5BB08A,
-            "#B8F0FF" to 0xFFC9E9D8, "#1F8FD8" to 0xFF256F51, "#1878C4" to 0xFF1C5A42,
-        ),
-        "shield" to swap("#25A85A" to 0xFF1F5B43, "#3DD27A" to 0xFF3C8C63),
-        "snow" to swap("#6AD0FF" to 0xFF3E8C86),
-        "chest" to swap("#8E5BF0" to 0xFF6A4D8E, "#A57BFF" to 0xFF8566A8, "#BC9BFF" to 0xFF9E82BD, "#FFC800" to 0xFFD99A33, "#FFD84D" to 0xFFEDBE6A),
-        "star" to swap("#FFC800" to 0xFFD99A33, "#FFE066" to 0xFFEDBE6A, "#F5A000" to 0xFFB97F1E),
-        "trophy" to swap("#FFC800" to 0xFFD99A33, "#FFE066" to 0xFFEDBE6A, "#E8A200" to 0xFFB97F1E),
-        "flame" to swap("#FF7A18" to 0xFFC8642B, "#FFB52E" to 0xFFE09038, "#FFE98A" to 0xFFF3D083),
-    ),
-    rarity = listOf(Color(0xFF9DB59F), Color(0xFF79B5AC), Color(0xFFB69AD0), Color(0xFFE9B85A)),
+    bg = Color(0xFFFFFFFF), surface = Color(0xFFFFFFFF), bgSoft = Color(0xFFF0F5F9), line = Color(0xFFDCE4EA), lineDk = Color(0xFFC5D1DA),
+    ink = Color(0xFF162936), sub = Color(0xFF546673), faint = Color(0xFF7D8E9A), idle = Color(0xFF93A1AB),
+    main = Color(0xFF14A362), mainDk = Color(0xFF0D7E4A), onMain = Color(0xFFFFFFFF), mainTint = Color(0xFFDEF8E6),
+    green = Color(0xFF14A362), greenDk = Color(0xFF0E663C), greenTint = Color(0xFFDEF8E6),
+    blue = Color(0xFF257AF6), blueDk = Color(0xFF0A4FAF), blueTint = Color(0xFFE8F1FF),
+    gold = Color(0xFFFBB115), goldDk = Color(0xFF8A5D00), goldTint = Color(0xFFFDEED7),
+    red = Color(0xFFF31F50), redDk = Color(0xFFB30F35), redTint = Color(0xFFFFEBEB),
+    purple = Color(0xFF9542F2), purpleDk = Color(0xFF6D13BD), purpleTint = Color(0xFFF2EDFF),
+    orange = Color(0xFFF7720F), orangeTint = Color(0xFFFFECE2),
+    night900 = Color(0xFF121640), night = Color(0xFF1F2456), nightSoft = Color(0xFF2D336C), nightText = Color(0xFFC8CDF5),
+    locked = Color(0xFFE2E9EF), lockedDk = Color(0xFFC5D1DA),
+    tile = 12.dp, button = 16.dp, card = 16.dp, sheet = 24.dp,
+    mainInk = Color(0xFF0E663C), mainLine = Color(0xFFA3E6BC), redLine = Color(0xFFFFC2C4),
+    recolor = emptyMap(),
+    rarity = listOf(Color(0xFF93A1AB), Color(0xFF257AF6), Color(0xFF9542F2), Color(0xFFFBB115)),
     frames = listOf(
-        listOf(Color(0xFFD9D4C3), Color(0xFFA7A18D)),
-        listOf(Color(0xFF9CC9C0), Color(0xFF2F7470)),
-        listOf(Color(0xFFC3ACDA), Color(0xFF76579A)),
-        listOf(Color(0xFFF6DB95), Color(0xFFD99A33), Color(0xFFEDC166)),
+        listOf(Color(0xFFD3DCE3), Color(0xFFAEBBC5)),
+        listOf(Color(0xFF7FB2FA), Color(0xFF257AF6)),
+        listOf(Color(0xFFC193F8), Color(0xFF9542F2)),
+        listOf(Color(0xFFFFE08A), Color(0xFFFBB115), Color(0xFFFFCB45)),
     ),
 )
 
@@ -101,6 +94,9 @@ object C {
     val mainDk get() = look.mainDk
     val onMain get() = look.onMain
     val mainTint get() = look.mainTint
+    val mainInk get() = look.mainInk
+    val mainLine get() = look.mainLine
+    val redLine get() = look.redLine
     val green get() = look.green
     val greenDk get() = look.greenDk
     val greenTint get() = look.greenTint
