@@ -176,6 +176,7 @@ fun HoldButton(
     modifier: Modifier = Modifier,
     ms: Int = 950,
     onProgress: (Float) -> Unit = {},
+    padV: Dp = 17.dp,
 ) {
     val p = remember { Animatable(0f) }
     var down by remember { mutableStateOf(false) }
@@ -234,7 +235,7 @@ fun HoldButton(
                     down = false
                 })
             }
-            .padding(horizontal = 18.dp, vertical = 17.dp),
+            .padding(horizontal = 18.dp, vertical = padV),
         contentAlignment = Alignment.Center,
     ) {
         T(if (down) holding else text, 18, if (p.value > 0.5f) onFill else C.onMain, FontWeight.ExtraBold, align = TextAlign.Center)

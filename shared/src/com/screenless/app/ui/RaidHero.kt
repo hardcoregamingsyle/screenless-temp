@@ -72,7 +72,7 @@ fun previewDamage(s: GameState, minutes: Int): Int =
  * With [bleed] the picture runs edge to edge, as at the top of a phone; without, it has a margin and round corners.
  * [below] goes on everything under the picture, and [notice] is said there before anything else.
  * [pack] is the other half of the row the egg is in; without it the egg has the row to itself.
- * [footnote] is one line under that row.
+ * [footnote] is one line under that row. [compact] draws everything closer, for a short phone.
  */
 @Composable
 fun RaidHero(
@@ -90,6 +90,7 @@ fun RaidHero(
     notice: (@Composable () -> Unit)? = null,
     pack: (@Composable (Modifier) -> Unit)? = null,
     footnote: String? = null,
+    compact: Boolean = false,
 ) {
     val clock = rememberClock()
     val fx = remember { Fx(13) }
@@ -169,6 +170,7 @@ fun RaidHero(
                 boss.name, hp, s.raid.hurt.toFloat(),
                 Modifier.padding(start = 16.dp, end = 16.dp, top = over + 8.dp),
                 waiting = (s.raid.queued + if (call > 0 && !night) previewDamage(s, call) else 0).toFloat(),
+                compact = compact,
             )
             BoxWithConstraints(Modifier.matchParentSize()) {
                 // The valley's own height, under the extra sky.
@@ -185,7 +187,7 @@ fun RaidHero(
                 ) { (text, fromBoss) -> Speech(text, fromBoss) }
             }
         }
-        Column(below.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(below.fillMaxWidth().padding(horizontal = 16.dp).padding(top = if (compact) 8.dp else 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             notice?.invoke()
             when {
                 first -> HeroLine("Lock 60 seconds to beat ${boss.name}.")
@@ -204,11 +206,11 @@ fun RaidHero(
                                     Feel.play("pop", rate = 0.9f + Rules.CALLS.indexOf(m) * 0.14f)
                                     onCall(if (on) 0 else m)
                                 },
-                                Modifier.weight(1f),
+                                if (compact) Modifier.weight(1f).height(42.dp) else Modifier.weight(1f),
                             )
                         }
                     }
-                    Spacer(Modifier.height(4.dp))
+                    Spacer(Modifier.height(if (compact) 2.dp else 4.dp))
                     // What the picked lock is worth.
                     val hits = if (call > 0) previewDamage(s, call) else 0
                     HeroLine(
@@ -221,12 +223,13 @@ fun RaidHero(
                 }
             }
             // The button comes right after the choice, so it is on screen without scrolling even on a small phone.
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(if (compact) 4.dp else 6.dp))
             HoldButton(
                 if (night && !first) "Hold to say goodnight" else "Hold to send Moss",
                 "Keep holding...",
                 onLaunch,
                 Modifier.fillMaxWidth(),
+                padV = if (compact) 13.dp else 17.dp,
                 onProgress = {
                     hold = it
                     if (it > 0f) scope.launch { hop.snapTo(-it) }
@@ -239,7 +242,7 @@ fun RaidHero(
                     if (it == 0f) scope.launch { hop.animateTo(0f, spring(dampingRatio = 0.4f, stiffness = 400f)) }
                 },
             )
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(if (compact) 8.dp else 10.dp))
             // Side by side and the same height, whichever has more to say.
             Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 HeroEgg(s, clock, extra = if (night) 0 else call, onOpen = onNest, modifier = Modifier.weight(1f).fillMaxHeight())

@@ -110,7 +110,7 @@ fun HomeScreen(
     }
     val flame = { sheet = HomeSheet.FLAME }
     val packs = { sheet = HomeSheet.PACK }
-    val hero: @Composable (Dp, Dp, Boolean) -> Unit = { over, sky, bleed ->
+    val hero: @Composable (Dp, Dp, Boolean, Boolean) -> Unit = { over, sky, bleed, compact ->
         RaidHero(
             s, now, hour, onCall, onLaunch,
             onNest = onOpenPets,
@@ -122,6 +122,7 @@ fun HomeScreen(
             pack = { m -> PackTile(s, onRip, packs, m) },
             // A pack that is waiting can still be lost, so what is at stake is said here.
             footnote = if (Rules.tierOf(s.forge.charge) >= 0) packSentence(s) else null,
+            compact = compact,
         )
     }
     val rest: @Composable () -> Unit = {
@@ -144,9 +145,10 @@ fun HomeScreen(
                 val status = with(LocalDensity.current) { WindowInsets.statusBars.getTop(this).toDp() }
                 val over = status + COUNTERS
                 // As much sky as the screen can spare with the button still on it.
-                val sky = (maxHeight - maxWidth * 0.75f - UNDER_PICTURE).coerceIn(over - 8.dp, over + 76.dp)
+                val short = maxHeight < 640.dp
+                val sky = (maxHeight - maxWidth * 0.75f - UNDER_PICTURE).coerceIn(over - if (short) 14.dp else 8.dp, over + 76.dp)
                 Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
-                    hero(over, sky, true)
+                    hero(over, sky, true, short)
                     Spacer(Modifier.height(24.dp))
                     rest()
                     Spacer(Modifier.height(24.dp))
@@ -176,7 +178,7 @@ fun HomeScreen(
                     val widest = ((maxHeight - UNDER_PICTURE - 40.dp) / 0.75f + 32.dp).coerceAtLeast(360.dp)
                     Row(Modifier.fillMaxSize()) {
                         Column(Modifier.weight(1.1f).verticalScroll(scroll), horizontalAlignment = Alignment.CenterHorizontally) {
-                            Box(Modifier.widthIn(max = widest)) { hero(0.dp, 40.dp, false) }
+                            Box(Modifier.widthIn(max = widest)) { hero(0.dp, 40.dp, false, false) }
                             Spacer(Modifier.height(24.dp))
                         }
                         Column(Modifier.weight(1f).verticalScroll(side)) {
@@ -187,7 +189,7 @@ fun HomeScreen(
                     }
                 } else {
                     Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
-                        hero(0.dp, 40.dp, false)
+                        hero(0.dp, 40.dp, false, false)
                         Spacer(Modifier.height(24.dp))
                         rest()
                         Spacer(Modifier.height(24.dp))

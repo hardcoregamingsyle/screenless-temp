@@ -57,11 +57,11 @@ fun HpBar(hp: Int, hurt: Float, modifier: Modifier = Modifier, height: Dp = 14.d
 
 /** Who Moss is up against, on a white card that reads on any sky: the name, the hit points and the bar. */
 @Composable
-fun BossCard(name: String, hp: Int, hurt: Float, modifier: Modifier = Modifier, waiting: Float = 0f) {
+fun BossCard(name: String, hp: Int, hurt: Float, modifier: Modifier = Modifier, waiting: Float = 0f, compact: Boolean = false) {
     Column(
         modifier.fillMaxWidth().background(C.surface, RoundedCornerShape(Corner.card))
-            .padding(start = 14.dp, end = 14.dp, top = 11.dp, bottom = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+            .padding(start = 14.dp, end = 14.dp, top = if (compact) 7.dp else 11.dp, bottom = if (compact) 8.dp else 12.dp),
+        verticalArrangement = Arrangement.spacedBy(if (compact) 5.dp else 8.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             T(name, 18, C.ink, FontWeight.Black, Modifier.weight(1f), maxLines = 1)
