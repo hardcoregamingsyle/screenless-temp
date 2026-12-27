@@ -185,7 +185,7 @@ fun RaidHero(
                 ) { (text, fromBoss) -> Speech(text, fromBoss) }
             }
         }
-        Column(below.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(below.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             notice?.invoke()
             when {
                 first -> HeroLine("Lock 60 seconds to beat ${boss.name}.")
@@ -208,7 +208,7 @@ fun RaidHero(
                             )
                         }
                     }
-                    Spacer(Modifier.height(6.dp))
+                    Spacer(Modifier.height(4.dp))
                     // What the picked lock is worth.
                     val hits = if (call > 0) previewDamage(s, call) else 0
                     HeroLine(
@@ -221,7 +221,7 @@ fun RaidHero(
                 }
             }
             // The button comes right after the choice, so it is on screen without scrolling even on a small phone.
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(6.dp))
             HoldButton(
                 if (night && !first) "Hold to say goodnight" else "Hold to send Moss",
                 "Keep holding...",
@@ -239,7 +239,7 @@ fun RaidHero(
                     if (it == 0f) scope.launch { hop.animateTo(0f, spring(dampingRatio = 0.4f, stiffness = 400f)) }
                 },
             )
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(10.dp))
             // Side by side and the same height, whichever has more to say.
             Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 HeroEgg(s, clock, extra = if (night) 0 else call, onOpen = onNest, modifier = Modifier.weight(1f).fillMaxHeight())
@@ -286,7 +286,7 @@ internal fun HomeTile(
 ) {
     Card(modifier, pad = 0.dp, onClick = onClick) {
         Row(
-            Modifier.fillMaxWidth().heightIn(min = 78.dp).padding(horizontal = 8.dp, vertical = 10.dp),
+            Modifier.fillMaxWidth().heightIn(min = 66.dp).padding(horizontal = 8.dp, vertical = 7.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {

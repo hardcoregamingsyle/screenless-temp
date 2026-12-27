@@ -211,10 +211,10 @@ private fun Header(s: GameState, onPick: () -> Unit) {
     // A wider screen gets a taller strip, or only the foot of the hills would fit in it.
     val strip = if (LocalConfiguration.current.screenWidthDp >= 700) 164.dp else 116.dp
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(Modifier.fillMaxWidth().height(strip + 48.dp)) {
+        Box(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp).height(strip + 48.dp)) {
             DayValley(
                 Raid.restored(s.raid.wins),
-                Modifier.fillMaxWidth().height(strip).clip(RoundedCornerShape(bottomStart = Corner.card, bottomEnd = Corner.card)),
+                Modifier.fillMaxWidth().height(strip).clip(RoundedCornerShape(Corner.card)),
             )
             Box(Modifier.align(Alignment.BottomCenter).bouncy(onPick)) {
                 Box(Modifier.size(104.dp).background(Color.White, CircleShape), contentAlignment = Alignment.Center) {

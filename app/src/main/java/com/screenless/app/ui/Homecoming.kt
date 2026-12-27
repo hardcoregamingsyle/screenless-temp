@@ -425,6 +425,12 @@ internal fun DayValley(wins: Int, modifier: Modifier = Modifier) {
         drawRect(Brush.verticalGradient(listOf(Color(0xFF6EC3FF), Color(0xFFE4F6FF)), 0f, h))
         puff(w * 0.16f, h * 0.24f, density)
         puff(w * 0.8f, h * 0.36f, density * 0.7f)
+        // Only the tall picture has sky enough for the sun.
+        if (h > 220.dp.toPx()) {
+            val sun = Offset(w * 0.82f, h * 0.17f)
+            drawCircle(Color(0x73FFF3B0), 36.dp.toPx(), sun)
+            drawCircle(Color(0xFFFFE27A), 23.dp.toPx(), sun)
+        }
         val sx = w / 400f
         // About 200 units of the drawing are wanted in view, without squashing the hills out of shape.
         val sy = (h / 200f).coerceIn(sx * 0.55f, sx)

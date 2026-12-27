@@ -134,6 +134,7 @@ fun Solid(
     size: Int = 18,
     glyph: String? = null,
     padV: Dp = 16.dp,
+    icon: String? = null,
 ) {
     val src = remember { MutableInteractionSource() }
     val pressed by src.collectIsPressedAsState()
@@ -158,6 +159,7 @@ fun Solid(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (glyph != null) Glyph(glyph, (size + 2).dp, ink, fill = true)
+            if (icon != null) Icon(icon, (size + 6).dp, grey = !enabled)
             T(text, size, ink, FontWeight.ExtraBold, align = TextAlign.Center)
         }
     }

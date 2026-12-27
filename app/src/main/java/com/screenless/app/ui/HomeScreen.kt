@@ -1,5 +1,6 @@
 package com.screenless.app.ui
 
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.derivedStateOf
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.RepeatMode
@@ -63,7 +64,7 @@ private enum class HomeSheet { PACK, FLAME }
 private val COUNTERS = 44.dp
 
 /** Roughly what goes under the picture before the fold, for deciding how much sky a phone can spare. */
-private val UNDER_PICTURE = 250.dp
+private val UNDER_PICTURE = 232.dp
 
 /**
  * Home has one job: send Moss off. The valley and the button come first, with the egg and the pack under them;
@@ -143,7 +144,7 @@ fun HomeScreen(
                 val status = with(LocalDensity.current) { WindowInsets.statusBars.getTop(this).toDp() }
                 val over = status + COUNTERS
                 // As much sky as the screen can spare with the button still on it.
-                val sky = (maxHeight - maxWidth * 0.75f - UNDER_PICTURE).coerceIn(over + 26.dp, over + 76.dp)
+                val sky = (maxHeight - maxWidth * 0.75f - UNDER_PICTURE).coerceIn(over - 8.dp, over + 76.dp)
                 Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
                     hero(over, sky, true)
                     Spacer(Modifier.height(24.dp))
@@ -170,15 +171,19 @@ fun HomeScreen(
                 Box(Modifier.fillMaxWidth().height(2.dp).background(if (scrolled) C.line else C.bg))
                 if (wide) {
                     // Side by side on a tablet: the valley stays put while the rest scrolls.
+                    BoxWithConstraints(Modifier.fillMaxSize()) {
+                    // The picture is only as wide as lets the button and tiles sit under it without scrolling.
+                    val widest = ((maxHeight - UNDER_PICTURE - 40.dp) / 0.75f + 32.dp).coerceAtLeast(360.dp)
                     Row(Modifier.fillMaxSize()) {
-                        Column(Modifier.weight(1.1f).verticalScroll(scroll)) {
-                            hero(0.dp, 40.dp, false)
+                        Column(Modifier.weight(1.1f).verticalScroll(scroll), horizontalAlignment = Alignment.CenterHorizontally) {
+                            Box(Modifier.widthIn(max = widest)) { hero(0.dp, 40.dp, false) }
                             Spacer(Modifier.height(24.dp))
                         }
                         Column(Modifier.weight(1f).verticalScroll(side)) {
                             rest()
                             Spacer(Modifier.height(24.dp))
                         }
+                    }
                     }
                 } else {
                     Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
@@ -403,10 +408,10 @@ private fun QuestList(s: GameState, onClaim: (QuestDef) -> Unit, onChest: () -> 
                         }
                         when {
                             claimed -> Glyph("check", 24.dp, C.green, width = 3f)
-                            done -> Solid("+${q.reward}", { onClaim(q) }, tone = Tone.SOFT, size = 14, glyph = "gemMono", padV = 8.dp)
+                            done -> Solid("+${q.reward}", { onClaim(q) }, tone = Tone.SOFT, size = 14, padV = 8.dp, icon = "gem")
                             else -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                 T("+${q.reward}", 14, C.faint, FontWeight.Bold)
-                                Glyph("gemMono", 14.dp, C.idle, fill = true)
+                                Icon("gem", 16.dp, grey = true, alpha = 0.7f)
                             }
                         }
                     }
@@ -415,7 +420,7 @@ private fun QuestList(s: GameState, onClaim: (QuestDef) -> Unit, onChest: () -> 
                     val opened = Quests.CHEST_ID in s.day.claimed
                     Rule()
                     ListRow("Quest chest", note = if (opened) "Opened. Come back tomorrow." else "All quests done.", icon = "chest") {
-                        if (!opened) Solid("+${Quests.CHEST_REWARD}", onChest, tone = Tone.SOFT, size = 14, glyph = "gemMono", padV = 8.dp)
+                        if (!opened) Solid("+${Quests.CHEST_REWARD}", onChest, tone = Tone.SOFT, size = 14, padV = 8.dp, icon = "gem")
                     }
                 }
             }
